@@ -7,6 +7,54 @@ Werklog per dag. Nieuwste bovenaan.
 
 ---
 
+## 2026-08-05 — Sessie 2: richting vastgelegd, git-repo, trainingsbudget gemeten
+
+### Work completed
+- **Open vragen Q1–Q5 beantwoord** → DEC-05 t/m DEC-09. Kort:
+  - Training op een aparte PC met RTX 5080 + Intel CPU (deze laptop blijft
+    ontwikkelmachine)
+  - Einddoel: neuraal netwerk dat Factorio 1.1 uitspeelt met een
+    **raketlancering** — factosim is het leertraject, geen doel op zich
+  - Referentie is Factorio 1.1; 2.0/2.1 met Space Age is v2
+  - Git-repo aangemaakt, remote nog te kiezen
+  - Geen numba/Rust in fase 1
+- **`docs/ROADMAP.md` herschreven** rond de raket als eindpunt: fase 4
+  (realisme: receptenboom, stroom, fluids, onderzoek), fase 5 (het echte
+  spel via Lua-mod + RCON) en fase 6 (de raket) zijn nu kernfases in plaats
+  van "richting". Afstand tot het doel expliciet benoemd.
+- **Trainingsbudget gemeten** (F6) en een gratis 3,4× gevonden in
+  `settle_ticks` (F7)
+- `git init`, `.gitattributes` voor line endings, eerste commit
+  `9234095`. `.claude/settings.local.json` bewust niet in de repo
+  (machine-specifiek)
+- Bevestigd: **factosim draait zonder Factorio-installatie**. Het spel is
+  pas nodig vanaf fase 3
+
+### Meetresultaten
+- F6: ~32 min per 1M env-steps op t1, ~12–15 min op t3 (laptop)
+- F7: `settle_ticks` 600→60 houdt `frac_nonzero` op exact 0,309 % maar
+  gaat 3,4× sneller. Reward-schaal verandert wel → experiment, geen
+  stille instelling
+
+### Decisions made
+- DEC-05 training op RTX 5080-PC
+- DEC-06 einddoel is het echte spel uitspelen met een raket
+- DEC-07 Factorio 1.1 is de referentie, raketlancering = v1
+- DEC-08 geen numba in fase 1
+- DEC-09 git-repo
+
+### Blockers / issues
+- Q6: git-remote nog te kiezen — blokkeert het opzetten van de trainings-PC
+- Q7: map staat in OneDrive; git en OneDrive botsen
+
+### Next steps
+- [ ] Remote kiezen en pushen
+- [ ] Repo op de 5080-PC, torch met CUDA, tests groen, bench opnieuw
+- [ ] PPO-skelet op t1
+- [ ] `settle_ticks`-experiment (600 vs 100, 3 seeds)
+
+---
+
 ## 2026-08-05 — Sessie 1: projectsetup
 
 ### Work completed

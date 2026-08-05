@@ -4,6 +4,34 @@ Noemenswaardige wijzigingen, nieuwste bovenaan. Datums als YYYY-MM-DD.
 
 ---
 
+## [2026-08-05] — Koers vastgelegd + git
+
+### Added
+- `.gitattributes` — LF line endings, zodat laptop en trainings-PC niet
+  elk bestand als gewijzigd zien
+- Git-repo (`main`, eerste commit `9234095`)
+- `docs/FINDINGS.md` F6 (trainingsbudget) en F7 (`settle_ticks`)
+
+### Changed
+- `docs/ROADMAP.md` herschreven rond het echte einddoel: fase 4 (realisme),
+  fase 5 (het echte spel) en fase 6 (de raket) zijn kernfases geworden
+- `CLAUDE.md` — einddoel, scope en SC5 (raketlancering) toegevoegd
+- `docs/FACTORIO-DATA.md` — vastgezet op 1.1, receptenpad naar de raket
+- `.gitignore` — `.claude/settings.local.json` uitgesloten (machine-specifiek)
+
+### Decisions
+- **DEC-05** training op een aparte PC met RTX 5080 + Intel CPU
+- **DEC-06** einddoel: neuraal netwerk dat het echte spel uitspeelt
+- **DEC-07** Factorio 1.1 is de referentie; raketlancering = v1
+- **DEC-08** geen numba/Rust in fase 1 — doorvoer is nu geen knelpunt
+- **DEC-09** git-repo, code draait los van de machine
+
+### Key findings
+- F6: ~32 min per 1M env-steps op t1 (laptop) — trainen is haalbaar
+- F7: `settle_ticks` 600→60 geeft 3,4× snelheid bij identiek leersignaal
+
+---
+
 ## [2026-08-05] — Projectstructuur opgezet
 
 ### Added

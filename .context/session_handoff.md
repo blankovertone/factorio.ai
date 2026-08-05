@@ -1,87 +1,86 @@
-# SESSION HANDOFF — projectsetup
+# SESSION HANDOFF — richting vastgelegd + git
 
 **Datum:** 2026-08-05
-**Status:** ✅ Setup compleet + tests groen, ⏳ geblokkeerd op Q1
-**Volgende actie:** Q1–Q5 beantwoorden, dan PPO opzetten
+**Status:** ✅ Setup compleet, tests groen, koers vastgelegd
+**Volgende actie:** git-remote kiezen (Q6), dan trainings-PC opzetten
 
 ---
 
 ## SAMENVATTING
 
-Bestaande factosim-code gelezen, in een werkende package gezet, alle
-claims uit de oude README zelf nagemeten en gereproduceerd, een testsuite
-van 39 tests eromheen gebouwd (groen), en de project-infrastructuur
-(`.claude/`, `.context/`, `docs/`, `tests/`, `experiments/`) opgezet.
+Twee sessies op één dag. Sessie 1: bestaande factosim-code in een werkende
+package gezet, alle README-claims nagemeten, testsuite (39 tests) gebouwd,
+projectinfrastructuur opgezet. Sessie 2: Q1–Q5 beantwoord → DEC-05 t/m
+DEC-09, roadmap herschreven rond het echte einddoel (raketlancering in
+Factorio 1.1), trainingsbudget gemeten, git-repo aangemaakt.
 
 ---
 
-## WAT ER VERANDERD IS
+## DE KOERS, KORT
 
-### Verplaatst
-- `sim.py`, `env.py`, `tasks.py`, `render.py`, `bench.py` → `factosim/`
-- `demo.py` → `scripts/demo.py`
-- De `__main__`-baseline uit `tasks.py` → `scripts/baselines.py`
+**Einddoel:** een neuraal netwerk dat Factorio 1.1 uitspeelt door een raket
+te lanceren (DEC-06, DEC-07). factosim is het leertraject ernaartoe, geen
+doel op zich.
 
-**Reden:** de bestanden gebruikten `from .sim import ...` maar er was geen
-package. `python -m factosim.bench` uit de README kon niet werken. Zie DEC-02.
+**Nu (fase 1):** leert het systeem überhaupt van startpositie naar
+eindpositie? Eén PPO-policy die t1 beter doet dan 0,309 %. Niets meer.
 
-### Nieuw
-- `CLAUDE.md`, `.claude/` (commands, rules, skills), `.context/`
-- `docs/ARCHITECTURE.md`, `docs/FINDINGS.md`, `docs/ROADMAP.md`,
-  `docs/FACTORIO-DATA.md`
-- `factosim/agents/` (RandomAgent), `factosim/train/` (nog leeg, met
-  ontwerpnotities), `experiments/`
-- `tests/test_sim.py` (23) en `tests/test_env.py` (16) — allemaal groen
-- `requirements.txt`, `pyproject.toml`, `.gitignore`, `.claudeignore`
+**Trainen gebeurt op een aparte PC** met RTX 5080 + Intel CPU (DEC-05).
+Deze laptop (ARM64, geen CUDA) blijft ontwikkel- en debugmachine — dat kan
+prima, factosim heeft geen GPU nodig.
 
-### Ongewijzigd
-De simulatielogica zelf. `sim.py` en `env.py` zijn alleen verplaatst, geen
-regel gedrag aangeraakt. `tasks.py` kreeg er `CURRICULUM` en `make()` bij en
-verloor zijn `__main__`-blok.
+**Factorio hoeft nergens geïnstalleerd te zijn** tot fase 3.
 
 ---
 
-## GEVALIDEERD
+## STAND VAN ZAKEN
 
+### Gevalideerd
 | Wat | Commando | Resultaat |
 |---|---|---|
-| Keten werkt end-to-end | `python scripts/demo.py` | 35 platen na 1200 ticks ✅ |
+| Keten end-to-end | `python scripts/demo.py` | 35 platen ✅ |
 | Invarianten | `python -m pytest` | 39 passed ✅ |
 | Doorvoer | `python -m factosim.bench` | 0,26–0,28 M env-ticks/s ✅ |
 | Baselines | `python scripts/baselines.py` | t1 0,309 % / t2 0,016 % / t3 0 % / t4 0 % ✅ |
 
-Demo, doorvoer en baselines reproduceren de getallen uit de oorspronkelijke
-README exact. De testsuite vond geen bugs — het bestaande gedrag is nu
-vastgelegd zodat het niet stil kan wegdrijven.
+### Git
+Lokale repo, branch `main`, commit `9234095`. `.gitattributes` zet
+line endings op LF zodat laptop en trainings-PC niet elk bestand als
+gewijzigd zien. `.claude/settings.local.json` staat bewust niet in de repo.
+
+**Nog geen remote** — zie Q6.
 
 ---
 
 ## OPEN VRAGEN
 
-Staan uitgeschreven in [`decisions.md`](decisions.md) — Q1 t/m Q5.
-Q1 (waar draait de training) blokkeert fase 1.
+- **Q6** — waar komt de git-remote? (GitHub privé/publiek, Azure DevOps…)
+  Blokkeert het opzetten van de trainings-PC.
+- **Q7** — verhuist de map uit OneDrive? Git en OneDrive botsen: OneDrive
+  synct `.git/` mee en kan objecten corrupten of locken tijdens een commit.
+  Advies: naar bijv. `C:\dev\Factorio.AI` en git de sync laten doen.
+
+Uitgeschreven in [`decisions.md`](decisions.md).
 
 ---
 
 ## VOLGENDE STAPPEN
 
-### Direct
-1. Q1–Q5 beantwoorden — Q1 blokkeert de rest
-
-### Daarna
-2. Trainingsplatform inrichten, torch installeren
-3. PPO-skelet in `factosim/train/ppo.py`, eerste run op t1
-4. Zwakke plekken uit [todo.md](todo.md) prioriteit 1 nalopen (kan parallel)
+1. Remote kiezen en pushen (Q6), map eventueel verhuizen (Q7)
+2. Repo clonen op de 5080-PC, torch met CUDA, `python -m pytest` groen,
+   `bench.py` opnieuw draaien — F2/F6/F7 zijn laptop-cijfers
+3. PPO-skelet in `factosim/train/ppo.py`, eerste run op t1, 3 seeds
+4. `settle_ticks`-experiment 600 vs 100 — goedkoop en versnelt al het werk
+   erna met ruim 3× (F7)
 
 ---
 
 ## TECHNISCHE CONTEXT
 
 - **Werkmap:** `C:\Users\koenv\OneDrive - Cronos\Claude\Factorio.AI`
-- **Hardware:** Snapdragon X Elite X1E80100, 12 cores ARM64, geen CUDA
-- **Python:** 3.11.9 systeem-install, numpy 2.3.4, pytest 8. Geen venv
-  aangemaakt — `requirements.txt` staat klaar
-- **Geen git repo.** Zie Q4
+- **Deze laptop:** Snapdragon X Elite X1E80100, 12 cores ARM64, geen CUDA
+- **Trainings-PC:** RTX 5080 + Intel CPU (nog niet ingericht)
+- **Python:** 3.11.9, numpy 2.3.4, pytest 8. Geen venv aangemaakt
 
 ```powershell
 python scripts/demo.py         # sanity check simulator
@@ -94,7 +93,7 @@ python scripts/baselines.py    # random baseline per taak
 
 ## BLOCKERS
 
-- ⏳ Q1 — trainingsplatform onbekend, blokkeert PPO
+- ⏳ Q6 — geen remote, dus de trainings-PC kan de code nog niet ophalen
 
 ---
 
