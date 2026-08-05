@@ -30,10 +30,10 @@ Ontwerp en bewuste versimpelingen: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md
 ## Quick start
 
 ```powershell
-# venv BUITEN de projectmap: die staat in OneDrive en wordt tussen een
-# ARM64-laptop en een x64-PC gesynct. Zie docs/WORKFLOW.md.
-python -m venv C:\venvs\factosim-laptop
-C:\venvs\factosim-laptop\Scripts\Activate.ps1
+# .venv = trainings-PC (x64), .venv-werk = laptop (ARM64).
+# Beide uitgesloten van OneDrive-sync -- zie docs/WORKFLOW.md.
+python -m venv .venv-werk
+.\.venv-werk\Scripts\Activate.ps1
 pip install -r requirements.txt
 
 python scripts/demo.py         # handgebouwde keten -> 35 platen na 1200 ticks

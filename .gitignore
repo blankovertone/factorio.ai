@@ -3,7 +3,11 @@ __pycache__/
 *.py[cod]
 *.egg-info/
 .pytest_cache/
-.venv/
+
+# Venvs: .venv = Intel (trainings-PC), .venv-werk = ARM64 (laptop).
+# Twee aparte mappen omdat een venv niet uitwisselbaar is tussen die
+# architecturen. Beide staan buiten de OneDrive-sync. Zie docs/WORKFLOW.md.
+.venv*/
 venv/
 
 # Trainingsartefacten — groot, en reproduceerbaar uit config.json

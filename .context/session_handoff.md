@@ -48,15 +48,18 @@ Lokale repo, branch `main`. `.gitattributes` zet line endings op LF zodat
 laptop en trainings-PC niet elk bestand als gewijzigd zien.
 `.claude/settings.local.json` staat bewust niet in de repo.
 
-**Remote: privé GitHub-repo (DEC-11), nog aan te maken.** GCM is al
-geconfigureerd — browser-auth bij de eerste push, geen SSH-key nodig.
+**Remote:** `git@github.com:blankovertone/factorio.ai.git` (privé, SSH).
+Gezet, maar **nog niets gepusht** — deze laptop heeft geen SSH-key
+(`Permission denied (publickey)`). De key komt op de thuis-PC; die doet de
+eerste push. Commits reizen tot dan via OneDrive.
 
 ### Sync tussen de machines (DEC-10, `docs/WORKFLOW.md`)
 OneDrive doet de continue sync, git ongeveer één push per sessie. Twee
 regels die daaruit volgen en makkelijk misgaan:
 
-- **Venv buiten de projectmap.** Laptop is ARM64, PC is x64 — een venv is
-  niet uitwisselbaar, en OneDrive zou hem meesturen.
+- **Twee venvs:** `.venv` = trainings-PC (x64), `.venv-werk` = laptop
+  (ARM64). Beide uitgesloten van de OneDrive-sync, want een venv is niet
+  uitwisselbaar tussen architecturen.
 - **Checkpoints buiten OneDrive.** Anders sync je gigabytes.
 
 ---
@@ -69,9 +72,8 @@ Geen. Alles wat de koers bepaalde is beantwoord (DEC-01 t/m DEC-11).
 
 ## VOLGENDE STAPPEN
 
-1. **Handmatig:** privé repo aanmaken op github.com, leeg (niets
-   aanvinken). Daarna `git remote add origin` + `git push -u origin main`
-2. Trainings-PC: venv buiten de map, torch met CUDA,
+1. **Op de thuis-PC:** SSH-key opzetten, `git push -u origin main`
+2. Trainings-PC: `.venv` (x64) buiten de OneDrive-sync, torch met CUDA,
    `python -m pytest` groen, `bench.py` opnieuw — F2/F6/F7 zijn
    laptop-cijfers
 3. PPO-skelet in `factosim/train/ppo.py`, eerste run op t1, 3 seeds
@@ -98,9 +100,9 @@ python scripts/baselines.py    # random baseline per taak
 
 ## BLOCKERS
 
-- ⏳ De GitHub-repo bestaat nog niet, dus er is nog niets gepusht. Zolang
-  dat zo is, leunt de sync volledig op OneDrive en is er geen tweede kopie
-  van de geschiedenis.
+- ⏳ Nog niets gepusht (geen SSH-key op de laptop). Zolang dat zo is leunt
+  alles op OneDrive en is er geen tweede kopie van de geschiedenis. Eerste
+  push vanaf de thuis-PC.
 
 ---
 

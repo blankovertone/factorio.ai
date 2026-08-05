@@ -50,16 +50,14 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
 
 ## 🔄 PRIORITEIT 2 — eerste PPO op t1
 
-### GitHub (DEC-11) — privé repo
-- [ ] **Jij:** repo `Factorio.AI` aanmaken op github.com, privé, **niets
-      aanvinken** (geen README, geen .gitignore, geen licentie — anders
-      moet er eerst gemerged worden)
-- [ ] `git remote add origin https://github.com/<user>/Factorio.AI.git`
-- [ ] `git push -u origin main` — GCM opent een browservenster voor auth
+### GitHub (DEC-11) — privé repo, SSH
+- [x] Remote gezet: `git@github.com:blankovertone/factorio.ai.git`
+- [ ] **Op de thuis-PC:** SSH-key opzetten en `git push -u origin main`.
+      Vanaf de laptop kan het niet (geen key) — commits reizen via OneDrive
+- [ ] Controleren dat de repo op github.com privé staat
 
 ### Trainings-PC opzetten (RTX 5080 + Intel, DEC-05)
-- [ ] Venv **buiten** de projectmap aanmaken (zie `docs/WORKFLOW.md`) — een
-      ARM64-venv van de laptop werkt niet op de x64-PC
+- [ ] `.venv` aanmaken (x64) en uitsluiten van OneDrive-sync
 - [ ] torch met CUDA installeren (`--index-url .../cu124`), `torch.cuda.is_available()` checken
 - [ ] `python -m pytest` groen op die machine
 - [ ] `python -m factosim.bench` opnieuw draaien — F2, F6 en F7 zijn laptop-cijfers
@@ -105,8 +103,8 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
 
 ## 🎯 NEXT ACTIONS
 
-1. Privé of publiek beslissen (Q8), repo aanmaken, pushen
-2. Trainings-PC: venv buiten de map, torch met CUDA, tests groen, bench opnieuw
+1. Op de thuis-PC: SSH-key, eerste push
+2. Trainings-PC: `.venv` (x64), torch met CUDA, tests groen, bench opnieuw
 3. PPO-skelet schrijven en op t1 zetten
 4. `settle_ticks`-experiment (goedkoop, versnelt al het werk erna)
 

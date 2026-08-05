@@ -13,18 +13,22 @@ andere documenten ernaar kunnen verwijzen zonder te kopiëren.
 
 ## BESLISSINGEN
 
-### DEC-11 · 2026-08-05 · Privé GitHub-repo, GCM voor authenticatie
-**Beslissing:** de remote komt op GitHub, **privé** (antwoord op Q6 en Q8).
-Authenticatie via Git Credential Manager, die al met Git for Windows
-meegeïnstalleerd en als system credential helper geconfigureerd is. Repo
-wordt handmatig op github.com aangemaakt.
-**Rationale:** GCM doet browser-based auth bij de eerste push — geen
-SSH-key aanmaken, geen `gh` CLI nodig, en het werkt hetzelfde op beide
-machines. Privé omdat het project game-assets en `data.raw`-dumps gaat
+### DEC-11 · 2026-08-05 · Privé GitHub-repo via SSH, push vanaf de thuis-PC
+**Beslissing:** de remote is `git@github.com:blankovertone/factorio.ai.git`,
+privé (antwoord op Q6 en Q8). Authenticatie via SSH. De key wordt op de
+thuis-PC opgezet; de laptop heeft er (nog) geen.
+**Rationale:** privé omdat het project game-assets en `data.raw`-dumps gaat
 raken; publiek maken kan later alsnog, andersom niet echt.
-**Gevolg:** de eerste `git push` opent een browservenster. `.gitignore`
-sluit game-assets en dumps hoe dan ook uit — ook in een privérepo, want ze
-zijn groot en horen niet in versiebeheer.
+**Gevolg:**
+- **Vanaf deze laptop kan niet gepusht worden** — `ssh -T git@github.com`
+  geeft `Permission denied (publickey)`. Commits blijven lokaal en bereiken
+  de thuis-PC via de OneDrive-sync (DEC-10).
+- De eerste push komt dus van de thuis-PC. Tot dat moment is OneDrive de
+  enige kopie van de geschiedenis.
+- Wil de laptop later zelf pushen: ed25519-key genereren en de publieke
+  key in GitHub → Settings → SSH keys zetten. Alternatief is de remote op
+  HTTPS zetten; Git Credential Manager is al geconfigureerd en doet dan
+  browser-auth.
 
 ### DEC-10 · 2026-08-05 · Map blijft in OneDrive; git synct per sessie
 **Beslissing:** de projectmap blijft in OneDrive (antwoord op Q7). OneDrive

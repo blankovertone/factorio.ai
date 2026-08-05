@@ -1,4 +1,5 @@
 .venv/
+.venv-werk/
 __pycache__/
 experiments/runs/
 data/base/

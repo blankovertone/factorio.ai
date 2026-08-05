@@ -58,11 +58,20 @@ Werklog per dag. Nieuwste bovenaan.
 - `docs/WORKFLOW.md` toegevoegd; README en requirements aangepast zodat de
   venv-instructie niet meer naar de projectmap wijst
 
+- Remote gezet op `git@github.com:blankovertone/factorio.ai.git` (privé,
+  SSH). Deze laptop heeft geen SSH-key — `ssh -T git@github.com` geeft
+  `Permission denied (publickey)`. De key komt op de thuis-PC, die de
+  eerste push doet. Bewust zo gelaten.
+- Venv-conventie vastgelegd: `.venv` = trainings-PC (x64),
+  `.venv-werk` = laptop (ARM64), beide uit de OneDrive-sync. `.gitignore`
+  gebruikt nu `.venv*/`
+
 ### Blockers / issues
-- Geen. Wachten op de aangemaakte GitHub-repo om te kunnen pushen.
+- Nog niets gepusht. Tot de eerste push vanaf de thuis-PC is OneDrive de
+  enige kopie van de geschiedenis.
 
 ### Next steps
-- [ ] Repo aanmaken op github.com (privé, leeg), remote zetten, pushen
+- [ ] Op de thuis-PC: SSH-key opzetten en `git push -u origin main`
 - [ ] Trainings-PC: venv buiten de map, torch met CUDA, tests groen, bench opnieuw
 - [ ] PPO-skelet op t1
 - [ ] `settle_ticks`-experiment (600 vs 100, 3 seeds)

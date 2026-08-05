@@ -17,13 +17,13 @@ Noemenswaardige wijzigingen, nieuwste bovenaan. Datums als YYYY-MM-DD.
 
 ### Decisions
 - **DEC-10** map blijft in OneDrive; git synct ongeveer één keer per sessie
-- **DEC-11** privé GitHub-repo, authenticatie via Git Credential Manager
+- **DEC-11** privé GitHub-repo via SSH; push gebeurt vanaf de thuis-PC
 
 ### Key findings
 - Een venv is niet uitwisselbaar tussen de ARM64-laptop en de x64-PC, en
-  OneDrive zou hem meesturen — venv hoort buiten de projectmap
-- GCM is al geïnstalleerd en als system credential helper geconfigureerd:
-  geen SSH-key en geen `gh` CLI nodig
+  OneDrive zou hem meesturen — vandaar `.venv` (x64) en `.venv-werk`
+  (ARM64), beide uit de sync
+- De laptop heeft geen SSH-key: committen kan wel, pushen niet
 
 ---
 
