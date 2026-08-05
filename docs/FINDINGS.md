@@ -109,13 +109,55 @@ voorwaarde om trainingsresultaten überhaupt te kunnen vertrouwen.
 
 ## F5 — Trainingsresultaten
 
-*Nog geen. Vul aan zodra de eerste PPO-run gedraaid heeft. Elke run krijgt
-een regel met: taak, config-hash, seed, stappen, eindresultaat vs baseline,
-en een verwijzing naar de map in `experiments/`.*
+| run | taak | stappen | seeds | frac_nonzero | gem. items | vs baseline | map |
+|---|---|---|---|---|---|---|---|
+| 2026-08-05 | `t1_gap` | 500k | 0,1,2 | **1,000 ± 0,000** | 52,3 | random 0,0034 · scripted 1,000 / 26 | `2026-08-05-t1_gap` |
+| 2026-08-05 | `t1_gap` | 50k | 0 | 0,996 | 26,8 | smoke — geen claim | `…-t1_gap-smoke` |
 
-| run | taak | stappen | frac_nonzero | gem. items | vs baseline | map |
-|---|---|---|---|---|---|---|
-| — | — | — | — | — | — | — |
+### F5.1 — SC1 gehaald: PPO leert t1 over 3 seeds
+
+**2026-08-05** · 512 envs, 500k env-steps per seed, RTX 5080 · commit
+`e9c1e06+dirty`
+
+Alle drie de seeds bereiken `frac_nonzero = 1,000` (greedy én sampled),
+tegen een random vloer van 0,341 %. Het leermoment — de env-step vanaf
+waar de curve blijvend boven de statistische drempel van 0,0112 zit — ligt
+bij alle drie rond **9k env-steps**; convergentie naar 1,000 rond 50k.
+Daarmee is **SC1 gehaald**.
+
+### F5.2 — De policy verslaat de scripted bovengrens met factor 2
+
+De agent haalt 52 erts waar de scripted referentie er 26 haalt. Geverifieerd
+door de eindlayout te renderen: hij dicht niet alleen het gat, maar zet
+**een tweede drill op (8,2) richting omhoog**, die op de bestaande belt
+uitvoert en de aanvoer verdubbelt. De drill gaat vóór de belt — de goede
+volgorde, want een drill heeft opstarttijd.
+
+**Gevolg:** `ScriptedAgent` is geen bovengrens maar een referentie-oplossing.
+Op `frac_nonzero` klopt hij nog wel als plafond (1,000 is het maximum), op
+`mean_produced` niet meer.
+
+Zichtbaar in de curves: seed 2 blijft tot ~170k env-steps op `mean_reward`
+≈ 32 hangen (= 26 items + bonus, dus alleen het gat gedicht) en springt
+dan naar ≈ 57 (= 52 items + bonus). Precies in die periode loopt zijn
+entropy op in plaats van door te dalen — hij bleef exploreren en vond
+daardoor de tweede drill.
+
+### F5.3 — De criticus herstelt; de illegale zetten niet
+
+Twee zorgen uit de smoke-run, nu over 500k steps beoordeeld:
+
+- **`explained_var` was geen defect maar een transiënt.** Hij duikt tijdens
+  het leren naar −250, en herstelt daarna volledig naar 0,81–0,88.
+  `value_loss` piekt op ~700 en zakt naar ~1,5. De criticus werkt.
+- **`illegal_rate` blijft hoog en stijgt zelfs**: 0,26 (seed 2) tot 0,66
+  (seed 1) aan het eind. De agent heeft twee zinvolle zetten en vier
+  beurten over, en herhaalt dan dezelfde plaatsing. Bij een boete van 0,05
+  tegenover een beloning van 52 is dat rationeel gedrag. Onschadelijk op
+  t1, kandidaat om te ontploffen zodra alle beurten nodig zijn (t2+).
+
+**Wat dit resultaat niet zegt:** het gat zit altijd op (7,5) en de layout is
+in elke wereld identiek. Zie Q9 in `.context/decisions.md`.
 
 ---
 

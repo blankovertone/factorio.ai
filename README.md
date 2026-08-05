@@ -53,6 +53,8 @@ python scripts/baselines.py    # random baseline per curriculum-taak
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Fasering en volgende stappen |
 | [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Werken op laptop + trainings-PC (OneDrive + git) |
 | [`docs/FINDINGS.md`](docs/FINDINGS.md) | Meetresultaten (baselines, doorvoer) |
+| [`docs/METRICS.md`](docs/METRICS.md) | Begrippen: hoe lees je een trainingsrun |
+| [`docs/CURRICULUM.md`](docs/CURRICULUM.md) | De ladder t1→t4: wat elke taak vraagt en hoe ver we staan |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Simulator-ontwerp + versimpelingen |
 | [`docs/FACTORIO-DATA.md`](docs/FACTORIO-DATA.md) | Echte spelconstanten uit `data.raw` |
 | [`.context/decisions.md`](.context/decisions.md) | Beslissingen (DEC-xx) |

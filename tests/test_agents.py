@@ -1,0 +1,67 @@
+"""De scripted agent is de bovengrens-baseline. Als die niet 100 % scoort is
+hij geen bovengrens en zegt elke vergelijking ermee niets."""
+
+import numpy as np
+import pytest
+
+from factosim.agents import ScriptedAgent
+from factosim.sim import Config
+from factosim.tasks import CURRICULUM, ORE_PATCH, make
+
+
+def _run(name, n_envs=8, seed=0):
+    env = make(name, Config(n_envs=n_envs, height=12, width=12,
+                            ore_patch=ORE_PATCH, seed=seed))
+    agent = ScriptedAgent(env)
+    env.reset()
+    info = None
+    for _ in range(env.build_steps):
+        _, _, _, info = env.step(agent.act())
+    return env, info
+
+
+@pytest.mark.parametrize("name", CURRICULUM)
+def test_scripted_lost_elke_curriculumtaak_op(name):
+    _, info = _run(name)
+    assert (info["produced"] > 0).all(), (
+        f"{name}: scripted agent hoort in elke env te scoren, kreeg "
+        f"{(info['produced'] > 0).mean():.1%}")
+
+
+@pytest.mark.parametrize("name", CURRICULUM)
+def test_scripted_plaatst_niets_illegaals(name):
+    """Een illegale plaatsing betekent dat het plan botst met wat de taak al
+    had voorgebouwd -- dan klopt de bovengrens niet meer."""
+    env = make(name, Config(n_envs=4, height=12, width=12,
+                            ore_patch=ORE_PATCH, seed=0))
+    agent = ScriptedAgent(env)
+    env.reset()
+    for _ in range(env.build_steps):
+        _, _, _, info = env.step(agent.act())
+        assert not info["illegal"].any(), f"{name}: illegale plaatsing"
+
+
+def test_scripted_past_binnen_het_bouwbudget():
+    """Elke taak moet met het gegeven aantal bouwstappen te halen zijn. Is
+    dat niet zo, dan is de taak onoplosbaar en meet je met trainen niets."""
+    for name in CURRICULUM:
+        env = make(name, Config(n_envs=2, height=12, width=12,
+                                ore_patch=ORE_PATCH, seed=0))
+        agent = ScriptedAgent(env)
+        env.reset()
+        nodig = int((env.sim.ent[:, agent.ys, agent.xs] != agent.ents).sum(1).max())
+        assert nodig <= env.build_steps, (
+            f"{name}: {nodig} plaatsingen nodig, budget is {env.build_steps}")
+
+
+def test_scripted_doet_noop_als_de_keten_af_is():
+    env, _ = _run("t1_gap")
+    agent = ScriptedAgent(env)
+    assert (agent.act() == 0).all()
+
+
+def test_scripted_weigert_een_grid_waar_het_plan_niet_op_past():
+    env = make("t1_gap", Config(n_envs=2, height=8, width=8,
+                                ore_patch=(3, 1, 2, 2)))
+    with pytest.raises(ValueError, match="buiten het"):
+        ScriptedAgent(env)

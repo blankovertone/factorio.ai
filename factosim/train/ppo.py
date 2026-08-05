@@ -1,0 +1,266 @@
+"""PPO, CleanRL-stijl, op de batched env.
+
+Het enige echte verschil met CleanRL's `ppo.py`: er zit geen VecEnv-wrapper
+omheen. `FactoEnv` geeft al `(N, C, H, W)` terug, dus de rollout-buffer
+indexeert direct op die N-dimensie en de "N environments" zijn nooit N
+processen geweest. Zie docs/ARCHITECTURE.md.
+
+Wat je logt is belangrijker dan de hyperparameters. `mean_reward` zegt bijna
+niets bij een reward die meestal nul is -- `frac_nonzero` is hier de
+metriek die telt, en `illegal_rate` is je vroege waarschuwing dat de policy
+de plaatsingsregels niet oppikt (rl-experiment/SKILL.md §5).
+"""
+
+from dataclasses import asdict, dataclass
+
+import numpy as np
+import torch
+import torch.nn as nn
+import torch.optim as optim
+
+
+@dataclass
+class PPOConfig:
+    """Alle hyperparameters. Gaat integraal de config.json van een run in --
+    een run die je niet kunt reproduceren is geen resultaat."""
+
+    total_steps: int = 2_000_000
+    num_steps: int = 0          # 0 = één rollout is precies één episode
+    lr: float = 2.5e-4
+    anneal_lr: bool = True
+    gamma: float = 0.99
+    gae_lambda: float = 0.95
+    update_epochs: int = 4
+    num_minibatches: int = 4
+    clip_coef: float = 0.2
+    ent_coef: float = 0.01
+    vf_coef: float = 0.5
+    max_grad_norm: float = 0.5
+    norm_adv: bool = True
+    target_kl: float = 0.0      # 0 = uit
+    channels: tuple = (32, 64)
+    policy_seed: int = 0        # los van Config.seed, die stuurt de sim
+
+
+class ActorCritic(nn.Module):
+    """Twee conv-lagen en twee koppen. Voor 12x12 is dat genoeg -- het
+    exploratieprobleem is hier de bottleneck, niet de capaciteit (F3).
+
+    De action-head is één softmax over 1 + H*W*6*4 acties. Dat is bewust dom
+    en bewust tijdelijk: de gefactoriseerde head staat in fase 2, en die
+    verandert de vorm van deze laag. Een checkpoint van nu past daar niet op.
+    """
+
+    def __init__(self, n_channels, n_actions, h, w, channels=(32, 64)):
+        super().__init__()
+        c1, c2 = channels
+        self.body = nn.Sequential(
+            nn.Conv2d(n_channels, c1, 3, padding=1), nn.ReLU(),
+            nn.Conv2d(c1, c2, 3, padding=1), nn.ReLU(),
+            nn.Flatten(),
+        )
+        self.actor = _init(nn.Linear(c2 * h * w, n_actions), std=0.01)
+        self.critic = _init(nn.Linear(c2 * h * w, 1), std=1.0)
+
+    def forward(self, x):
+        z = self.body(x)
+        return self.actor(z), self.critic(z).squeeze(-1)
+
+    def act_and_value(self, x, action=None):
+        logits, value = self(x)
+        dist = torch.distributions.Categorical(logits=logits)
+        if action is None:
+            action = dist.sample()
+        return action, dist.log_prob(action), dist.entropy(), value
+
+
+def _init(layer, std):
+    """Kleine std op de action-head: begin dicht bij uniform, zodat de policy
+    niet meteen op één willekeurige actie vastklapt."""
+    nn.init.orthogonal_(layer.weight, std)
+    nn.init.constant_(layer.bias, 0.0)
+    return layer
+
+
+def train(env, cfg: PPOConfig, device="cuda", on_iteration=None):
+    """Draai PPO en geef de metriek per iteratie terug.
+
+    `on_iteration(metrics: dict)` wordt na elke update aangeroepen -- daar
+    hangt scripts/train.py zijn csv- en tensorboard-logging aan.
+    """
+    torch.manual_seed(cfg.policy_seed)
+    device = torch.device(device)
+
+    N = env.sim.N
+    H, W = env.cfg.height, env.cfg.width
+    T = cfg.num_steps or env.build_steps
+    batch = N * T
+    minibatch = batch // cfg.num_minibatches
+    n_iters = max(1, cfg.total_steps // batch)
+
+    net = ActorCritic(env.n_channels, env.n_actions, H, W, cfg.channels).to(device)
+    opt = optim.Adam(net.parameters(), lr=cfg.lr, eps=1e-5)
+
+    obs_buf = torch.zeros((T, N, env.n_channels, H, W), device=device)
+    act_buf = torch.zeros((T, N), dtype=torch.long, device=device)
+    logp_buf = torch.zeros((T, N), device=device)
+    rew_buf = torch.zeros((T, N), device=device)
+    done_buf = torch.zeros((T, N), device=device)
+    val_buf = torch.zeros((T, N), device=device)
+
+    next_obs = torch.from_numpy(env.reset()).to(device)
+    next_done = torch.zeros(N, device=device)
+    global_step = 0
+    history = []
+
+    for it in range(1, n_iters + 1):
+        if cfg.anneal_lr:
+            opt.param_groups[0]["lr"] = cfg.lr * (1.0 - (it - 1.0) / n_iters)
+
+        illegal_sum, ep_returns, ep_nonzero = 0.0, [], []
+        ep_running = torch.zeros(N, device=device)
+
+        # ---------------------------------------------------------- rollout
+        for t in range(T):
+            obs_buf[t] = next_obs
+            done_buf[t] = next_done
+            with torch.no_grad():
+                a, logp, _, v = net.act_and_value(next_obs)
+            act_buf[t], logp_buf[t], val_buf[t] = a, logp, v
+
+            obs, reward, dones, info = env.step(a.cpu().numpy())
+            global_step += N
+            illegal_sum += float(info["illegal"].mean())
+            rew_buf[t] = torch.as_tensor(reward, device=device)
+            ep_running += rew_buf[t]
+
+            done = bool(dones[0])          # de env zet alle N tegelijk done
+            if done:
+                ep_returns.append(float(ep_running.mean()))
+                ep_nonzero.append(float((info["produced"] > 0).mean()))
+                ep_running.zero_()
+                obs = env.reset()
+            next_obs = torch.from_numpy(obs).to(device)
+            next_done = torch.full((N,), float(done), device=device)
+
+        # -------------------------------------------------------------- GAE
+        with torch.no_grad():
+            _, next_value = net(next_obs)
+            adv = torch.zeros_like(rew_buf)
+            lastgaelam = 0.0
+            for t in reversed(range(T)):
+                if t == T - 1:
+                    nonterminal, nextvalues = 1.0 - next_done, next_value
+                else:
+                    nonterminal, nextvalues = 1.0 - done_buf[t + 1], val_buf[t + 1]
+                delta = rew_buf[t] + cfg.gamma * nextvalues * nonterminal - val_buf[t]
+                lastgaelam = delta + cfg.gamma * cfg.gae_lambda * nonterminal * lastgaelam
+                adv[t] = lastgaelam
+            ret = adv + val_buf
+
+        b_obs = obs_buf.reshape(batch, env.n_channels, H, W)
+        b_act = act_buf.reshape(batch)
+        b_logp = logp_buf.reshape(batch)
+        b_adv = adv.reshape(batch)
+        b_ret = ret.reshape(batch)
+        b_val = val_buf.reshape(batch)
+
+        # ----------------------------------------------------------- update
+        idx = np.arange(batch)
+        clipfracs, approx_kl = [], torch.tensor(0.0)
+        pg_loss = v_loss = entropy = torch.tensor(0.0)
+        stop = False
+        for _ in range(cfg.update_epochs):
+            np.random.shuffle(idx)
+            for start in range(0, batch, minibatch):
+                mb = idx[start:start + minibatch]
+                _, newlogp, ent, newval = net.act_and_value(b_obs[mb], b_act[mb])
+                ratio = (newlogp - b_logp[mb]).exp()
+
+                with torch.no_grad():
+                    approx_kl = ((ratio - 1) - (newlogp - b_logp[mb])).mean()
+                    clipfracs.append(
+                        ((ratio - 1.0).abs() > cfg.clip_coef).float().mean().item())
+
+                mb_adv = b_adv[mb]
+                if cfg.norm_adv:
+                    mb_adv = (mb_adv - mb_adv.mean()) / (mb_adv.std() + 1e-8)
+
+                pg_loss = torch.max(
+                    -mb_adv * ratio,
+                    -mb_adv * ratio.clamp(1 - cfg.clip_coef, 1 + cfg.clip_coef),
+                ).mean()
+
+                # value clipping, zoals CleanRL
+                v_unclipped = (newval - b_ret[mb]) ** 2
+                v_clipped = (b_val[mb] + (newval - b_val[mb]).clamp(
+                    -cfg.clip_coef, cfg.clip_coef) - b_ret[mb]) ** 2
+                v_loss = 0.5 * torch.max(v_unclipped, v_clipped).mean()
+
+                entropy = ent.mean()
+                loss = pg_loss - cfg.ent_coef * entropy + cfg.vf_coef * v_loss
+
+                opt.zero_grad(set_to_none=True)
+                loss.backward()
+                nn.utils.clip_grad_norm_(net.parameters(), cfg.max_grad_norm)
+                opt.step()
+
+            if cfg.target_kl and approx_kl.item() > cfg.target_kl:
+                stop = True
+                break
+
+        y = b_ret.cpu().numpy()
+        var_y = float(y.var())
+        metrics = {
+            "iteration": it,
+            "global_step": global_step,
+            "mean_reward": float(np.mean(ep_returns)) if ep_returns else float("nan"),
+            "frac_nonzero": float(np.mean(ep_nonzero)) if ep_nonzero else float("nan"),
+            "entropy": float(entropy.detach()),
+            "illegal_rate": illegal_sum / T,
+            "policy_loss": float(pg_loss.detach()),
+            "value_loss": float(v_loss.detach()),
+            "approx_kl": float(approx_kl),
+            "clipfrac": float(np.mean(clipfracs)) if clipfracs else 0.0,
+            "explained_var": float("nan") if var_y == 0 else
+                             1 - float(((y - b_val.cpu().numpy()) ** 2).mean()) / var_y,
+            "lr": opt.param_groups[0]["lr"],
+            "early_stop_kl": int(stop),
+        }
+        history.append(metrics)
+        if on_iteration is not None:
+            on_iteration(metrics)
+
+    return net, history
+
+
+def evaluate(env, agent_or_net, episodes=4, device="cuda", greedy=False):
+    """Meet frac_nonzero van een policy of een scripted/random agent.
+
+    Dezelfde functie voor beide, zodat baseline en resultaat gegarandeerd op
+    dezelfde manier gemeten zijn -- anders vergelijk je twee getallen die
+    niet vergelijkbaar zijn.
+    """
+    is_net = isinstance(agent_or_net, nn.Module)
+    nonzero, produced = [], []
+    for _ in range(episodes):
+        obs = env.reset()
+        info = None
+        for _ in range(env.build_steps):
+            if is_net:
+                with torch.no_grad():
+                    logits, _ = agent_or_net(torch.from_numpy(obs).to(device))
+                a = (logits.argmax(-1) if greedy
+                     else torch.distributions.Categorical(logits=logits).sample())
+                a = a.cpu().numpy()
+            else:
+                a = agent_or_net.act(obs)
+            obs, _, _, info = env.step(a)
+        nonzero.append(float((info["produced"] > 0).mean()))
+        produced.append(float(info["produced"].mean()))
+    return {"frac_nonzero": float(np.mean(nonzero)),
+            "mean_produced": float(np.mean(produced))}
+
+
+def config_dict(cfg: PPOConfig):
+    return asdict(cfg)

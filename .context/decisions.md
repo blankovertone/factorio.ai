@@ -7,7 +7,53 @@ andere documenten ernaar kunnen verwijzen zonder te kopiëren.
 
 ## OPEN VRAGEN
 
-*Geen open vragen. Nieuwe vragen komen hier als Q9 e.v.*
+### Q11 · 2026-08-06 · Visuele verificatie van wat de agent bouwt
+Op dit moment is de enige manier om een geleerde layout te beoordelen: een
+ASCII-render lezen, of afgaan op wat een curve suggereert. Dat is te
+indirect om zelf te kunnen controleren óf de agent iets zinnigs heeft
+gebouwd — precies de controle die je bij een RL-resultaat het hardst nodig
+hebt.
+**Gevraagd:** een grafische weergave van de layout die een checkpoint
+bouwt. Minimaal: het eindresultaat als plaatje. Beter: de zes bouwstappen
+naast elkaar, zodat de vólgorde zichtbaar is (bij t1 bleek die betekenisvol
+— drill vóór belt).
+**Te beslissen:** matplotlib-raster (goedkoop, past bij `plot_run.py`, geen
+assets) versus echte Factorio-sprites (mooier, maar auteursrechtelijk en
+niet publiceerbaar — zie scope in `CLAUDE.md`). Voorstel: beginnen met een
+matplotlib-raster met gekleurde tegels, pijlen voor richting en het
+itemaantal per kist.
+**Waarom nu relevant:** F5.2 is ontdekt door de layout te renderen, niet
+door de curve te lezen. Dat was handwerk in een wegwerp-script.
+
+### Q10 · 2026-08-06 · Wanneer krijgen entiteiten echte groottes?
+**Stand van zaken (feit, geen vraag):** in `sim.py` is elke entiteit 1×1 en
+voert een drill uit naar de ene tegel in zijn richting. In Factorio 1.1 is
+een electric mining drill 3×3 met de output op één tegel aan de rand, een
+furnace 2×2 en een assembler 3×3. Bewuste versimpeling, vastgelegd in
+[`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) §6.
+**Gevolg dat nu al zichtbaar is:** de tweede drill die de policy op (8,2)
+zet (F5.2) staat pal naast de drill op (7,1) — met echte 3×3-groottes
+overlappen die en is de plaatsing illegaal. De geleerde strategie is dus
+niet één-op-één overdraagbaar naar het echte spel.
+**Te beslissen:** krijgen groottes hun plek in fase 3 (blueprint-export
+mapt 1×1 naar echte groottes) of pas in fase 4 (de sim krijgt echte
+groottes)? De roadmap noemt het bij allebei. Het verschil is of de agent
+tijdens fase 2 al leert rekening te houden met ruimte, of dat we dat later
+alsnog moeten afleren.
+Alle curriculumtaken hebben één vaste layout: bij t1 zit het gat altijd op
+(7,5), in elke wereld en elke episode (`tasks.py:46`). Een policy die t1
+oplost kan dus "leg een belt op (7,5)" geleerd hebben in plaats van "zoek
+het gat". Voor SC1 maakt dat niet uit, voor transfer naar t2 (SC2) mogelijk
+alles: een gememoriseerde coördinaat draagt nergens naartoe.
+**Te beslissen:** komt er een `t1b` met een willekeurige gap-positie per
+env vóór t2, of gaan we direct naar t2 en gebruiken we een tegenvallende
+transfer als het signaal? De eerste kost een taak erbij, de tweede kost een
+mislukt transfer-experiment waarvan de oorzaak dubbelzinnig is.
+**Goedkope toets zonder nieuwe taak:** de bestaande t1-checkpoint evalueren
+op een variant met het gat elders. Blijft `frac_nonzero` hoog, dan is het
+een concept; zakt hij naar nul, dan is het een coördinaat.
+Achtergrond: [`docs/CURRICULUM.md`](../docs/CURRICULUM.md) §Wat het
+curriculum nu niet test.
 
 ---
 

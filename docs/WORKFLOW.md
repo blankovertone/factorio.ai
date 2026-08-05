@@ -44,7 +44,7 @@ genereren en de publieke key in GitHub → Settings → SSH keys zetten.
 
 | Map | Sync? | Waarom |
 |---|---|---|
-| `.venv` (x64) | ❌ **uitsluiten** | architectuur-specifieke binaries; breekt de andere machine |
+| `.venv` (x64) | ❌ **uitsluiten** | architectuur-specifieke binaries; breekt de andere machine. Met torch+CUDA is dit 2,9 GB |
 | `.venv-werk` (ARM64) | ❌ **uitsluiten** | idem |
 | `experiments/runs/` | ❌ **uitsluiten** | checkpoints en tensorboard-logs, al snel GB's |
 | `__pycache__/` (overal) | ⚠️ optioneel | onschadelijk (bytecode is architectuur-onafhankelijk) maar wordt constant herschreven → sync-ruis |
@@ -66,34 +66,45 @@ tegelijk, en wachten tot OneDrive groen is voor je git-commando's draait.
 
 ### Hoe je uitsluit — let op de valkuil
 
-OneDrive heeft geen echte "negeer deze map"-instelling. De optie
-*Instellingen → Account → Mappen kiezen* doet iets anders dan je wil: die
-bepaalt wat er vanuit de cloud naar deze PC **gedownload** wordt. Zet je
-`.venv` daar uit, dan verdwijnt hij lokaal — precies de map die je nodig
-hebt.
+**De gekozen route: beide venvs staan onder hun eigen naam in de projectmap
+en zijn per machine uitgesloten van de sync.** `.venv` op de trainings-PC is
+een echte map, `.venv-werk` op de laptop een junction naar
+`C:\venvs\factosim-werk` — dat verschil doet er voor de uitsluiting niet toe
+(zie hieronder). `.venv-werk` is op de trainings-PC niet lokaal aanwezig,
+`.venv` hoort dat op de laptop niet te zijn. `experiments/runs/` is ook
+uitgesloten.
 
-Twee manieren die wél werken:
+De valkuil zit in *welke* uitsluiting je gebruikt. De optie *Instellingen →
+Account → Mappen kiezen* bepaalt wat er vanuit de cloud naar **deze** PC
+gedownload wordt. Dat is precies wat je wil voor de venv van de andere
+architectuur — maar vink nooit de venv van de machine waar je op zit uit,
+want dan verdwijnt lokaal de map die je nodig hebt.
 
-**A. Venv buiten de OneDrive-map** (simpelst, geen randgevallen)
+Kortom, per machine spiegelbeeldig:
+
+| Machine | Houden | Uitsluiten |
+|---|---|---|
+| Laptop (ARM64) | `.venv-werk` | `.venv`, `experiments/runs/` |
+| Trainings-PC (x64) | `.venv` | `.venv-werk`, `experiments/runs/` |
+
+**Vertrouw niet blind op een junction.** Hier stond eerder dat OneDrive
+junctions/symlinks niet volgt, dus dat een junction naar `C:\venvs\` de
+inhoud buiten de sync houdt. Dat is op 2026-08-05 weerlegd: `.venv-werk` is
+op de laptop als junction aangemaakt (`todo.md`), en tóch stond de volledige
+inhoud — `pyvenv.cfg`, `site-packages`, ARM64-`python.exe` — op de
+trainings-PC. Of de junction niet is aangemaakt zoals bedoeld, of OneDrive
+hem wél gevolgd heeft, is niet vastgesteld.
+
+De les is de controle, niet de methode: **kijk na de eerste sync op de
+ándere machine of de venv daar staat.** Eén commando:
 
 ```powershell
-python -m venv C:\venvs\factosim-pc
-C:\venvs\factosim-pc\Scripts\Activate.ps1
+Test-Path ".venv-werk\pyvenv.cfg"   # op de trainings-PC -> moet False zijn
+Test-Path ".venv\pyvenv.cfg"        # op de laptop        -> moet False zijn
 ```
 
-**B. Junction** — als je `.venv` tóch in de projectmap wil hebben staan.
-OneDrive volgt junctions/symlinks niet, dus de inhoud gaat niet mee:
-
-```powershell
-# echte venv buiten OneDrive
-python -m venv C:\venvs\factosim-pc
-# junction in de projectmap
-New-Item -ItemType Junction -Path .venv -Target C:\venvs\factosim-pc
-```
-
-Daarna werkt `.\.venv\Scripts\Activate.ps1` gewoon. Controleer na de eerste
-sync eenmalig op de andere machine dat er niets van de venv is
-overgekomen — dan weet je zeker dat het klopt.
+Geeft dat `True`, dan lekt de sync en heb je een venv van de verkeerde
+architectuur naast je eigen staan.
 
 Voor `experiments/runs/` geldt hetzelfde: makkelijkst is er nooit naartoe
 schrijven, via de `--out`-flag van `scripts/train.py`.
@@ -143,15 +154,34 @@ pip install -r requirements.txt
 > op een ARM64-OS). Native scheelt ~15 % op de simulatie — zie F8.
 > Controleer altijd met `python -c "import platform; print(platform.machine())"`.
 
-**Trainings-PC — nog te doen:**
+**Trainings-PC (PC5080) — al opgezet.** Python 3.12.10 x64, dezelfde versie
+als de laptop, en `.venv` staat gewoon in de projectmap:
 
 ```powershell
-python -m venv C:\venvs\factosim-pc
-New-Item -ItemType Junction -Path .venv -Target C:\venvs\factosim-pc
+.\.venv\Scripts\Activate.ps1
+```
+
+Zo is hij opgezet (voor als het ooit opnieuw moet):
+
+```powershell
+winget install --id Python.Python.3.12 --source winget --scope user
+$py = "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"
+& $py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-pip install torch --index-url https://download.pytorch.org/whl/cu124
+pip install torch --index-url https://download.pytorch.org/whl/cu130
+pip install "tensorboard>=2.17"
 ```
+
+> ⚠️ **Niet `cu124`**, wat hier eerder stond. De RTX 5080 is Blackwell met
+> compute capability 12.0; `sm_120` zit pas in de cu128- en cu130-wheels.
+> De cu128-lijn stopt bij torch 2.11, cu130 loopt door. Controleer na
+> installatie dat `sm_120` in `torch.cuda.get_arch_list()` staat — niet
+> alleen dat `torch.cuda.is_available()` `True` geeft, want dat zegt niets
+> over of jouw architectuur meegecompileerd is.
+
+Gemeten na installatie: torch 2.13.0+cu130, `get_device_capability()` →
+`(12, 0)`, 39 tests groen, baselines identiek aan `docs/FINDINGS.md`.
 
 **Controle als het misgaat:** krijg je op één machine een importfout op
 numpy of torch die er niet uitziet als een codefout, check dan of de

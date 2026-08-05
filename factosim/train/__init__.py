@@ -1,8 +1,9 @@
 """Trainingsloop.
 
-Nog leeg -- zie docs/ROADMAP.md fase 1 en .context/todo.md prioriteit 2.
+`ppo.py` implementeert fase 1; draaien doe je via `scripts/train.py`.
 
-Ontwerpnotities voor wie hier begint:
+De ontwerpnotities hieronder zijn de uitgangspunten waarop die code gebouwd
+is -- ze staan er nog omdat ze bij fase 2 opnieuw gelden:
 
 * `FactoEnv` is al batched. Er komt dus GEEN `SubprocVecEnv` of
   `VecEnvWrapper` omheen: de rollout-buffer indexeert direct op de
@@ -19,3 +20,7 @@ Ontwerpnotities voor wie hier begint:
 
 Procedure voor een run: .claude/skills/rl-experiment/SKILL.md
 """
+
+from .ppo import ActorCritic, PPOConfig, evaluate, train
+
+__all__ = ["ActorCritic", "PPOConfig", "train", "evaluate"]

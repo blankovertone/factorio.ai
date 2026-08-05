@@ -10,5 +10,6 @@ train-interface in `factosim.train`; die hoort niet in `act()`.
 """
 
 from .random_agent import RandomAgent
+from .scripted import ScriptedAgent
 
-__all__ = ["RandomAgent"]
+__all__ = ["RandomAgent", "ScriptedAgent"]
