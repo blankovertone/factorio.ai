@@ -1,0 +1,17 @@
+# Kern — genoeg om de simulator te draaien en te testen
+numpy>=2.0
+pytest>=8.0
+
+# Training — installeer los, platform-afhankelijk.
+# Deze machine is ARM64 zonder CUDA; op een CUDA-machine wil je de
+# --index-url variant van pytorch.org. Zie Q1 in .context/decisions.md.
+#
+#   pip install torch                                    # CPU
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
+#
+# torch>=2.5
+# tensorboard>=2.17
+
+# Optioneel, later
+# numba>=0.60          # fase 4, snellere sim
+# matplotlib>=3.9      # plots van trainingscurves

@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Trainingsartefacten — groot, en reproduceerbaar uit config.json
+experiments/runs/
+*.pt
+*.ckpt
+*.pth
+runs/
+tensorboard/
+wandb/
+
+# Spel-data: groot en auteursrechtelijk beschermd. Nooit committen.
+data/data-raw-dump.json
+data/base/
+*.zip
+
+# Machine-specifiek: permissies verschillen per machine, niet delen
+.claude/settings.local.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
+
+# Tijdelijk
+*.tmp
+*.bak
+scratch/

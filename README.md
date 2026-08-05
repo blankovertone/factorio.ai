@@ -1,0 +1,106 @@
+# Factorio.AI
+
+Een neuraal netwerk dat leert Factorio te spelen — met als einddoel het
+spel uitspelen door een **raket te lanceren** in Factorio 1.1.
+
+Het traject ernaartoe begint klein: een eigen, gevectoriseerde
+mini-Factorio waarin een agent eerst leert één werkende productieketen te
+bouwen.
+
+**Status:** 🔄 Fase 1 — simulator werkt en is gevalideerd, training nog niet gestart
+**Laatst bijgewerkt:** 2026-08-05
+
+> Je hebt **geen Factorio-installatie** nodig om dit te draaien. `factosim`
+> is pure numpy. Het spel komt pas in beeld bij fase 3 (blueprints
+> valideren) en fase 4 (`--dump-data` voor echte constanten).
+
+---
+
+## Waarom een eigen simulator
+
+Alle N werelden staan in één array van vorm `(N, H, W)` en worden in één
+klap gestapt — geen `SubprocVecEnv`, geen 20 processen, geen
+straggler-probleem. Eén tick voor 4096 werelden kost evenveel numpy-calls
+als één tick voor 1 wereld.
+
+Ontwerp en bewuste versimpelingen: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+---
+
+## Quick start
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+python scripts/demo.py         # handgebouwde keten -> 35 platen na 1200 ticks
+python -m pytest               # 39 simulator- en env-invarianten
+python -m factosim.bench       # doorvoer + vloer-baseline
+python scripts/baselines.py    # random baseline per curriculum-taak
+```
+
+---
+
+## Navigatie
+
+| Waar | Wat |
+|---|---|
+| [`CLAUDE.md`](CLAUDE.md) | Projectcontext, scope, werkprincipes |
+| [`.context/todo.md`](.context/todo.md) | Actieve takenlijst |
+| [`docs/ROADMAP.md`](docs/ROADMAP.md) | Fasering en volgende stappen |
+| [`docs/FINDINGS.md`](docs/FINDINGS.md) | Meetresultaten (baselines, doorvoer) |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Simulator-ontwerp + versimpelingen |
+| [`docs/FACTORIO-DATA.md`](docs/FACTORIO-DATA.md) | Echte spelconstanten uit `data.raw` |
+| [`.context/decisions.md`](.context/decisions.md) | Beslissingen (DEC-xx) |
+
+---
+
+## Code
+
+| Bestand | Wat |
+|---|---|
+| `factosim/sim.py` | de simulator: belts, inserters, drills, furnaces, assemblers, chests |
+| `factosim/env.py` | batched gym-achtige wrapper: observaties, acties, reward |
+| `factosim/tasks.py` | curriculum-taken t1 t/m t4 |
+| `factosim/render.py` | ASCII-render (debug, buiten de trainingsloop) |
+| `factosim/bench.py` | doorvoermeting + random baseline |
+| `factosim/agents/` | policies (random, scripted, leerbaar) |
+| `factosim/train/` | PPO en trainingsloop |
+| `scripts/` | runbare scripts (demo, baselines, training, export) |
+| `tests/` | pytest — invarianten van de simulator |
+
+---
+
+## Wat er al werkt
+
+Handmatig gebouwde keten drill → belt → inserter → furnace → inserter →
+chest levert na 1200 ticks 35 platen. De simulator klopt dus in elk geval
+op dat pad.
+
+```
+. : D > > > o > → F → C
+tick=1200  chest={2: 35}
+```
+
+---
+
+## De resultaten die het plan bepalen
+
+1. **Random bouwen scoort exact nul op een leeg grid.** Reward altijd nul =
+   gradient nul = leert per definitie niets. De curriculum-volgorde
+   t1 → t2 → t3 → t4 is daarmee geen voorkeur maar een noodzaak.
+2. **Doorvoer in pure numpy is ~0,25M env-ticks/s** en is compute-bound.
+   Bruikbaar om alles te debuggen; een Rust/numba-herschrijving is pas het
+   werk waard als de logica vaststaat.
+3. **Trainen kan nu al**: ~32 min per 1M env-steps op t1, en er ligt nog
+   3,4× gratis snelheid in `settle_ticks` voordat een herschrijving nodig is.
+
+Cijfers en meetopzet: [`docs/FINDINGS.md`](docs/FINDINGS.md).
+
+---
+
+## Licentie / assets
+
+Sprites uit `data/base/graphics/` van het echte spel zijn auteursrechtelijk
+beschermd — prima voor eigen gebruik, niet mee in een publieke repo.

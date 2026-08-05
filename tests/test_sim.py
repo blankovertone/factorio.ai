@@ -1,0 +1,298 @@
+"""Invarianten van de simulator.
+
+Dit is de fundering: een stille regressie hier vergiftigt elk
+trainingsresultaat, en je merkt het pas als een run "gewoon niet leert".
+Elke test legt één gedrag vast, met een minimale layout.
+"""
+
+import numpy as np
+import pytest
+
+from factosim.sim import (
+    Config, FactoSim,
+    EMPTY, DRILL, BELT, INSERTER, FURNACE, CHEST,
+    NO_ITEM, ORE, PLATE,
+)
+
+
+def make_sim(n_envs=1, h=6, w=6, ore_patch=(0, 0, 1, 1), **kw):
+    return FactoSim(Config(n_envs=n_envs, height=h, width=w,
+                           ore_patch=ore_patch, **kw))
+
+
+def place1(sim, y, x, ent, d=1, env=0):
+    return sim.place([env], [y], [x], [ent], [d])
+
+
+# --------------------------------------------------------------- belts
+
+def test_belt_transporteert_een_tegel_per_periode():
+    sim = make_sim()
+    place1(sim, 2, 1, BELT, 1)
+    place1(sim, 2, 2, BELT, 1)
+    sim.item[0, 2, 1] = ORE
+
+    sim.step(1)                       # tick 0 -> belt-stap
+    assert sim.item[0, 2, 1] == NO_ITEM
+    assert sim.item[0, 2, 2] == ORE
+
+
+def test_belt_beweegt_niet_tussen_periodes():
+    sim = make_sim()
+    for x in (1, 2, 3):
+        place1(sim, 2, x, BELT, 1)
+    sim.item[0, 2, 1] = ORE
+
+    sim.step(1)                       # eerste stap gebeurt op tick 0
+    assert sim.item[0, 2, 2] == ORE
+    sim.step(sim.cfg.belt_period - 1)  # nog geen nieuwe belt-stap
+    assert sim.item[0, 2, 2] == ORE
+    sim.step(1)                        # nu wel
+    assert sim.item[0, 2, 3] == ORE
+
+
+def test_belt_blokkeert_op_bezet_doel():
+    """Twee items achter elkaar op een belt die naar een niet-belt kijkt:
+    het voorste kan nergens heen, dus het achterste ook niet."""
+    sim = make_sim()
+    place1(sim, 2, 1, BELT, 1)
+    place1(sim, 2, 2, BELT, 1)        # (2,3) is leeg -> geen belt, dus doodlopend
+    sim.item[0, 2, 1] = ORE
+    sim.item[0, 2, 2] = PLATE
+
+    sim.step(1)
+    assert sim.item[0, 2, 1] == ORE   # geblokkeerd
+    assert sim.item[0, 2, 2] == PLATE
+
+
+def test_belt_naar_rand_beweegt_niet():
+    sim = make_sim()
+    place1(sim, 2, 5, BELT, 1)        # kijkt naar buiten het grid (w=6)
+    sim.item[0, 2, 5] = ORE
+    sim.step(1)
+    assert sim.item[0, 2, 5] == ORE
+
+
+def test_samenvloeiende_belts_precies_een_winnaar():
+    """Twee belts duwen naar dezelfde cel. Er mag er maar één winnen,
+    en deterministisch: laagste bron-index."""
+    sim = make_sim()
+    place1(sim, 2, 1, BELT, 1)        # oost -> (2,2)
+    place1(sim, 1, 2, BELT, 2)        # zuid -> (2,2)
+    place1(sim, 2, 2, BELT, 1)        # doel, kijkt oost naar leegte
+    sim.item[0, 2, 1] = ORE
+    sim.item[0, 1, 2] = PLATE
+
+    sim.step(1)
+    verplaatst = int(sim.item[0, 2, 1] == NO_ITEM) + int(sim.item[0, 1, 2] == NO_ITEM)
+    assert verplaatst == 1, "precies één bron mag winnen"
+    assert sim.item[0, 2, 2] in (ORE, PLATE)
+    # laagste vlakke index wint: (1,2) = 8 < (2,1) = 13
+    assert sim.item[0, 2, 2] == PLATE
+
+
+def test_belt_keten_schuift_hele_rij_op():
+    """Fixed-point: een volle rij belts schuift in één stap volledig op
+    zodra de kop vrijkomt."""
+    sim = make_sim(w=8)
+    for x in range(1, 6):
+        place1(sim, 2, x, BELT, 1)
+    place1(sim, 2, 6, BELT, 1)
+    for x in range(1, 6):
+        sim.item[0, 2, x] = ORE       # (2,6) leeg -> kop kan opschuiven
+
+    sim.step(1)
+    assert sim.item[0, 2, 1] == NO_ITEM
+    assert (sim.item[0, 2, 2:7] == ORE).all()
+
+
+# ----------------------------------------------------------- plaatsing
+
+def test_drill_alleen_op_erts():
+    sim = make_sim(ore_patch=(2, 1, 1, 1))
+    assert place1(sim, 2, 1, DRILL)[0], "op erts moet mogen"
+    assert not place1(sim, 3, 3, DRILL)[0], "buiten erts mag niet"
+    assert sim.ent[0, 3, 3] == EMPTY
+
+
+def test_niet_op_bezette_cel():
+    sim = make_sim()
+    assert place1(sim, 2, 2, BELT)[0]
+    assert not place1(sim, 2, 2, CHEST)[0]
+    assert sim.ent[0, 2, 2] == BELT
+
+
+def test_place_werkt_alleen_op_opgegeven_envs():
+    sim = make_sim(n_envs=4)
+    sim.place([1], [2], [2], [BELT], [1])
+    assert sim.ent[1, 2, 2] == BELT
+    assert (sim.ent[[0, 2, 3], 2, 2] == EMPTY).all()
+
+
+def test_place_ververst_targets():
+    """front/back zijn afgeleid van dirn; vergeet je de refresh dan duwt
+    een nieuwe entiteit stil naar de verkeerde cel."""
+    sim = make_sim()
+    place1(sim, 2, 2, BELT, d=2)      # zuid
+    verwacht = (3 * sim.W + 2)
+    assert sim.front[0, 2 * sim.W + 2] == verwacht
+
+
+# ------------------------------------------------------------ machines
+
+def test_drill_produceert_erts():
+    sim = make_sim(ore_patch=(2, 1, 1, 1))
+    place1(sim, 2, 1, DRILL, 1)
+    sim.step(sim.cfg.drill_ticks + 1)
+    assert sim.buf_out[0, 2, 1] >= 1
+
+
+def test_machine_stopt_bij_volle_outputbuffer():
+    sim = make_sim(ore_patch=(2, 1, 1, 1))
+    place1(sim, 2, 1, DRILL, 1)       # kijkt oost naar leegte, kan niets lozen
+    sim.step(sim.cfg.drill_ticks * (sim.cfg.machine_out_cap + 5))
+    assert sim.buf_out[0, 2, 1] == sim.cfg.machine_out_cap
+
+
+def test_drill_duwt_op_belt_ervoor():
+    sim = make_sim(ore_patch=(2, 1, 1, 1))
+    place1(sim, 2, 1, DRILL, 1)
+    place1(sim, 2, 2, BELT, 1)
+    place1(sim, 2, 3, BELT, 1)
+    sim.step(sim.cfg.drill_ticks + 2)
+    assert (sim.item[0, 2, 2:4] == ORE).any()
+
+
+def test_furnace_smelt_erts_naar_plaat():
+    sim = make_sim()
+    place1(sim, 2, 2, FURNACE, 1)
+    sim.buf_in[0, 2, 2] = 4
+    sim.step(sim.cfg.furnace_ticks + 2)
+    assert sim.buf_out[0, 2, 2] >= 1
+    assert sim.buf_in[0, 2, 2] < 4
+
+
+def test_furnace_zonder_input_produceert_niets():
+    sim = make_sim()
+    place1(sim, 2, 2, FURNACE, 1)
+    sim.step(sim.cfg.furnace_ticks * 3)
+    assert sim.buf_out[0, 2, 2] == 0
+
+
+# ----------------------------------------------------------- inserters
+
+def test_inserter_belt_naar_chest():
+    sim = make_sim()
+    place1(sim, 2, 1, BELT, 1)
+    place1(sim, 2, 2, INSERTER, 1)    # back=(2,1), front=(2,3)
+    place1(sim, 2, 3, CHEST, 1)
+    sim.item[0, 2, 1] = ORE
+
+    sim.step(2)
+    assert sim.chest[0, ORE] == 1
+    assert sim.item[0, 2, 1] == NO_ITEM
+
+
+def test_inserter_weigert_verkeerd_recept_item():
+    """Furnace accepteert ORE. Een PLATE mag er niet in."""
+    sim = make_sim()
+    place1(sim, 2, 1, BELT, 1)
+    place1(sim, 2, 2, INSERTER, 1)
+    place1(sim, 2, 3, FURNACE, 1)
+    sim.item[0, 2, 1] = PLATE
+
+    sim.step(4)
+    assert sim.buf_in[0, 2, 3] == 0
+    assert sim.item[0, 2, 1] == PLATE, "item blijft liggen"
+
+
+def test_inserter_respecteert_swing_tijd():
+    sim = make_sim()
+    place1(sim, 2, 1, BELT, 1)
+    place1(sim, 2, 2, INSERTER, 1)
+    place1(sim, 2, 3, CHEST, 1)
+    sim.item[0, 2, 1] = ORE
+    sim.step(1)
+    assert sim.chest[0, ORE] == 1
+
+    sim.item[0, 2, 1] = ORE           # meteen nieuw item aanbieden
+    sim.step(sim.cfg.inserter_ticks - 2)
+    assert sim.chest[0, ORE] == 1, "inserter moet nog swingen"
+    sim.step(3)
+    assert sim.chest[0, ORE] == 2
+
+
+def test_inserter_aan_de_rand_doet_niets():
+    sim = make_sim()
+    place1(sim, 2, 0, INSERTER, 3)    # back buiten grid
+    sim.step(5)                        # mag niet crashen
+    assert sim.chest[0].sum() == 0
+
+
+# ------------------------------------------------------- vectorisatie
+
+def test_alle_envs_blijven_identiek_bij_identieke_bouw():
+    """De kern van de opzet: N werelden zijn een dimensie. Bouw je ze
+    identiek, dan moeten ze tick voor tick identiek blijven."""
+    n = 8
+    sim = make_sim(n_envs=n, h=8, w=10, ore_patch=(4, 1, 1, 1))
+    idx = np.arange(n)
+
+    def place_all(y, x, ent, d=1):
+        sim.place(idx, np.full(n, y), np.full(n, x),
+                  np.full(n, ent), np.full(n, d))
+
+    place_all(4, 1, DRILL)
+    for x in range(2, 6):
+        place_all(4, x, BELT)
+    place_all(4, 6, INSERTER)
+    place_all(4, 7, CHEST)
+
+    sim.step(400)
+    for naam, arr in (("item", sim.item), ("buf_out", sim.buf_out),
+                      ("buf_in", sim.buf_in), ("timer", sim.timer)):
+        assert (arr == arr[0]).all(), f"{naam} loopt uiteen tussen envs"
+    assert (sim.chest == sim.chest[0]).all()
+    assert sim.chest[0, ORE] > 0
+
+
+def test_envs_zijn_onafhankelijk():
+    sim = make_sim(n_envs=3)
+    place1(sim, 2, 1, BELT, 1, env=1)
+    place1(sim, 2, 2, BELT, 1, env=1)
+    sim.item[1, 2, 1] = ORE
+
+    sim.step(1)
+    assert sim.item[1, 2, 2] == ORE
+    assert sim.item[0].sum() == 0 and sim.item[2].sum() == 0
+
+
+def test_reset_wist_alles():
+    sim = make_sim(ore_patch=(2, 1, 1, 1))
+    place1(sim, 2, 1, DRILL, 1)
+    sim.step(100)
+    sim.reset()
+    assert sim.tick == 0
+    assert (sim.ent == EMPTY).all()
+    assert sim.chest.sum() == 0
+    assert sim.ore[0, 2, 1], "erts hoort na reset terug te zijn"
+
+
+# -------------------------------------------------------- regressie
+
+@pytest.mark.slow
+def test_demo_keten_levert_35_platen():
+    """Referentiewaarde uit docs/FINDINGS.md F1. Verandert dit getal, dan
+    is het gedrag van de simulator veranderd -- dat mag, maar dan moet
+    FINDINGS.md mee en moet je weten waarom."""
+    sim = FactoSim(Config(n_envs=2, height=10, width=12, ore_patch=(4, 1, 2, 2)))
+    place1(sim, 4, 2, DRILL, 1)
+    for x in range(3, 8):
+        place1(sim, 4, x, BELT, 1)
+    place1(sim, 4, 8, INSERTER, 1)
+    place1(sim, 4, 9, FURNACE, 1)
+    place1(sim, 4, 10, INSERTER, 1)
+    place1(sim, 4, 11, CHEST, 1)
+
+    sim.step(1200)
+    assert sim.chest[0, PLATE] == 35

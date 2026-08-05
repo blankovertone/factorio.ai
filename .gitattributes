@@ -1,0 +1,9 @@
+# Consistente line endings tussen laptop en trainings-PC.
+# Zonder dit ziet de ene machine elke regel van elk bestand als gewijzigd.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.zip binary
+*.pt binary
+*.ckpt binary
