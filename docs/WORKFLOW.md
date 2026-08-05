@@ -40,6 +40,66 @@ genereren en de publieke key in GitHub → Settings → SSH keys zetten.
 
 ---
 
+## Wat sluit je uit van de OneDrive-sync?
+
+| Map | Sync? | Waarom |
+|---|---|---|
+| `.venv` (x64) | ❌ **uitsluiten** | architectuur-specifieke binaries; breekt de andere machine |
+| `.venv-werk` (ARM64) | ❌ **uitsluiten** | idem |
+| `experiments/runs/` | ❌ **uitsluiten** | checkpoints en tensorboard-logs, al snel GB's |
+| `__pycache__/` (overal) | ⚠️ optioneel | onschadelijk (bytecode is architectuur-onafhankelijk) maar wordt constant herschreven → sync-ruis |
+| `.pytest_cache/` | ⚠️ optioneel | idem, klein |
+| `.git/` | ✅ **laten syncen** | zie hieronder — dit is hoe je commits de thuis-PC bereiken |
+| al het overige | ✅ laten syncen | dit is het werk |
+
+### `.git/` moet mee — dat is geen slordigheid
+
+Het is verleidelijk om `.git/` uit te sluiten, want dat is precies de map
+waar OneDrive en git elkaar in de weg kunnen zitten. Maar in deze opzet
+(DEC-10, DEC-11) is de laptop de plek waar je commit en de thuis-PC de plek
+die pusht. **OneDrive is dus het transportmiddel voor je commits.** Sluit je
+`.git/` uit, dan ziet de thuis-PC je werk wel maar je geschiedenis niet, en
+valt de hele opzet uit elkaar.
+
+De bescherming zit niet in uitsluiten maar in discipline: één machine
+tegelijk, en wachten tot OneDrive groen is voor je git-commando's draait.
+
+### Hoe je uitsluit — let op de valkuil
+
+OneDrive heeft geen echte "negeer deze map"-instelling. De optie
+*Instellingen → Account → Mappen kiezen* doet iets anders dan je wil: die
+bepaalt wat er vanuit de cloud naar deze PC **gedownload** wordt. Zet je
+`.venv` daar uit, dan verdwijnt hij lokaal — precies de map die je nodig
+hebt.
+
+Twee manieren die wél werken:
+
+**A. Venv buiten de OneDrive-map** (simpelst, geen randgevallen)
+
+```powershell
+python -m venv C:\venvs\factosim-pc
+C:\venvs\factosim-pc\Scripts\Activate.ps1
+```
+
+**B. Junction** — als je `.venv` tóch in de projectmap wil hebben staan.
+OneDrive volgt junctions/symlinks niet, dus de inhoud gaat niet mee:
+
+```powershell
+# echte venv buiten OneDrive
+python -m venv C:\venvs\factosim-pc
+# junction in de projectmap
+New-Item -ItemType Junction -Path .venv -Target C:\venvs\factosim-pc
+```
+
+Daarna werkt `.\.venv\Scripts\Activate.ps1` gewoon. Controleer na de eerste
+sync eenmalig op de andere machine dat er niets van de venv is
+overgekomen — dan weet je zeker dat het klopt.
+
+Voor `experiments/runs/` geldt hetzelfde: makkelijkst is er nooit naartoe
+schrijven, via de `--out`-flag van `scripts/train.py`.
+
+---
+
 ## Twee valkuilen, en wat je ertegen doet
 
 ### 1. Een venv werkt niet op beide machines
