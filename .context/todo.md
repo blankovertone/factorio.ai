@@ -43,6 +43,10 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
 - [ ] Belt-fixed-point: `H + W` iteraties — bewijs of tegenvoorbeeld dat dat altijd genoeg is
 - [ ] Volle belt-lus beweegt niet (bekend, zie ARCHITECTURE §6) — test die dit vastlegt als *bedoeld* gedrag
 - [ ] `place()` roept `_refresh_targets()` aan per call → O(N·H·W) per plaatsing; meten of dat in de trainingsloop pijn doet
+- [ ] **Profileren waar de tijd echt zit.** F8 laat zien dat een 15–18 %
+      snellere simulatie nauwelijks doorwerkt in de env-loop — `observe()`
+      bouwt elke stap een `(N, 17, H, W)`-array en is mogelijk net zo duur
+      als `sim.py`. Meten vóór er iets geoptimaliseerd wordt
 - [ ] Belt met capaciteit 1 per tegel: bepalen of dat de doorvoerverhoudingen
       genoeg verstoort om al in fase 2 op te lossen
 
@@ -56,8 +60,13 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
       Vanaf de laptop kan het niet (geen key) — commits reizen via OneDrive
 - [ ] Controleren dat de repo op github.com privé staat
 
+### Laptop — klaar
+- [x] Native ARM64 Python 3.12.10 (de systeem-Python bleek x64 onder emulatie)
+- [x] `.venv-werk` als junction naar `C:\venvs\factosim-werk`, buiten OneDrive
+- [x] `python -m pytest` groen, demo 35 platen, bench opnieuw gemeten (F8)
+
 ### Trainings-PC opzetten (RTX 5080 + Intel, DEC-05)
-- [ ] `.venv` aanmaken (x64) en uitsluiten van OneDrive-sync
+- [ ] `.venv` aanmaken (x64), als junction naar `C:\venvs\factosim-pc`
 - [ ] torch met CUDA installeren (`--index-url .../cu124`), `torch.cuda.is_available()` checken
 - [ ] `python -m pytest` groen op die machine
 - [ ] `python -m factosim.bench` opnieuw draaien — F2, F6 en F7 zijn laptop-cijfers

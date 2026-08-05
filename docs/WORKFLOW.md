@@ -120,14 +120,34 @@ OneDrive-sync** — dat is wat het werkbaar maakt. `.gitignore` sluit ze ook
 uit (`.venv*/`), maar let op: `.gitignore` zegt OneDrive niets. De
 OneDrive-uitsluiting is een aparte instelling en de enige die telt.
 
+**Laptop — al opgezet.** Native ARM64 Python 3.12.10, echte venv op
+`C:\venvs\factosim-werk` met een junction in de projectmap:
+
 ```powershell
-# laptop (ARM64)
-python -m venv .venv-werk
+.\.venv-werk\Scripts\Activate.ps1
+```
+
+Zo is hij opgezet (voor als het ooit opnieuw moet):
+
+```powershell
+winget install --id Python.Python.3.12 --source winget --scope user
+$py = "$env:LOCALAPPDATA\Programs\Python\Python312-arm64\python.exe"
+& $py -m venv C:\venvs\factosim-werk
+New-Item -ItemType Junction -Path .venv-werk -Target C:\venvs\factosim-werk
 .\.venv-werk\Scripts\Activate.ps1
 pip install -r requirements.txt
+```
 
-# trainings-PC (x64)
-python -m venv .venv
+> ⚠️ Gebruik **niet** de Microsoft Store-Python op deze machine: dat is een
+> x64-build die onder emulatie draait (`platform.machine()` geeft `AMD64`
+> op een ARM64-OS). Native scheelt ~15 % op de simulatie — zie F8.
+> Controleer altijd met `python -c "import platform; print(platform.machine())"`.
+
+**Trainings-PC — nog te doen:**
+
+```powershell
+python -m venv C:\venvs\factosim-pc
+New-Item -ItemType Junction -Path .venv -Target C:\venvs\factosim-pc
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 pip install torch --index-url https://download.pytorch.org/whl/cu124

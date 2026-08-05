@@ -30,7 +30,12 @@ elke training.
 ## F2 — Doorvoer is compute-bound, niet overhead-bound
 
 **2026-08-05** · `python -m factosim.bench` · Snapdragon X Elite X1E80100
-(12 cores, ARM64), Python 3.11.9, numpy 2.3.4
+(12 cores, ARM64), Python 3.11.9 **x64 onder emulatie**, numpy 2.3.4
+
+> ⚠️ Deze meting draaide op een **x64-Python onder emulatie**. Native
+> ARM64 is ~15 % sneller — zie F8. De baselines (F3), testresultaten (F4)
+> en `frac_nonzero` in F7 zijn deterministisch en onafhankelijk van de
+> architectuur.
 
 | n_envs | env-ticks/s | wandtijd 300 ticks |
 |---|---|---|
@@ -132,9 +137,10 @@ Merk op dat t1 **trager** is per env-step dan t3, terwijl t1 de simpelere
 taak is. Dat komt door `settle_ticks`: bij 6 bouwstappen is 600 settle-ticks
 71 % van alle gesimuleerde tijd. Zie F7.
 
-> ⚠️ Laptop-cijfers. Op de 5080-PC verschuift het knelpunt: de policy-
-> forward gaat naar de GPU en de simulator (CPU) wordt de bottleneck.
-> Opnieuw meten daar.
+> ⚠️ Laptop-cijfers, en bovendien onder x64-emulatie gemeten (zie het
+> voorbehoud bij F2). Op de 5080-PC verschuift het knelpunt sowieso: de
+> policy-forward gaat naar de GPU en de simulator (CPU) wordt de
+> bottleneck. Opnieuw meten daar.
 
 ---
 
@@ -164,6 +170,43 @@ helpt of schaadt is niet gemeten.
 Eerste kandidaat-experiment van fase 1: t1 met settle 600 vs 100, drie
 seeds, één variabele. Wint 100, dan itereert de rest van fase 1 ruim 3×
 sneller.
+
+---
+
+## F8 — Native ARM64 levert weinig op; de env-loop is de bottleneck
+
+**2026-08-05** · zelfde machine, twee omgevingen
+
+De systeem-Python bleek een **x64-build onder Prism-emulatie**
+(`platform.machine()` gaf `AMD64` op een ARM64-OS). Native ARM64-Python
+geïnstalleerd en beide gemeten.
+
+| | x64 onder emulatie | native ARM64 | verschil |
+|---|---|---|---|
+| | py 3.11.9, numpy 2.3.4 | py 3.12.10, numpy 2.5.1 | |
+| **sim-doorvoer** (n=256) | 0,28 M ticks/s | 0,33 M ticks/s | **+18 %** |
+| sim-doorvoer (n=4096) | 0,26 M ticks/s | 0,30 M ticks/s | +15 % |
+| **env-loop t1** (n=512) | 519 steps/s | 619 steps/s | +19 % |
+| env-loop t3 (n=512) | 1082 steps/s | 990 steps/s | **−9 %** |
+
+**Betekenis — minder dan gehoopt, en dat is het interessante deel.** De
+pure simulatie wordt ~15–18 % sneller, maar de volledige env-loop is per
+saldo een wisselend beeld: t1 wint, t3 verliest zelfs licht. De rekentijd
+zit dus niet alleen in de numpy-kernels van `sim.py`, maar voor een flink
+deel in de laag eromheen — `observe()` bouwt elke stap een
+`(N, 17, H, W)`-array op, en dat is Python- en geheugenwerk dat niet van
+emulatie afhing.
+
+Dat is een aanwijzing voor later: mocht doorvoer een knelpunt worden
+(fase 4), dan is `observe()` een even serieuze kandidaat als `sim.py`.
+Eerst meten waar de tijd zit, niet aannemen dat het de simulator is.
+
+Kanttekening: dit is geen schoon experiment met één variabele — Python
+3.11→3.12 en numpy 2.3.4→2.5.1 veranderden mee. Voor het doel (is native
+de moeite waard? ja, marginaal) is dat voldoende.
+
+**Gevolg:** `.venv-werk` op de laptop draait native ARM64. De cijfers in
+F2, F6 en F7 blijven staan als de omgeving waarin ze gemeten zijn.
 
 ---
 

@@ -4,6 +4,26 @@ Noemenswaardige wijzigingen, nieuwste bovenaan. Datums als YYYY-MM-DD.
 
 ---
 
+## [2026-08-05] — Native ARM64 omgeving op de laptop
+
+### Added
+- `.venv-werk` — native ARM64 Python 3.12.10, junction naar
+  `C:\venvs\factosim-werk` zodat de venv buiten de OneDrive-sync valt
+- `docs/FINDINGS.md` F8 — emulatie vs native gemeten
+- `docs/WORKFLOW.md` — uitsluitingslijst per map, en de setup-commando's
+  voor beide machines
+
+### Key findings
+- De systeem-Python was een **x64-build onder Prism-emulatie** op een
+  ARM64-machine
+- Native ARM64 geeft +15–18 % op de pure simulatie, maar nauwelijks op de
+  volledige env-loop — aanwijzing dat `observe()` net zo'n knelpunt is als
+  `sim.py`. Profileren staat nu in de todo
+- Metingen F2/F6/F7 blijven geldig als "gemeten onder emulatie"; de
+  baselines (F3) en tests (F4) zijn architectuur-onafhankelijk
+
+---
+
 ## [2026-08-05] — Werkwijze op twee machines
 
 ### Added

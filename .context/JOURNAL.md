@@ -65,6 +65,13 @@ Werklog per dag. Nieuwste bovenaan.
 - Venv-conventie vastgelegd: `.venv` = trainings-PC (x64),
   `.venv-werk` = laptop (ARM64), beide uit de OneDrive-sync. `.gitignore`
   gebruikt nu `.venv*/`
+- **Ontdekt dat de systeem-Python een x64-build onder emulatie was** op
+  deze ARM64-machine. Native ARM64 Python 3.12.10 geïnstalleerd via winget
+  en `.venv-werk` daarmee opgezet (echte map `C:\venvs\factosim-werk`,
+  junction in het project — zo blijft hij buiten de OneDrive-sync)
+- Beide omgevingen gemeten (F8): native is ~15–18 % sneller op de pure
+  simulatie, maar de volledige env-loop is een wisselend beeld. Aanwijzing
+  dat `observe()` net zo goed een knelpunt is als `sim.py`
 
 ### Blockers / issues
 - Nog niets gepusht. Tot de eerste push vanaf de thuis-PC is OneDrive de
@@ -103,13 +110,15 @@ Werklog per dag. Nieuwste bovenaan.
 ### Environment & installations
 | Tool | Versie | Locatie | Doel |
 |---|---|---|---|
-| Python | 3.11.9 | systeem | runtime |
-| numpy | 2.3.4 | systeem | simulator |
-| pytest | 8.x (deze sessie geïnstalleerd) | systeem | tests |
-| torch | ❌ niet geïnstalleerd | — | PPO fase 1 |
+| Python (systeem) | 3.11.9 **x64 onder emulatie** | Microsoft Store | oude runtime, niet meer gebruiken |
+| Python (venv) | 3.12.10 **native ARM64** | `%LOCALAPPDATA%\Programs\Python\Python312-arm64` | runtime laptop |
+| numpy | 2.5.1 | `.venv-werk` | simulator |
+| pytest | 9.1.1 | `.venv-werk` | tests |
+| torch | ❌ niet geïnstalleerd | — | PPO fase 1, op de trainings-PC |
 
-⚠️ `pytest.exe` staat niet op PATH op deze machine — gebruik
-`python -m pytest`.
+`.venv-werk` is een junction naar `C:\venvs\factosim-werk` — de echte map
+staat buiten OneDrive. Activeren:
+`.\.venv-werk\Scripts\Activate.ps1`
 
 **Hardware:** Snapdragon X Elite X1E80100, 12 cores, ARM64, Adreno X1-85 GPU.
 Geen CUDA. Dit is relevant voor Q1.

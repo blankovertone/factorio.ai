@@ -58,9 +58,11 @@ OneDrive doet de continue sync, git ongeveer één push per sessie. Twee
 regels die daaruit volgen en makkelijk misgaan:
 
 - **Twee venvs:** `.venv` = trainings-PC (x64), `.venv-werk` = laptop
-  (ARM64). Beide uitgesloten van de OneDrive-sync, want een venv is niet
-  uitwisselbaar tussen architecturen.
+  (ARM64). Beide als junction naar `C:\venvs\...`, dus buiten de
+  OneDrive-sync — een venv is niet uitwisselbaar tussen architecturen.
 - **Checkpoints buiten OneDrive.** Anders sync je gigabytes.
+- **`.git/` moet juist wél syncen** — dat is hoe commits de thuis-PC
+  bereiken.
 
 ---
 
@@ -87,11 +89,15 @@ Geen. Alles wat de koers bepaalde is beantwoord (DEC-01 t/m DEC-11).
 - **Werkmap:** `C:\Users\koenv\OneDrive - Cronos\Claude\Factorio.AI`
 - **Deze laptop:** Snapdragon X Elite X1E80100, 12 cores ARM64, geen CUDA
 - **Trainings-PC:** RTX 5080 + Intel CPU (nog niet ingericht)
-- **Python:** 3.11.9, numpy 2.3.4, pytest 8. Geen venv aangemaakt
+- **Python laptop:** 3.12.10 **native ARM64** in `.venv-werk` (junction
+  naar `C:\venvs\factosim-werk`), numpy 2.5.1, pytest 9.1.1. De
+  systeem-Python is een x64-build onder emulatie — niet gebruiken (F8).
 
 ```powershell
-python scripts/demo.py         # sanity check simulator
-python -m pytest               # 39 invarianten (niet `pytest` — niet op PATH)
+.\.venv-werk\Scripts\Activate.ps1
+
+python scripts/demo.py         # sanity check simulator -> 35 platen
+python -m pytest               # 39 invarianten
 python -m factosim.bench       # doorvoer
 python scripts/baselines.py    # random baseline per taak
 ```
