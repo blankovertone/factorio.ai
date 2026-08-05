@@ -30,8 +30,10 @@ Ontwerp en bewuste versimpelingen: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md
 ## Quick start
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+# venv BUITEN de projectmap: die staat in OneDrive en wordt tussen een
+# ARM64-laptop en een x64-PC gesynct. Zie docs/WORKFLOW.md.
+python -m venv C:\venvs\factosim-laptop
+C:\venvs\factosim-laptop\Scripts\Activate.ps1
 pip install -r requirements.txt
 
 python scripts/demo.py         # handgebouwde keten -> 35 platen na 1200 ticks
@@ -49,6 +51,7 @@ python scripts/baselines.py    # random baseline per curriculum-taak
 | [`CLAUDE.md`](CLAUDE.md) | Projectcontext, scope, werkprincipes |
 | [`.context/todo.md`](.context/todo.md) | Actieve takenlijst |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Fasering en volgende stappen |
+| [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Werken op laptop + trainings-PC (OneDrive + git) |
 | [`docs/FINDINGS.md`](docs/FINDINGS.md) | Meetresultaten (baselines, doorvoer) |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Simulator-ontwerp + versimpelingen |
 | [`docs/FACTORIO-DATA.md`](docs/FACTORIO-DATA.md) | Echte spelconstanten uit `data.raw` |

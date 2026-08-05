@@ -43,13 +43,27 @@ Werklog per dag. Nieuwste bovenaan.
 - DEC-08 geen numba in fase 1
 - DEC-09 git-repo
 
+### Vervolg dezelfde dag — Q6 t/m Q8 beantwoord
+- **GitHub, privé** (DEC-11). GCM is al geïnstalleerd en als system
+  credential helper geconfigureerd, dus geen SSH-key en geen `gh` CLI
+  nodig — browser-auth bij de eerste push. Repo wordt handmatig
+  aangemaakt.
+- **Map blijft in OneDrive** (DEC-10): OneDrive doet de continue sync
+  tussen de machines, git ongeveer één push per sessie.
+- Daaruit volgden twee concrete valkuilen die nu vastgelegd zijn in
+  `docs/WORKFLOW.md`:
+  1. Een venv mag **niet** in de projectmap — laptop is ARM64, PC is x64,
+     en OneDrive zou de verkeerde binaries meesturen
+  2. Checkpoints/tensorboard horen buiten OneDrive, anders sync je GB's
+- `docs/WORKFLOW.md` toegevoegd; README en requirements aangepast zodat de
+  venv-instructie niet meer naar de projectmap wijst
+
 ### Blockers / issues
-- Q6: git-remote nog te kiezen — blokkeert het opzetten van de trainings-PC
-- Q7: map staat in OneDrive; git en OneDrive botsen
+- Geen. Wachten op de aangemaakte GitHub-repo om te kunnen pushen.
 
 ### Next steps
-- [ ] Remote kiezen en pushen
-- [ ] Repo op de 5080-PC, torch met CUDA, tests groen, bench opnieuw
+- [ ] Repo aanmaken op github.com (privé, leeg), remote zetten, pushen
+- [ ] Trainings-PC: venv buiten de map, torch met CUDA, tests groen, bench opnieuw
 - [ ] PPO-skelet op t1
 - [ ] `settle_ticks`-experiment (600 vs 100, 3 seeds)
 

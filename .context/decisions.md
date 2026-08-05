@@ -7,26 +7,41 @@ andere documenten ernaar kunnen verwijzen zonder te kopiëren.
 
 ## OPEN VRAGEN
 
-Genummerd zodat je er per stuk op kunt reageren.
-
-### Q6 — Waar komt de git-remote te staan? (NORMAAL)
-Lokale repo staat er (DEC-09). Voor "los van laptop/pc draaien" is een
-remote nodig: GitHub privé, GitHub publiek, of Azure DevOps/GitLab.
-**Impact:** publiek betekent nooit game-assets of `data.raw`-dumps in de
-repo — `.gitignore` dekt dat al af, maar het blijft een discipline.
-
-### Q7 — Verhuist de projectmap uit OneDrive? (NORMAAL)
-Git en OneDrive botsen: OneDrive synct `.git/` mee en kan objecten
-corrupten of locken tijdens een commit, zeker als straks twee machines
-dezelfde map syncen. Zodra de remote er is, is OneDrive-sync bovendien
-dubbelop.
-**Advies:** verplaats naar bijv. `C:\dev\Factorio.AI` en laat git de
-synchronisatie doen.
-**Impact:** alleen paden; de code is locatie-onafhankelijk.
+*Geen open vragen. Nieuwe vragen komen hier als Q9 e.v.*
 
 ---
 
 ## BESLISSINGEN
+
+### DEC-11 · 2026-08-05 · Privé GitHub-repo, GCM voor authenticatie
+**Beslissing:** de remote komt op GitHub, **privé** (antwoord op Q6 en Q8).
+Authenticatie via Git Credential Manager, die al met Git for Windows
+meegeïnstalleerd en als system credential helper geconfigureerd is. Repo
+wordt handmatig op github.com aangemaakt.
+**Rationale:** GCM doet browser-based auth bij de eerste push — geen
+SSH-key aanmaken, geen `gh` CLI nodig, en het werkt hetzelfde op beide
+machines. Privé omdat het project game-assets en `data.raw`-dumps gaat
+raken; publiek maken kan later alsnog, andersom niet echt.
+**Gevolg:** de eerste `git push` opent een browservenster. `.gitignore`
+sluit game-assets en dumps hoe dan ook uit — ook in een privérepo, want ze
+zijn groot en horen niet in versiebeheer.
+
+### DEC-10 · 2026-08-05 · Map blijft in OneDrive; git synct per sessie
+**Beslissing:** de projectmap blijft in OneDrive (antwoord op Q7). OneDrive
+doet de continue sync tussen laptop en trainings-PC; GitHub krijgt ongeveer
+één push per ontwikkelsessie. Geen live git-sync nodig.
+**Rationale:** OneDrive geeft directe beschikbaarheid op beide machines
+zonder push/pull-ritueel voor elke kleine wijziging. Git is er voor
+versiegeschiedenis en reproduceerbaarheid, niet voor bestandstransport.
+**Gevolg — twee dingen die hierdoor géén default meer zijn:**
+- De venv mag **niet** in de projectmap staan: laptop is ARM64, PC is x64,
+  en OneDrive zou de verkeerde binaries meesturen. Venv per machine buiten
+  OneDrive.
+- Trainingsartefacten (checkpoints, tensorboard) horen buiten OneDrive,
+  anders sync je gigabytes. `scripts/train.py` krijgt een `--out`-flag.
+- Discipline: nooit tegelijk op beide machines werken, en OneDrive laten
+  uitsyncen vóór je git-commando's draait.
+Uitgeschreven in [`docs/WORKFLOW.md`](../docs/WORKFLOW.md).
 
 ### DEC-09 · 2026-08-05 · Git-repo, code draait los van de machine
 **Beslissing:** het project komt in git (antwoord op Q4). Lokale repo

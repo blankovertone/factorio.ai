@@ -50,18 +50,26 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
 
 ## 🔄 PRIORITEIT 2 — eerste PPO op t1
 
+### GitHub (DEC-11) — privé repo
+- [ ] **Jij:** repo `Factorio.AI` aanmaken op github.com, privé, **niets
+      aanvinken** (geen README, geen .gitignore, geen licentie — anders
+      moet er eerst gemerged worden)
+- [ ] `git remote add origin https://github.com/<user>/Factorio.AI.git`
+- [ ] `git push -u origin main` — GCM opent een browservenster voor auth
+
 ### Trainings-PC opzetten (RTX 5080 + Intel, DEC-05)
-- [ ] Git-remote kiezen en pushen (Q6)
-- [ ] Repo clonen op de trainings-PC
+- [ ] Venv **buiten** de projectmap aanmaken (zie `docs/WORKFLOW.md`) — een
+      ARM64-venv van de laptop werkt niet op de x64-PC
 - [ ] torch met CUDA installeren (`--index-url .../cu124`), `torch.cuda.is_available()` checken
 - [ ] `python -m pytest` groen op die machine
-- [ ] `python -m factosim.bench` opnieuw draaien — F2 en F6 zijn laptop-cijfers
+- [ ] `python -m factosim.bench` opnieuw draaien — F2, F6 en F7 zijn laptop-cijfers
 
 ### PPO
 - [x] `factosim/agents/random_agent.py` — random policy achter dezelfde interface als een leerbare
 - [ ] `factosim/agents/scripted.py` — scripted oplosser voor t1/t2 als bovengrens-referentie
 - [ ] `factosim/train/ppo.py` — CleanRL-stijl PPO, kleine CNN (2 conv-lagen)
-- [ ] `scripts/train.py` — CLI: taak, seed, stappen, outputmap
+- [ ] `scripts/train.py` — CLI: taak, seed, stappen, `--out` (default buiten
+      OneDrive, anders sync je gigabytes aan checkpoints)
 - [ ] Rollout-buffer die de batched env direct indexeert (geen VecEnv-wrapper)
 - [ ] Commit-hash meeschrijven in `config.json` per run
 - [ ] Eerste run op t1, 3 seeds
@@ -97,8 +105,8 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
 
 ## 🎯 NEXT ACTIONS
 
-1. Git-remote kiezen (Q6) en beslissen of de map uit OneDrive verhuist (Q7)
-2. Repo op de trainings-PC zetten, torch met CUDA, tests groen
+1. Privé of publiek beslissen (Q8), repo aanmaken, pushen
+2. Trainings-PC: venv buiten de map, torch met CUDA, tests groen, bench opnieuw
 3. PPO-skelet schrijven en op t1 zetten
 4. `settle_ticks`-experiment (goedkoop, versnelt al het werk erna)
 

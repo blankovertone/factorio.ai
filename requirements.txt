@@ -1,12 +1,17 @@
+# LET OP: maak de venv BUITEN de projectmap.
+# De map staat in OneDrive en wordt gesynct tussen een ARM64-laptop en een
+# x64 trainings-PC; een venv is niet uitwisselbaar tussen die twee.
+# Zie docs/WORKFLOW.md.
+
 # Kern — genoeg om de simulator te draaien en te testen
 numpy>=2.0
 pytest>=8.0
 
-# Training — installeer los, platform-afhankelijk.
-# Deze machine is ARM64 zonder CUDA; op een CUDA-machine wil je de
-# --index-url variant van pytorch.org. Zie Q1 in .context/decisions.md.
+# Training — installeer los, platform-afhankelijk (DEC-05).
+# Laptop = ARM64 zonder CUDA -> CPU-only.
+# Trainings-PC = RTX 5080 -> CUDA-wheel van pytorch.org.
 #
-#   pip install torch                                    # CPU
+#   pip install torch                                    # laptop, CPU
 #   pip install torch --index-url https://download.pytorch.org/whl/cu124
 #
 # torch>=2.5

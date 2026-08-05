@@ -44,31 +44,36 @@ prima, factosim heeft geen GPU nodig.
 | Baselines | `python scripts/baselines.py` | t1 0,309 % / t2 0,016 % / t3 0 % / t4 0 % ✅ |
 
 ### Git
-Lokale repo, branch `main`, commit `9234095`. `.gitattributes` zet
-line endings op LF zodat laptop en trainings-PC niet elk bestand als
-gewijzigd zien. `.claude/settings.local.json` staat bewust niet in de repo.
+Lokale repo, branch `main`. `.gitattributes` zet line endings op LF zodat
+laptop en trainings-PC niet elk bestand als gewijzigd zien.
+`.claude/settings.local.json` staat bewust niet in de repo.
 
-**Nog geen remote** — zie Q6.
+**Remote: privé GitHub-repo (DEC-11), nog aan te maken.** GCM is al
+geconfigureerd — browser-auth bij de eerste push, geen SSH-key nodig.
+
+### Sync tussen de machines (DEC-10, `docs/WORKFLOW.md`)
+OneDrive doet de continue sync, git ongeveer één push per sessie. Twee
+regels die daaruit volgen en makkelijk misgaan:
+
+- **Venv buiten de projectmap.** Laptop is ARM64, PC is x64 — een venv is
+  niet uitwisselbaar, en OneDrive zou hem meesturen.
+- **Checkpoints buiten OneDrive.** Anders sync je gigabytes.
 
 ---
 
 ## OPEN VRAGEN
 
-- **Q6** — waar komt de git-remote? (GitHub privé/publiek, Azure DevOps…)
-  Blokkeert het opzetten van de trainings-PC.
-- **Q7** — verhuist de map uit OneDrive? Git en OneDrive botsen: OneDrive
-  synct `.git/` mee en kan objecten corrupten of locken tijdens een commit.
-  Advies: naar bijv. `C:\dev\Factorio.AI` en git de sync laten doen.
-
-Uitgeschreven in [`decisions.md`](decisions.md).
+Geen. Alles wat de koers bepaalde is beantwoord (DEC-01 t/m DEC-11).
 
 ---
 
 ## VOLGENDE STAPPEN
 
-1. Remote kiezen en pushen (Q6), map eventueel verhuizen (Q7)
-2. Repo clonen op de 5080-PC, torch met CUDA, `python -m pytest` groen,
-   `bench.py` opnieuw draaien — F2/F6/F7 zijn laptop-cijfers
+1. **Handmatig:** privé repo aanmaken op github.com, leeg (niets
+   aanvinken). Daarna `git remote add origin` + `git push -u origin main`
+2. Trainings-PC: venv buiten de map, torch met CUDA,
+   `python -m pytest` groen, `bench.py` opnieuw — F2/F6/F7 zijn
+   laptop-cijfers
 3. PPO-skelet in `factosim/train/ppo.py`, eerste run op t1, 3 seeds
 4. `settle_ticks`-experiment 600 vs 100 — goedkoop en versnelt al het werk
    erna met ruim 3× (F7)
@@ -93,7 +98,9 @@ python scripts/baselines.py    # random baseline per taak
 
 ## BLOCKERS
 
-- ⏳ Q6 — geen remote, dus de trainings-PC kan de code nog niet ophalen
+- ⏳ De GitHub-repo bestaat nog niet, dus er is nog niets gepusht. Zolang
+  dat zo is, leunt de sync volledig op OneDrive en is er geen tweede kopie
+  van de geschiedenis.
 
 ---
 

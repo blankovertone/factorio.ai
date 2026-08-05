@@ -195,6 +195,7 @@ Bijgehouden in [`.context/decisions.md`](.context/decisions.md) onder
 | Meetresultaten, baselines | `docs/FINDINGS.md` | verwijzen, niet kopiëren |
 | Simulator-ontwerp & versimpelingen | `docs/ARCHITECTURE.md` | verwijzen |
 | Fasering & volgende stappen | `docs/ROADMAP.md` | verwijzen |
+| Werken op twee machines, venv, sync | `docs/WORKFLOW.md` | verwijzen |
 | Beslissingen | `.context/decisions.md` (DEC-xx) | verwijzen via ID |
 | Taken | `.context/todo.md` | niet dupliceren |
 | Echte spel-constanten | `docs/FACTORIO-DATA.md` | `Config` is de code-bron |

@@ -4,6 +4,29 @@ Noemenswaardige wijzigingen, nieuwste bovenaan. Datums als YYYY-MM-DD.
 
 ---
 
+## [2026-08-05] — Werkwijze op twee machines
+
+### Added
+- `docs/WORKFLOW.md` — laptop + trainings-PC, OneDrive naast git, en de
+  twee valkuilen die daaruit volgen (venv-architectuur, artefactgrootte)
+
+### Changed
+- `README.md` en `requirements.txt` — venv-instructie wijst nu naar een pad
+  buiten de projectmap
+- `.context/todo.md` — GitHub-stappen en `--out`-flag voor `train.py`
+
+### Decisions
+- **DEC-10** map blijft in OneDrive; git synct ongeveer één keer per sessie
+- **DEC-11** privé GitHub-repo, authenticatie via Git Credential Manager
+
+### Key findings
+- Een venv is niet uitwisselbaar tussen de ARM64-laptop en de x64-PC, en
+  OneDrive zou hem meesturen — venv hoort buiten de projectmap
+- GCM is al geïnstalleerd en als system credential helper geconfigureerd:
+  geen SSH-key en geen `gh` CLI nodig
+
+---
+
 ## [2026-08-05] — Koers vastgelegd + git
 
 ### Added
