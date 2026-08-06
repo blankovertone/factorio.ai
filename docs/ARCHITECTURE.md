@@ -94,29 +94,42 @@ inputbuffer niet vol is. Na een succesvolle swing staat de timer op
 
 ### Observatie
 
-`(N, C, H, W)` float32, met C = `N_ENT + 4 + 1 + (N_ITEM-1) + 2` = 17:
+`(N, C, H, W)` float32, met C = `N_ENT + 4 + 1 + (N_ITEM-1) + 2 + 1` = 18:
 
 | kanalen | wat |
 |---|---|
 | 7 | one-hot entiteitstype |
-| 4 | richting (alleen voor directionele entiteiten) |
+| 4 | richting — alleen voor drill, belt en inserter |
 | 1 | erts onder de cel |
 | 3 | item op de belt-tegel (ore / plate / gear) |
 | 2 | `buf_in` en `buf_out`, genormaliseerd op de cap |
+| 1 | beurtnummer `t / build_steps`, over het hele vlak |
 
 Dit is al de juiste vorm voor een CNN — geen reshape nodig in de policy.
 
 ### Actie
 
+Formaat **v2** sinds 2026-08-06. De vorige versie staat beschreven in
+[`train/migrate.py`](../factosim/train/migrate.py), samen met de omzetting
+van oude checkpoints.
+
 ```
-a = 0                          -> no-op
-a = 1 + ((cell * 6) + t) * 4 + d
+a = 0                                 -> niets doen
+a = 1                                 -> klaar met bouwen
+a = 2 + (cell * 3 + t) * 4 + d        -> drill / belt / inserter
+a = 2 + HW*12 + cell * 3 + t          -> furnace / assembler / chest
 ```
 
-Voor 16×16 zijn dat 6145 acties, voor 12×12 zijn het 3457. Dat is groot voor
-één softmax. Het werkt, maar de bekende volgende stap is een
-**gefactoriseerde head**: aparte outputs voor cel, type en richting. Dat is
-`H*W + 6 + 4` logits in plaats van `H*W*24 + 1`, en leert veel sneller.
+Voor 12×12 zijn dat 2162 acties, tegen 3457 in v1. Furnace, assembler en
+chest krijgen geen richting meer aangeboden: die doet mechanisch niets, niet
+bij ons en niet in het spel, en 1296 van de 3456 bouwacties waren daardoor
+duplicaten. Zie [`SPELREGELS.md`](SPELREGELS.md) N14 en N16.
+
+Gebruik `env.encode()` / `env.decode()`, nooit de formule met de hand — dat
+is precies waar een off-by-one een agent stil laat falen.
+
+Nog steeds groot voor één softmax. De bekende volgende stap blijft een
+**gefactoriseerde head**: aparte outputs voor cel, type en richting.
 Zie [`ROADMAP.md`](ROADMAP.md) fase 2.
 
 ### Reward
@@ -160,10 +173,15 @@ De reden dat dit een curriculum móét zijn en niet een keuze is, staat in
 Elke regel hieronder is een keuze, geen omissie. Voeg detail pas toe als
 validatie tegen het echte spel laat zien dat het je resultaat verandert.
 
+Deze tabel is de bron. [`SPELREGELS.md`](SPELREGELS.md) §9 zet dezelfde
+versimpelingen om in een nakijklijst voor iemand die het spel kent — daar
+staat de vraag "leert dit de agent iets verkeerds", hier staat wat er is
+versimpeld.
+
 | Versimpeling | Echt spel | Wanneer relevant |
 |---|---|---|
 | Belt houdt 1 item per tegel | 8 items, twee lanes | zodra absolute doorvoer moet kloppen |
-| Volle belt-lus beweegt niet (fixed-point vindt geen startpunt) | beweegt wel | zodra de agent lussen bouwt |
+| ~~Volle belt-lus beweegt niet~~ | ~~beweegt wel~~ | **geschrapt 2026-08-06** — een volgepakte belt staat in het spel óók stil. Geen versimpeling maar correct gedrag. Zie [`SPELREGELS.md`](SPELREGELS.md) N12 |
 | Chest is een globale teller, geen inventory | echte inventory, uithaalbaar | zodra items uit chests terug moeten |
 | Machines zijn 1×1 | assembler is 3×3, furnace 2×2 | bij blueprint-export naar het echte spel |
 | Inserter pakt recht van achter naar voor | idem, maar met hand-capaciteit en swing-fase | bij realistische doorvoer |

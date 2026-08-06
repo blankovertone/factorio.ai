@@ -1,111 +1,167 @@
-# SESSION HANDOFF — SC1 gehaald
+# SESSION HANDOFF — sim geijkt tegen het echte spel
 
-**Datum:** 2026-08-06
-**Status:** ✅ Fase 1 afgerond — PPO leert t1 over 3 seeds
-**Volgende actie:** Q9 (coördinaat of concept?), dan Q11 (layout-viewer)
+**Datum:** 2026-08-06 (sessie 4)
+**Status:** ✅ Fase 1 — SC1 gehaald, maar op het **oude** formaat
+**Volgende actie:** op de trainings-PC de checkpoint-migratie draaien en
+verifiëren, daarna SC1 opnieuw meten op v2.
 
 ---
 
 ## WAAR WE STAAN
 
-De eerste echte trainingsrun is gedraaid en **SC1 is gehaald**:
-`frac_nonzero` 1,000 ± 0,000 over 3 seeds, tegen een random vloer van
-0,341 %. Details in [`docs/FINDINGS.md`](../docs/FINDINGS.md) §F5.1–F5.3 en
-in `experiments/runs/2026-08-05-t1_gap/`.
+De simulator is regel voor regel nagelopen door Koen, die het spel kent. Dat
+was de eerste keer dat toetsbaar was óf de versimpelingen kloppen — ze
+stonden wel in `ARCHITECTURE.md` §6, maar implementeerder-first.
 
-Het onverwachte deel: de policy haalt 52 items waar de scripted referentie
-er 26 haalt. Hij plaatst een **tweede drill** op (8,2) die op de bestaande
-belt uitvoert, en dicht daarna pas het gat. `ScriptedAgent` is dus geen
-bovengrens meer op `mean_produced` (F5.2).
+**Eén nakijkronde leverde op:** twee echte bugs, drie verkeerde constanten,
+drie ontbrekende mogelijkheden, en één "versimpeling" die er geen bleek te
+zijn. Alles vastgelegd als **N1–N17** in
+[`docs/SPELREGELS.md`](../docs/SPELREGELS.md) §10.
 
-### Nieuw in deze sessie
-| Wat | Waar |
-|---|---|
-| Uitleg van alle metrieken en begrippen | `docs/METRICS.md` |
-| De ladder t1→t4 met status en assen van moeilijkheid | `docs/CURRICULUM.md` |
-| Curves plotten uit `metrics.csv` | `scripts/plot_run.py` |
-| Eerste 3-seed resultaat | `experiments/runs/2026-08-05-t1_gap/` |
-| matplotlib toegevoegd | `requirements.txt` |
+Dat document is nu het middelpunt: alle 47 regels in gewone taal, met per
+regel een oordeel (✅ / 🔧 / ❌) en een nakijklijst V1–V10.
+
+### Doorgevoerd deze sessie
+
+| Wijziging | Waar | Uit |
+|---|---|---|
+| Inserter mag niet uit een drill pakken | `sim.py` | N9 |
+| Doorlopende belt gaat voor bij samenvloeien | `sim.py` | N11 |
+| `furnace_ticks` 32 → 48 | `Config` | N5 |
+| `inserter_ticks` 12 → 18 | `Config` | N6 |
+| `assembler_ticks` 30 → 15 | `Config` | N8 |
+| Richting weg bij furnace/assembler/chest | `env.py` | N14 |
+| "Klaar met bouwen" als actie | `env.py` | N16 |
+| Beurtnummer als 18e observatiekanaal | `env.py` | N16 |
+| Migratie van v1-checkpoints | `train/migrate.py` | DEC-13 |
+
+Actieruimte **3457 → 2162**, observatie **17 → 18**. Testsuite **50 → 86**,
+groen.
+
+### Nieuw gereedschap: je kunt nu meekijken
+
+```powershell
+python scripts/trace_episode.py                 # t1, scripted agent
+python scripts/trace_episode.py --task t3_smelt
+python scripts/trace_episode.py --alle-stappen  # elke bouwstap in ASCII
+```
+
+Schrijft een schaakbord in de terminal én een zelfstandige HTML naar
+`experiments/traces/` (gecommit, dus die reist mee). Beide uit dezelfde
+trace, zodat ze niet uiteen kunnen lopen. Cel = `[entiteit][richting][inhoud]`.
 
 ---
 
-## DE TWEE VRAGEN VOOR VOLGENDE SESSIE
+## 🚨 DIRECT DOEN — trainings-PC
 
-Beide staan uitgeschreven in [`decisions.md`](decisions.md); hier de kern.
+### 1. De migratie is geschreven maar nooit uitgevoerd
 
-### Q11 — visueel kunnen verifiëren wat de agent bouwt
-**De behoefte:** nu is de enige manier om een resultaat te beoordelen een
-ASCII-render of een curve. Dat is te indirect om zélf te controleren of de
-agent iets zinnigs heeft gebouwd. F5.2 (de tweede drill) is ontdekt door
-handmatig een layout te renderen in een wegwerp-script — dat hoort een
-gereedschap te zijn.
+De laptop heeft geen torch. De **actie-afbeelding** is volledig getest
+(`tests/test_migrate.py`, 8 tests; sterkste invariant: elke v1-actie komt
+precies één keer voor). De **gewichtsoperatie** is mechanisch gegeven die
+afbeelding, maar niet gedraaid.
 
-**Voorstel om mee te beginnen:** `scripts/plot_layout.py` naast
-`plot_run.py`. Laadt een checkpoint, draait één episode, en tekent een
-matplotlib-raster: gekleurde tegels per entiteitstype, pijlen voor
-richting, erts als achtergrond, itemaantal bij de kist. De zes bouwstappen
-naast elkaar, zodat de **volgorde** zichtbaar is — bij t1 bleek die
-betekenisvol (drill vóór belt).
+```powershell
+python -m factosim.train.migrate experiments/runs/2026-08-05-t1_gap/seed0/checkpoint.pt
+```
 
-**Open keuze:** matplotlib-raster (goedkoop, geen assets) versus echte
-Factorio-sprites (mooier, maar auteursrechtelijk en niet publiceerbaar).
+Wat hij doet: het nieuwe obs-kanaal krijgt gewicht nul, de vier
+duplicaat-acties per ongerichte plaatsing worden gemiddeld met `+log(4)` op
+de bias, en de klaar-actie start op bias −10. De gemigreerde policy hoort
+zich daardoor **aanvankelijk identiek** te gedragen.
 
-### Q10 — weet het model dat een drill 3×3 is?
-**Nee.** In `sim.py` is elke entiteit 1×1 en voert een drill uit naar de ene
-tegel in zijn richting. In Factorio 1.1 is een electric mining drill 3×3
-met de output op één tegel aan de rand, een furnace 2×2, een assembler 3×3.
-Bewuste versimpeling, `ARCHITECTURE.md` §6.
+**Verificatie:** evalueer hem op t1. Blijft `frac_nonzero` ≈ 1,000, dan
+klopt de omzetting. Zakt hij in, dan zit de fout in de gewichten en niet in
+de map — die is getest.
 
-**Waarom het nu al bijt:** de tweede drill op (8,2) staat pal naast de
-drill op (7,1). Met echte 3×3-groottes overlappen die en is de plaatsing
-illegaal. De geleerde strategie is dus niet één-op-één overdraagbaar naar
-het echte spel.
+### 2. SC1 opnieuw meten
 
-**Te beslissen:** fase 3 (blueprint-export mapt 1×1 naar echte groottes) of
-fase 4 (de sim krijgt echte groottes)? Het verschil is of de agent tijdens
-fase 2 al leert ruimte te reserveren, of dat we dat later moeten afleren.
+Het resultaat van 2026-08-05 staat op een andere actieruimte, observatie én
+klok. Als vergelijkingspunt voor fase 2 is het daarmee ongeldig.
+
+```powershell
+python scripts/train.py --task t1_gap --seeds 0 1 2 --total-steps 500000
+```
+
+Nieuwe vloer om tegen af te zetten: **t1 random 0,540 %** (F3, 40 960
+potjes). Was 0,341 %.
+
+---
+
+## HET ZWAARSTE RESULTAAT: t2 heeft geen gradient meer
+
+| taak | v1 | v2 |
+|---|---|---|
+| `t1_gap` | 0,309 % | **0,540 %** |
+| `t2_belt` | 0,016 % | **0 van 40 960** |
+
+t2 heeft drill, inserter en chest voorgebouwd. Random kon daar scoren door
+een inserter naast de drill te zetten — `drill → inserter → chest`, drie
+tegels. Dat kan in Factorio niet en is terecht weg (N9), maar het was het
+enige toeval waar t2 op dreef.
+
+**Gevolg:** warm start vanaf t1 is op t2 geen versnelling meer maar een
+**voorwaarde**. t1 is nu de enige taak in het curriculum waar random signaal
+geeft. Dat scherpt DEC-01 aan.
 
 ---
 
 ## OOK NOG OPEN
 
+- **§9 van SPELREGELS (V1–V10) is nog niet nagekeken.** Dat is de
+  risicorangschikking van alle versimpelingen, en die bepaalt de volgorde
+  van fase 3 en 4. De enige onafgemaakte helft van de nakijkronde.
+- **Q10 — entiteitsgroottes.** Flink aangescherpt: één actie plaatst de hele
+  footprint (dus de actieruimte groeit niet), de plaatsingsregel wordt "alle
+  footprint-tegels vrij + minstens één hoek op erts", en het ertsveld moet
+  mee naar 3×3. **Lost F5.2 niet op** — de gratis tweede drill is een
+  kostenprobleem (V2), geen geometrieprobleem.
+- **`illegal_penalty` blijft 0,05** tot de nieuwe `illegal_rate` gemeten is.
+  F10 laat zien dat de boete verwaarloosbaar is (0,2 % van de beloning),
+  maar dat de hoge illegal_rate waarschijnlijk een agent is die zijn zet
+  herhaalt omdat hij niet kon zeggen dat hij klaar was. Die actie bestaat
+  nu wel — eerst meten wat er overblijft.
+- **Assembler uit de scope?** Voorstel van Koen. Hij wordt door geen enkele
+  taak gebruikt (N8) maar kost wel actieruimte en een observatiekanaal.
 - **Runmappen kunnen elkaar overschrijven.** `train.py:142` bouwt de naam
-  als `<datum>-<taak>`, zonder tijd. Twee runs van dezelfde taak op dezelfde
-  dag delen dus een map: `seed*/checkpoint.pt` en `config.json` worden
-  overschreven, terwijl `README.md` blijft staan (`train.py:177`) — nieuwe
-  cijfers met een oude conclusie eronder. Vandaag net niet misgegaan omdat
-  `--smoke` er `-smoke` achter plakt. Voorstel: `%Y-%m-%d-%H%M` in de
-  mapnaam, en weigeren te schrijven in een bestaande niet-lege runmap.
-- **Q9 — coördinaat of concept?** Het gat zit altijd op (7,5). Goedkope
-  toets: de t1-checkpoint evalueren met het gat elders. Zakt
-  `frac_nonzero` naar nul, dan is er een `t1b` nodig vóór t2. Dit eerst,
-  het kost één evaluatie en bepaalt de volgorde van fase 2.
-- **`illegal_penalty` te licht** — de agent herhaalt zinloze zetten
-  (illegal_rate 0,26–0,66). Onschadelijk op t1, risico vanaf t2. Experiment
-  waard, geen stille constante-wijziging.
-- **`settle_ticks` 600 vs 100** — 3,4× gratis snelheid (F7), nog niet
-  gedaan.
-- **Nog niets gepusht.** Deze PC kan het wel (SSH-key opzetten); OneDrive
-  is nu de enige kopie van de geschiedenis.
+  als `<datum>-<taak>` zonder tijd. Voorstel: `%Y-%m-%d-%H%M`, en weigeren
+  te schrijven in een bestaande niet-lege runmap.
+- **Q9 — coördinaat of concept?** Het gat zit altijd op (7,5). Vraagt een
+  checkpoint, dus trainings-PC. Doe dit ná de migratie, met een v2-run.
+- **Q12 — administratie synct niet mee.** `experiments/runs/` staat buiten
+  de sync én in `.gitignore`. `experiments/traces/` is bewust wél gecommit.
 - **PC-cijfers voor F2/F6/F7** — die zijn nog van de laptop.
 
 ---
 
 ## TECHNISCHE CONTEXT
 
-- **Deze machine:** trainings-PC, x64, RTX 5080, `.venv` in de projectmap
-- **Laptop:** ARM64 Snapdragon, `.venv-werk`, geen CUDA — ontwikkelen/debuggen
+- **Trainings-PC:** x64, RTX 5080, `.venv` in de projectmap
+- **Laptop:** ARM64 Snapdragon, `.venv-werk`, geen CUDA en **geen torch**
 - Nooit tegelijk op beide machines werken; OneDrive laten uitsyncen vóór git
+- Pushen kan alleen vanaf de trainings-PC (de SSH-key staat daar)
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1          # laptop: .\.venv-werk\Scripts\Activate.ps1
 
-python scripts/demo.py                 # sanity check -> 35 platen
-python -m pytest                       # 50 invarianten
-python scripts/train.py --task t1_gap --seeds 0 1 2 --total-steps 500000
-python scripts/plot_run.py experiments/runs/<naam>
+python scripts/demo.py                 # sanity check -> 23 platen
+python -m pytest                       # 86 invarianten
+python scripts/trace_episode.py        # kijken wat er gebouwd wordt
+python scripts/baselines.py            # t1 0,39 % · t2/t3/t4 nul
 ```
 
 ---
 
-**Handoff compleet.**
+## LEESVOLGORDE VOLGENDE SESSIE
+
+1. [`docs/SPELREGELS.md`](../docs/SPELREGELS.md) §10 — wat er is nagekeken
+   en waarom
+2. [`docs/FINDINGS.md`](../docs/FINDINGS.md) F9 en F10 — de ijking en de
+   boete-analyse
+3. [`decisions.md`](decisions.md) DEC-12 t/m DEC-14
+4. Dit bestand, kop "DIRECT DOEN"
+
+---
+
+**Handoff compleet.** Niets gecommit — de werkkopie bevat zowel deze sessie
+als de administratie van sessie 3.

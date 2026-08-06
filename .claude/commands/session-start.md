@@ -6,7 +6,7 @@ Sessie-start routine:
 
 1. Lees `CLAUDE.md`, `.context/session_handoff.md` en `.context/todo.md`
 2. Draai `python scripts/demo.py` als snelle sanity check dat de simulator
-   nog klopt (verwacht: 35 platen na 1200 ticks). Meld het als het afwijkt —
+   nog klopt (verwacht: 23 platen na 1200 ticks). Meld het als het afwijkt —
    dan is er iets stuk en heeft verder werken geen zin.
 3. Geef een beknopt overzicht:
    - Waar we gebleven zijn (uit session_handoff)

@@ -1,6 +1,8 @@
 # Echte spelconstanten — Factorio 1.1
 
-**Status:** ⏳ nog niet ingevuld — fase 4 in [`ROADMAP.md`](ROADMAP.md).
+**Status:** ⏳ grotendeels leeg — fase 4 in [`ROADMAP.md`](ROADMAP.md). Eén
+item is alvast ingevuld vanaf de wiki omdat de nakijkronde het nodig had; zie
+§Eerste ingevulde waarden.
 
 **Referentieversie: Factorio 1.1** (DEC-07). 2.0/2.1 met Space Age heeft
 andere productsamenstellingen maar dezelfde kernmechanica; dat is v2.
@@ -26,9 +28,11 @@ Twee routes, beide zonder het spel te moeten patchen:
 
 1. **`factorio.exe --dump-data`** — schrijft `script-output/data-raw-dump.json`
    met de volledige `data.raw` na alle mods. Dit is de canonieke route.
-2. **FactorioLens / de wiki** — sneller voor losse getallen, maar niet
-   versie-vast. Voor een handvol constanten prima, voor de volledige set
-   niet.
+2. **De wiki** — `https://wiki.factorio.com/<item_naam>` geeft per item de
+   volledige specs in de infobox (grootte, snelheid, verbruik, recept).
+   Sneller dan een dump voor losse getallen, maar niet versie-vast: controleer
+   dat de pagina 1.1 beschrijft. Voor een handvol constanten prima, voor de
+   volledige set niet.
 
 Zet de dump in `data/` (gitignored — hij is groot en het is spel-data).
 
@@ -45,6 +49,107 @@ Zet de dump in `data/` (gitignored — hij is groot en het is spel-data).
 | `assembler_ticks` | 30 | `assembling-machine.*.crafting_speed` | tier-afhankelijk |
 | `machine_in_cap` / `machine_out_cap` | 8 | afgeleid van stack size + inserter hand | geen directe 1-op-1 |
 | — | — | `*.tile_width` / `tile_height` | groottes; nu allemaal 1×1, nodig voor blueprint-export |
+
+---
+
+## Eerste ingevulde waarden
+
+Niet uit `data.raw` maar van de wiki, dus **niet geijkt**. Ze staan hier omdat
+ze tijdens de nakijkronde van [`SPELREGELS.md`](SPELREGELS.md) §10 nodig
+bleken; `Config` is nog niet aangepast.
+
+### Electric mining drill — [wiki](https://wiki.factorio.com/electric_mining_drill)
+
+| Spec | Echt spel (1.1) | factosim nu | Verschil |
+|---|---|---|---|
+| Footprint | 3×3 tegels | 1×1 | N1 / Q10 |
+| Mijngebied | 5×5 tegels (1 tegel buiten de footprint) | de eigen tegel | fase 4 |
+| Mining speed | 0,5/s (0,25/s voor uranium) | 1 erts / 30 ticks = 2/s | **~4× te snel**, zie N3 |
+| Stroom | 90 kW | geen | fase 4 |
+| Output | één tegel vóór de machine, op belt / machine / chest | idem (R8) | klopt qua principe |
+| Plaatsing | minstens één hoek op erts | hele (enige) tegel op erts | N1 |
+
+Bevestigd (Koen): 2 seconden voor 1 erts, dus 0,5 erts/s = 120 ticks.
+
+### Stone furnace — [wiki](https://wiki.factorio.com/Stone_furnace)
+
+| Spec | Echt spel (1.1) | factosim nu | Verschil |
+|---|---|---|---|
+| Footprint | 2×2 tegels | 1×1 | Q10 |
+| Crafting speed | 1 | — | |
+| Doorvoer, ijzerplaat | 0,3125 plaat/s | 1 plaat / 32 ticks = 1,875/s | **6× te snel** |
+| Brandstof | 90 kW (burner — hout/kolen/…) | geen | fase 4 |
+
+### Transport belt (yellow) — [wiki](https://wiki.factorio.com/Transport_belt)
+
+De basisgame heeft geel, rood en blauw; dit is de gele. **Vergelijk tegen één
+lane**, niet tegen beide: een drill voert uit op één kant van de belt, en een
+inserter ook (Koen).
+
+| Spec | Echt spel (1.1) | factosim nu | Verschil |
+|---|---|---|---|
+| Snelheid | 1,875 tegels/s | 7,5 tegels/s (8 ticks) | 4× sneller |
+| Dichtheid, één lane | 4 items/tegel | 1 item/tegel | 4× minder |
+| **Doorvoer, één lane** | **7,5 items/s** | **7,5 items/s** | **klopt** |
+| Doorvoer, beide lanes | 15 items/s | n.v.t. | 1 lane in de sim |
+
+Dichtheid en snelheid heffen elkaar precies op: `belt_period = 8` klopt al
+voor één lane. Wat afwijkt is de buffering — een volgelopen echte lane houdt
+4× meer items vast.
+
+### Inserter (basis/geel) — [wiki](https://wiki.factorio.com/Inserter)
+
+De wiki geeft geen items/s, alleen rotatiesnelheid. Afgeleid: een inserter
+draait 180° tussen oppakken en afzetten, dus een volledige cyclus is 360°.
+
+| Spec | Echt spel (1.1) | factosim nu |
+|---|---|---|
+| Rotatiesnelheid | 302°/s | n.v.t. |
+| Eén zwaai (180°) | 0,596 s | — |
+| Volledige cyclus (360°) | **1,192 s = 71,5 ticks** | 12 ticks |
+| Doorvoer | ≈ 0,84 items/s | 5 items/s |
+| Footprint | 1×1 | 1×1 ✓ |
+| Stroom | 15,1 kW (+ 400 W drain) | geen |
+
+### Assembling machine 1 + iron gear wheel
+
+Bronnen: [assembling machine 1](https://wiki.factorio.com/Assembling_machine_1)
+en [iron gear wheel](https://wiki.factorio.com/Iron_gear_wheel). De machinetijd
+volgt uit recept ÷ crafting speed.
+
+| Spec | Echt spel (1.1) | factosim nu | Verschil |
+|---|---|---|---|
+| Recept | 2 ijzerplaten → 1 tandwiel | idem | klopt |
+| Recepttijd | 0,5 s | — | |
+| Crafting speed (AM1) | 0,5 | — | |
+| **Tijd per tandwiel** | **1,0 s = 60 ticks** | 30 ticks | **2× te traag** (zie hieronder) |
+| Footprint | 3×3 tegels | 1×1 | Q10 |
+| Stroom | 75 kW | geen | fase 4 |
+
+### De verhoudingen — dit is wat telt
+
+factosim draait **4× sneller dan Factorio, uniform**. Dat is een keuze van
+tickrate, geen fout. Genormaliseerd op één belt-tegel:
+
+| Onderdeel | Echt | factosim | Scheef | Zou moeten zijn |
+|---|---|---|---|---|
+| drill | 3,75 | 3,75 | 1,00× | 30 ticks ✅ |
+| belt | 1,00 | 1,00 | 1,00× | 8 ticks ✅ |
+| furnace | 6,00 | 4,00 | 1,50× te snel | **48** (nu 32) |
+| inserter | 2,24 | 1,50 | 1,49× te snel | **18** (nu 12) |
+| assembler | 1,88 | 3,75 | 2,0× te traag | **15** (nu 30) |
+
+**Voorstel voor `Config`:** `furnace_ticks` 32 → 48, `inserter_ticks` 12 → 18,
+`assembler_ticks` 30 → 15. Klok ongewijzigd, dus geen verlies aan
+trainingssnelheid. Gemeten: scripted t1 blijft 26 erts, t3 zakt van 36 naar 24
+platen, en de random baseline `frac_nonzero` blijft exact 0,309 %. De
+assembler raakt geen enkele huidige taak — geen daarvan mikt op tandwielen.
+
+Los daarvan, en niet met een constante op te lossen: de **belt-capaciteit**.
+Eén drill legt 0,267 items per tegel neer; een echte lane houdt er 4 per tegel
+en onze belt 1. Dus 15 drills per echte lane tegen 3,75 bij ons. Bij één drill
+is de belt voor 27 % bezet, dus in het huidige curriculum bijt dat nergens.
+Zie `SPELREGELS.md` §10 N5.
 
 ---
 

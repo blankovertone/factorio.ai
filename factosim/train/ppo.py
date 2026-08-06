@@ -46,9 +46,13 @@ class ActorCritic(nn.Module):
     """Twee conv-lagen en twee koppen. Voor 12x12 is dat genoeg -- het
     exploratieprobleem is hier de bottleneck, niet de capaciteit (F3).
 
-    De action-head is één softmax over 1 + H*W*6*4 acties. Dat is bewust dom
-    en bewust tijdelijk: de gefactoriseerde head staat in fase 2, en die
-    verandert de vorm van deze laag. Een checkpoint van nu past daar niet op.
+    De action-head is één softmax over `env.n_actions` (2162 op 12x12,
+    formaat v2). Dat is bewust dom en bewust tijdelijk: de gefactoriseerde
+    head staat in fase 2, en die verandert de vorm van deze laag.
+
+    Verandert de actieruimte of het aantal observatiekanalen, dan past een
+    ouder checkpoint niet meer op dit netwerk. Zie `migrate.py` -- die zet
+    v1-gewichten om in plaats van ze weg te gooien.
     """
 
     def __init__(self, n_channels, n_actions, h, w, channels=(32, 64)):

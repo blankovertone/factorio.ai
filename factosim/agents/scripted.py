@@ -13,10 +13,7 @@ had voorgebouwd, niet in de agent.
 
 import numpy as np
 
-from ..sim import (BELT, CHEST, DRILL, FURNACE, INSERTER, ORE, PLATE,
-                   PLACEABLE)
-
-N_PLACEABLE = len(PLACEABLE)
+from ..sim import BELT, CHEST, DRILL, FURNACE, INSERTER, ORE, PLATE
 
 # De ertsketen: drill -> belt -> inserter -> chest. Dit is exact de layout
 # die tasks._base_line() gedeeltelijk voorbouwt.
@@ -56,9 +53,9 @@ class ScriptedAgent:
         self.ents = np.array([c[2] for c in plan], np.int8)
         self.dirs = np.array([c[3] for c in plan], np.int64)
 
-        cells = self.ys * env.cfg.width + self.xs
-        types = np.array([PLACEABLE.index(int(e)) for e in self.ents])
-        self.actions = 1 + (cells * N_PLACEABLE + types) * 4 + self.dirs
+        # Via env.encode(), niet met de formule uit het hoofd -- die zit in
+        # env.py en is daar getest als exacte inverse van decode().
+        self.actions = env.encode(self.ys, self.xs, self.ents, self.dirs)
 
     def _check_past_op_grid(self, plan):
         h, w = self.env.cfg.height, self.env.cfg.width
@@ -71,14 +68,18 @@ class ScriptedAgent:
     def act(self, obs=None):
         """(N,) acties: per env de eerste cel uit het plan die nog niet klopt.
 
-        Envs waar de keten al compleet is doen een no-op. Geen loop over N --
-        het `argmax` doet alle werelden tegelijk.
+        Envs waar de keten compleet is zeggen `KLAAR` in plaats van een no-op
+        -- de referentie hoort de bovengrens te zijn op elk gedrag dat we van
+        een geleerde policy verwachten, ook op "weten wanneer je klaar bent".
+
+        Geen loop over N -- het `argmax` doet alle werelden tegelijk.
         """
+        from ..env import KLAAR
         ent = self.env.sim.ent[:, self.ys, self.xs]      # (N, K)
         todo = ent != self.ents
         k = todo.argmax(axis=1)
         a = self.actions[k]
-        return np.where(todo.any(axis=1), a, 0)
+        return np.where(todo.any(axis=1), a, KLAAR)
 
     def reset(self):
         pass

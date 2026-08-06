@@ -54,10 +54,14 @@ def test_scripted_past_binnen_het_bouwbudget():
             f"{name}: {nodig} plaatsingen nodig, budget is {env.build_steps}")
 
 
-def test_scripted_doet_noop_als_de_keten_af_is():
+def test_scripted_zegt_klaar_als_de_keten_af_is():
+    """Was een no-op tot 2026-08-06. De referentie hoort de bovengrens te
+    zijn op alles wat we van een geleerde policy verwachten, inclusief weten
+    wanneer je klaar bent (SPELREGELS.md N16)."""
+    from factosim.env import KLAAR
     env, _ = _run("t1_gap")
     agent = ScriptedAgent(env)
-    assert (agent.act() == 0).all()
+    assert (agent.act() == KLAAR).all()
 
 
 def test_scripted_weigert_een_grid_waar_het_plan_niet_op_past():

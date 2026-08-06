@@ -7,6 +7,127 @@ Werklog per dag. Nieuwste bovenaan.
 
 ---
 
+## 2026-08-06 — Sessie 4: nakijkronde tegen het echte spel
+
+### Work completed
+- **`docs/SPELREGELS.md` geschreven** — alle 47 regels van de simulator in
+  gewone taal, expres opgezet om afgekeurd te worden. Koen (kent Factorio)
+  heeft ze regel voor regel nagekeken; 17 bevindingen (N1–N17) in §10
+- **Meetgereedschap om mee te kunnen kijken**: `factosim/explain.py`
+  (acties en celtoestand in mensentaal), `factosim/trace.py` +
+  `viewer.py` + `scripts/trace_episode.py` (schaakbord in de terminal,
+  zelfstandige HTML met schuifbalk over de bouwstappen). Beide uit dezelfde
+  trace, zodat ze niet uiteen kunnen lopen. Viewer in Chrome nagekeken
+- **Twee echte bugs gevonden en gefixt** in `sim.py`: een inserter kon uit
+  een drill pakken (gaf een 3-tegel-keten die Factorio niet kent), en bij
+  samenvloeiende belts won de laagste index in plaats van de doorlopende belt
+- **De klok geijkt** tegen 1.1 via de wiki: `furnace_ticks` 32→48,
+  `inserter_ticks` 12→18, `assembler_ticks` 30→15. Drill en belt bleken al
+  exact in verhouding te staan
+- **Actie- en observatieformaat v2**: 3457→2162 acties (richting weg bij
+  furnace/assembler/chest), 17→18 kanalen (beurtnummer), en een
+  klaar-actie erbij
+- **`factosim/train/migrate.py`** — v1-checkpoints omzetten in plaats van
+  weggooien, zodat de SC1-run niet verloren gaat
+- `docs/FACTORIO-DATA.md` was leeg en heeft nu drill, furnace, belt,
+  inserter en assembler met een "echt vs factosim"-kolom
+
+### Environment & installations
+Geen. Torch staat nog steeds niet in `.venv-werk` — dat is precies waarom de
+gewichtsmigratie hier niet gedraaid kon worden.
+
+### Meetresultaten
+F1 herijkt (35 → 23 platen), F3 herijkt, **F9** (de ijking en de twee bugs)
+en **F10** (de illegale-zet-boete) nieuw in
+[`docs/FINDINGS.md`](../docs/FINDINGS.md).
+
+Het zwaarste cijfer: **t2 scoort 0 van 40 960 potjes** waar het eerst
+0,016 % deed. De sluiproute die random daar gebruikte bestaat in Factorio
+niet en is terecht weg — maar t2 heeft nu geen eigen gradient meer.
+
+### Decisions made
+- DEC-12 spelregels op papier, nagekeken door een speler
+- DEC-13 actie- en observatieformaat v2, met migratie
+- DEC-14 de sim mag strenger zijn dan het spel, nooit ruimer
+- Q11 (layout-viewer) beantwoord en afgesloten; Q10 flink aangescherpt
+
+### Blockers / issues
+- **De gewichtsmigratie is nooit uitgevoerd.** Geschreven en de
+  actie-afbeelding is volledig getest, maar de laptop heeft geen torch.
+  Moet op de trainings-PC gedraaid en geverifieerd worden
+- **SC1 is geen geldig vergelijkingspunt meer.** Dat resultaat staat op een
+  andere actieruimte, observatie en klok. Opnieuw meten vóór fase 2
+- **§9 van SPELREGELS (V1–V10) is nog niet nagekeken** — die bepaalt de
+  volgorde van fase 3 en 4
+
+### Next steps
+- [ ] Trainings-PC: migratie draaien en verifiëren
+- [ ] SC1 opnieuw meten op v2, 3 seeds
+- [ ] §9 van SPELREGELS afmaken
+- [ ] `illegal_rate` opnieuw meten nu de klaar-actie bestaat
+
+---
+
+## 2026-08-06 — Sessie 3: SC1 gehaald, meetgereedschap gebouwd
+
+### Work completed
+- **Eerste echte trainingsrun op t1**: 3 seeds, 512 envs, 500k env-steps op
+  de RTX 5080. `frac_nonzero` 1,000 ± 0,000 → **SC1 gehaald** (F5.1)
+- **Geverifieerd wat de policy daadwerkelijk bouwt** door de eindlayout te
+  renderen — niet uit de curve afgeleid. Bleek een strategie die de
+  scripted referentie verslaat (F5.2)
+- **`docs/METRICS.md`** — uitleg van alle begrippen en van elke kolom in
+  `metrics.csv`, met per metriek "wat je wil zien". Geschreven omdat de
+  cijfers wel gemeten maar niet leesbaar waren voor wie er niet dagelijks
+  in zit
+- **`docs/CURRICULUM.md`** — de ladder t1→t4 uitgeschreven: wat elke taak
+  voorbouwt, wat de agent moet doen, hoeveel juiste zetten, en langs welke
+  assen het moeilijker wordt. Met een statustabel om per run bij te werken
+- **`scripts/plot_run.py`** — curves uit `metrics.csv`, met een berekende
+  leerdrempel en het leermoment als verticale lijn in alle panelen
+- Vier open vragen genoteerd: Q9 (coördinaat of concept), Q10
+  (entiteitsgroottes), Q11 (layout-viewer), Q12 (administratie synct niet)
+
+### Environment & installations
+| Tool | Versie | Locatie | Doel |
+|---|---|---|---|
+| matplotlib | 3.11.1 | `.venv` (trainings-PC) | `scripts/plot_run.py` |
+
+Nog **niet** geïnstalleerd in `.venv-werk` op de laptop — nodig zodra daar
+geplot wordt.
+
+### Meetresultaten
+F5.1 (SC1), F5.2 (de tweede drill), F5.3 (criticus herstelt, illegale
+zetten niet) in [`docs/FINDINGS.md`](../docs/FINDINGS.md). Run:
+`experiments/runs/2026-08-05-t1_gap/`.
+
+### Decisions made
+Geen nieuwe DEC — er is gemeten, niet van koers veranderd. Wel vier open
+vragen erbij (Q9–Q12).
+
+### Blockers / issues
+- **De experimentadministratie staat op één machine** (Q12).
+  `experiments/runs/` is uitgesloten van de sync én gitignored, dus
+  `config.json`, `metrics.csv`, `curves.png` en de run-README van de
+  SC1-run bestaan alleen op de trainings-PC
+- **Runmappen kunnen elkaar overschrijven** — `train.py:142` gebruikt
+  `<datum>-<taak>` zonder tijd
+- `illegal_rate` loopt op naar 0,26–0,66; de boete weegt niet op tegen de
+  beloning. Onschadelijk op t1, risico vanaf t2
+
+**Opgelost deze sessie:** SSH-key op de trainings-PC opgezet en
+`git push -u origin main` gedaan. `main` volgt `origin/main` — OneDrive is
+niet langer de enige kopie van de geschiedenis. De laptop kan nog steeds
+niet zelf pushen (geen key daar).
+
+### Next steps
+- [ ] Q9: t1-checkpoint evalueren met het gat elders — coördinaat of concept?
+- [ ] Q11: `scripts/plot_layout.py` — visuele verificatie van een layout
+- [ ] Q12: administratie scheiden van checkpoints
+- [ ] Timestamp in de runmapnaam
+
+---
+
 ## 2026-08-05 — Sessie 2: richting vastgelegd, git-repo, trainingsbudget gemeten
 
 ### Work completed

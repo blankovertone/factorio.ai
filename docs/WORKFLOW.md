@@ -24,16 +24,18 @@ DEC-05 (twee machines), DEC-09/DEC-10 (git + OneDrive).
 OneDrive is dus de snelle laag, git de betrouwbare laag. Ze doen niet
 hetzelfde werk.
 
-### Push gebeurt vanaf de thuis-PC
+### Push gebeurt vanaf de trainings-PC
 
 De remote is `git@github.com:blankovertone/factorio.ai.git` (SSH, privé).
-De SSH-key staat op de thuis-PC; **de laptop heeft er geen**. Committen kan
-overal, pushen alleen daar.
+De ed25519-key staat op de trainings-PC (`pc5080`); **de laptop heeft er
+geen**. Committen kan overal, pushen alleen daar.
+
+De eerste push is gedaan (2026-08-06). `main` volgt `origin/main`, dus
+`git push` en `git pull` werken daar zonder argumenten. Git-identiteit op
+die machine: `blankovertone` / `koenvanbortel@gmail.com`.
 
 Praktisch betekent dat: werk je op de laptop, dan commit je lokaal en gaat
-dat via OneDrive naar de thuis-PC, die het vervolgens pusht. Tot de eerste
-push is OneDrive de enige kopie van je geschiedenis — reden om die push
-niet te lang uit te stellen.
+dat via OneDrive naar de trainings-PC, die het vervolgens pusht.
 
 Wil de laptop later zelf kunnen pushen, dan is dat een ed25519-key
 genereren en de publieke key in GitHub → Settings → SSH keys zetten.

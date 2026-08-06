@@ -19,7 +19,7 @@ Vergelijk de uitkomsten met de referentiewaarden in `docs/FINDINGS.md`:
 
 | Check | Verwacht |
 |---|---|
-| demo | 35 platen |
+| demo | 23 platen |
 | pytest | 39 passed |
 | doorvoer | 0,2–0,3 M env-ticks/s op ARM64, vlak over n_envs |
 | t1_gap | ~0,31 % |

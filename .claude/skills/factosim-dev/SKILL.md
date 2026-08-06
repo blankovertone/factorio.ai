@@ -14,7 +14,7 @@ run "gewoon niet leert". Daarom deze volgorde.
 1. **Lees [`docs/ARCHITECTURE.md`](../../../docs/ARCHITECTURE.md).** Vooral
    §3 (tick-volgorde) en §6 (bewuste versimpelingen). Veel "bugs" zijn
    gedocumenteerde keuzes.
-2. **Draai de sanity check:** `python scripts/demo.py` → 35 platen. Klopt
+2. **Draai de sanity check:** `python scripts/demo.py` → 23 platen. Klopt
    dat nu al niet, dan is er iets anders stuk.
 3. **Draai `python -m pytest`.** Groen vóór je begint (39 tests), zodat je
    weet dat wat je straks breekt, van jou is.
@@ -98,7 +98,7 @@ kijk of de doelcel is wat je denkt.
 ## Klaar?
 
 - [ ] `python -m pytest` groen
-- [ ] `python scripts/demo.py` geeft nog steeds 35 platen — of je legt uit
+- [ ] `python scripts/demo.py` geeft nog steeds 23 platen — of je legt uit
       waarom het getal terecht veranderd is en werkt `docs/FINDINGS.md` bij
 - [ ] `python -m factosim.bench` — doorvoer niet significant gezakt
 - [ ] Nieuwe test voor het gewijzigde gedrag

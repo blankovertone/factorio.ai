@@ -73,12 +73,16 @@ def test_belt_naar_rand_beweegt_niet():
     assert sim.item[0, 2, 5] == ORE
 
 
-def test_samenvloeiende_belts_precies_een_winnaar():
-    """Twee belts duwen naar dezelfde cel. Er mag er maar één winnen,
-    en deterministisch: laagste bron-index."""
+def test_samenvloeien_de_doorlopende_belt_gaat_voor():
+    """Twee belts duwen naar dezelfde cel. Er mag er maar één winnen, en het
+    moet de DOORLOPENDE zijn -- die met dezelfde richting als de doeltegel.
+    De invoeger vult alleen de gaten, zoals in het spel (SPELREGELS.md N11).
+
+    Let op: per doeltegel kan er hooguit één doorlopende bron zijn, dus deze
+    regel is nooit dubbelzinnig."""
     sim = make_sim()
-    place1(sim, 2, 1, BELT, 1)        # oost -> (2,2)
-    place1(sim, 1, 2, BELT, 2)        # zuid -> (2,2)
+    place1(sim, 2, 1, BELT, 1)        # oost -> (2,2), DOORLOPEND
+    place1(sim, 1, 2, BELT, 2)        # zuid -> (2,2), voegt in
     place1(sim, 2, 2, BELT, 1)        # doel, kijkt oost naar leegte
     sim.item[0, 2, 1] = ORE
     sim.item[0, 1, 2] = PLATE
@@ -86,9 +90,51 @@ def test_samenvloeiende_belts_precies_een_winnaar():
     sim.step(1)
     verplaatst = int(sim.item[0, 2, 1] == NO_ITEM) + int(sim.item[0, 1, 2] == NO_ITEM)
     assert verplaatst == 1, "precies één bron mag winnen"
-    assert sim.item[0, 2, 2] in (ORE, PLATE)
-    # laagste vlakke index wint: (1,2) = 8 < (2,1) = 13
-    assert sim.item[0, 2, 2] == PLATE
+    assert sim.item[0, 2, 2] == ORE, "de doorlopende belt hoort voor te gaan"
+    assert sim.item[0, 1, 2] == PLATE, "de invoeger blijft wachten"
+
+
+def test_samenvloeien_zonder_doorlopende_belt_wint_de_laagste_index():
+    """Zijn beide bronnen invoegers, dan beslist de index -- deterministisch,
+    geen dobbelsteen. Reproduceerbaar boven realistisch."""
+    sim = make_sim()
+    place1(sim, 1, 2, BELT, 2)        # zuid -> (2,2), index 1*6+2 = 8
+    place1(sim, 3, 2, BELT, 0)        # noord -> (2,2), index 3*6+2 = 20
+    place1(sim, 2, 2, BELT, 1)        # doel kijkt oost: geen enkele bron is doorlopend
+    sim.item[0, 1, 2] = ORE
+    sim.item[0, 3, 2] = PLATE
+
+    sim.step(1)
+    verplaatst = int(sim.item[0, 1, 2] == NO_ITEM) + int(sim.item[0, 3, 2] == NO_ITEM)
+    assert verplaatst == 1, "precies één bron mag winnen"
+    assert sim.item[0, 2, 2] == ORE, "laagste bron-index wint"
+
+
+def test_inserter_pakt_niet_uit_een_drill():
+    """In Factorio duwt een drill alleen op zijn eigen outputtegel; een
+    inserter kan er niets uit halen (SPELREGELS.md N9). Stond hier wel, en gaf
+    een keten van 3 tegels die in het spel niet bestaat."""
+    sim = make_sim(ore_patch=(2, 1, 1, 1))
+    place1(sim, 2, 1, DRILL, 0)       # noord: duwt naar (1,1), daar ligt niets
+    place1(sim, 2, 2, INSERTER, 1)    # pakt van (2,1) = de drill, zet op (2,3)
+    place1(sim, 2, 3, CHEST, 1)
+
+    sim.step(600)
+    assert sim.buf_out[0, 2, 1] > 0, "de drill hoort wel te produceren"
+    assert sim.chest[0, ORE] == 0, "maar de inserter mag er niets uit halen"
+
+
+def test_inserter_pakt_wel_uit_een_furnace():
+    """De tegenhanger van de vorige test: uit machines mag het wel, anders
+    valt de plaatketen stil."""
+    sim = make_sim()
+    place1(sim, 2, 1, FURNACE, 1)
+    place1(sim, 2, 2, INSERTER, 1)
+    place1(sim, 2, 3, CHEST, 1)
+    sim.buf_out[0, 2, 1] = 3
+
+    sim.step(600)
+    assert sim.chest[0, PLATE] > 0
 
 
 def test_belt_keten_schuift_hele_rij_op():
@@ -278,13 +324,56 @@ def test_reset_wist_alles():
     assert sim.ore[0, 2, 1], "erts hoort na reset terug te zijn"
 
 
+# ------------------------------------------------- betekenisloze richting
+
+def test_richting_van_furnace_en_chest_doet_niets():
+    """Vastgelegd gedrag, geen wens: de sim leest `front`/`back` alleen bij
+    belts, drills en inserters. Vier identieke ketens die alleen in de
+    richting van hun furnace en chest verschillen, horen exact hetzelfde
+    te doen.
+
+    Dit is de reden dat 1296 van de 3456 bouwacties duplicaten zijn
+    (docs/SPELREGELS.md §7A). Gaat deze test ooit vallen, dan is die
+    conclusie achterhaald en moet het document mee.
+    """
+    sim = FactoSim(Config(n_envs=4, height=12, width=12,
+                          ore_patch=(7, 1, 2, 2)))
+    alle = np.arange(4)
+
+    def plaats(y, x, ent, d):
+        sim.place(alle, np.full(4, y), np.full(4, x),
+                  np.full(4, ent), np.full(4, d))
+
+    plaats(7, 1, DRILL, 1)
+    for x in range(2, 7):
+        plaats(7, x, BELT, 1)
+    plaats(7, 7, INSERTER, 1)
+    # alleen hier verschillen de werelden: elke wereld een andere richting
+    sim.place(alle, np.full(4, 7), np.full(4, 8), np.full(4, FURNACE), alle)
+    plaats(7, 9, INSERTER, 1)
+    sim.place(alle, np.full(4, 7), np.full(4, 10), np.full(4, CHEST), alle)
+
+    sim.step(2000)
+
+    assert len(set(sim.chest[:, PLATE].tolist())) == 1
+    for veld in ("ent", "item", "buf_in", "buf_out", "timer"):
+        arr = getattr(sim, veld)
+        for i in range(1, 4):
+            assert np.array_equal(arr[0], arr[i]), (
+                f"{veld} verschilt bij furnace-richting {i}")
+
+
 # -------------------------------------------------------- regressie
 
 @pytest.mark.slow
-def test_demo_keten_levert_35_platen():
+def test_demo_keten_levert_23_platen():
     """Referentiewaarde uit docs/FINDINGS.md F1. Verandert dit getal, dan
     is het gedrag van de simulator veranderd -- dat mag, maar dan moet
-    FINDINGS.md mee en moet je weten waarom."""
+    FINDINGS.md mee en moet je weten waarom.
+
+    Was 35 tot 2026-08-06. Gezakt naar 23 door het ijken van de timings tegen
+    Factorio 1.1: furnace 32 -> 48 ticks en inserter 12 -> 18 ticks
+    (SPELREGELS.md N5, N6). Geen regressie maar een correctie."""
     sim = FactoSim(Config(n_envs=2, height=10, width=12, ore_patch=(4, 1, 2, 2)))
     place1(sim, 4, 2, DRILL, 1)
     for x in range(3, 8):
@@ -295,4 +384,4 @@ def test_demo_keten_levert_35_platen():
     place1(sim, 4, 11, CHEST, 1)
 
     sim.step(1200)
-    assert sim.chest[0, PLATE] == 35
+    assert sim.chest[0, PLATE] == 23

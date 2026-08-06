@@ -21,10 +21,10 @@ beloning uit. Dat herhaalt tot de episode voorbij is.
 | **Env-step** | Eén beurt van de agent: één actie, daarna `ticks_per_step` (40) ticks simuleren. Niet hetzelfde als een tick. |
 | **Episode** | Eén volledig potje: `build_steps` beurten (6 op t1), daarna nog `settle_ticks` (600) ticks uitloop zodat wat er staat ook kan produceren. Dan tellen wat er in de kist ligt en opnieuw beginnen. |
 | **Environment (env)** | Eén spelwereld. Er draaien er honderden tegelijk (`n_envs`), niet als processen maar als extra dimensie op elke array — zie [`ARCHITECTURE.md`](ARCHITECTURE.md). |
-| **Actie** | Eén keuze uit `1 + H·W·6·4` opties: niets doen, of één van 6 entiteitstypes in één van 4 richtingen op één van de cellen. Op 12×12 zijn dat **3457 opties per beurt** (`env.py:35`). |
-| **Reward** | Wat de agent per beurt aan punten krijgt: +1 per nieuw item in de kist, eenmalig +`first_item_bonus` (5,0) bij het állereerste item, −`illegal_penalty` (0,05) voor een plaatsing die niet mag (`env.py:94-100`). |
+| **Actie** | Eén keuze uit: niets doen, klaar zeggen, of één entiteit plaatsen. Drill, belt en inserter hebben een richting; furnace, assembler en chest niet. Op 12×12 zijn dat **2162 opties per beurt**. Was 3457 tot 2026-08-06 — zie [`SPELREGELS.md`](SPELREGELS.md) N14. |
+| **Reward** | Wat de agent per beurt aan punten krijgt: +1 per nieuw item in de kist, eenmalig +`first_item_bonus` (5,0) bij het állereerste item, −`illegal_penalty` (0,05) voor een plaatsing die niet mag. |
 | **Policy** | Het netwerk dat van "grid" naar "actie" gaat. Synoniem: de agent. |
-| **Observatie (obs)** | Wat de policy ziet: een stapel van 17 kaartlagen van 12×12 — één laag per entiteitstype, vier voor richtingen, erts, items, machinebuffers (`env.py:47-65`). Geen pixels. |
+| **Observatie (obs)** | Wat de policy ziet: een stapel van 18 kaartlagen van 12×12 — één laag per entiteitstype, vier voor richtingen, erts, items, machinebuffers, en het beurtnummer. Geen pixels. |
 
 ---
 
@@ -36,7 +36,7 @@ vloer en plafond, met exact dezelfde evaluatiefunctie als de policy
 zijn.
 
 - **Random baseline (de vloer).** Een agent die volstrekt willekeurig uit
-  de 3457 acties kiest. Alles wat hier structureel bovenuit komt, is
+  de 2162 acties kiest. Alles wat hier structureel bovenuit komt, is
   geleerd en geen toeval. Op t1 scoort random rond de 0,2 %; op t3 en t4
   scoort hij nul, en dát is de reden dat het curriculum bij t1 begint —
   zonder variatie in de beloning is er niets om uit te leren (F3).
@@ -85,7 +85,7 @@ over hoe gezond het leerproces verloopt.
 | `global_step` | Hoeveel env-steps er in totaal verwerkt zijn. De x-as van elke grafiek. | — |
 | `mean_reward` | Totale beloning over een hele episode, gemiddeld over alle werelden (`ppo.py:139`). Bevat de bonus en de boetes, dus **niet** gelijk aan `mean_produced`. | Omhoog, en het verschil met `mean_produced` moet verklaarbaar zijn. |
 | `frac_nonzero` | Zie §3. | Omhoog richting het scripted-plafond. |
-| `entropy` | Hoe verdeeld de policy nog is over zijn opties. Start hoog (bijna uniform over 3457 acties ≈ 8,1), zakt naarmate hij overtuigd raakt. | Geleidelijk omlaag. Te snel naar nul = hij heeft zich vastgebeten in één gewoonte vóór hij iets goeds gevonden had. Blijft plat hoog = hij leert niets. |
+| `entropy` | Hoe verdeeld de policy nog is over zijn opties. Start hoog (bijna uniform over 2162 acties ≈ 7,7), zakt naarmate hij overtuigd raakt. | Geleidelijk omlaag. Te snel naar nul = hij heeft zich vastgebeten in één gewoonte vóór hij iets goeds gevonden had. Blijft plat hoog = hij leert niets. |
 | `illegal_rate` | Aandeel beurten waarin hij iets probeert te plaatsen wat niet mag (bezette tegel, buiten het grid). De vroege waarschuwing dat de plaatsingsregels niet oppikken. | Omlaag. Loopt hij op terwijl de score stijgt, dan is de boete te licht: hij heeft geleerd dat de overige beurten er niet toe doen. Onschadelijk zolang één zet volstaat, een probleem zodra alle beurten nodig zijn. |
 | `policy_loss` | Interne rekengrootheid van de actor. Op zichzelf niet interpreteerbaar — schommelt rond nul. | Geen NaN, geen explosie. |
 | `value_loss` | Hoe ver de criticus ernaast zit (zie hieronder). | Omlaag. |

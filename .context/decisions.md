@@ -7,23 +7,30 @@ andere documenten ernaar kunnen verwijzen zonder te kopiëren.
 
 ## OPEN VRAGEN
 
-### Q11 · 2026-08-06 · Visuele verificatie van wat de agent bouwt
-Op dit moment is de enige manier om een geleerde layout te beoordelen: een
-ASCII-render lezen, of afgaan op wat een curve suggereert. Dat is te
-indirect om zelf te kunnen controleren óf de agent iets zinnigs heeft
-gebouwd — precies de controle die je bij een RL-resultaat het hardst nodig
-hebt.
-**Gevraagd:** een grafische weergave van de layout die een checkpoint
-bouwt. Minimaal: het eindresultaat als plaatje. Beter: de zes bouwstappen
-naast elkaar, zodat de vólgorde zichtbaar is (bij t1 bleek die betekenisvol
-— drill vóór belt).
-**Te beslissen:** matplotlib-raster (goedkoop, past bij `plot_run.py`, geen
-assets) versus echte Factorio-sprites (mooier, maar auteursrechtelijk en
-niet publiceerbaar — zie scope in `CLAUDE.md`). Voorstel: beginnen met een
-matplotlib-raster met gekleurde tegels, pijlen voor richting en het
-itemaantal per kist.
-**Waarom nu relevant:** F5.2 is ontdekt door de layout te renderen, niet
-door de curve te lezen. Dat was handwerk in een wegwerp-script.
+### Q12 · 2026-08-06 · De experimentadministratie synct niet mee
+`experiments/runs/` is op beide machines uitgesloten van de OneDrive-sync
+(DEC-10, `docs/WORKFLOW.md`) én staat in `.gitignore`. Dat was bedoeld om
+checkpoints van GB's buiten de cloud te houden, maar het treft de hele map:
+`config.json`, `metrics.csv`, `curves.png` en de run-`README.md` — precies
+de artefacten die een resultaat reproduceerbaar maken (DEC-09) — bestaan
+daardoor maar op één machine en in geen enkele backup.
+**Zichtbaar geworden:** het SC1-resultaat van 2026-08-05 staat volledig op
+de trainings-PC. Op de laptop is er morgen niets van terug te vinden behalve
+wat er in `docs/FINDINGS.md` §F5 is overgeschreven.
+**Grootteverhouding:** per run ~1 MB aan administratie tegen ~380 MB aan
+checkpoints. De scheiding is scherp genoeg om anders te leggen.
+**Voorstel:** `train.py` een aparte `--ckpt-out` geven die default buiten
+OneDrive schrijft, en `experiments/runs/` weer laten syncen én committen —
+dan reist de administratie mee en blijven alleen de gewichten lokaal.
+**Te beslissen:** dat, of de administratie handmatig kopiëren naar een
+gesyncte map na elke run.
+
+### ~~Q11~~ · beantwoord 2026-08-06 → zie DEC-12
+Visuele verificatie van wat de agent bouwt. Opgelost met een
+schaakbordweergave (ASCII + zelfstandige HTML met schuifbalk), gevoed uit
+één trace zodat terminal en browser gegarandeerd hetzelfde tonen. Geen
+sprites: auteursrechtelijk en op 12×12 minder leesbaar dan gekleurde vlakken
+met letters. `scripts/trace_episode.py`.
 
 ### Q10 · 2026-08-06 · Wanneer krijgen entiteiten echte groottes?
 **Stand van zaken (feit, geen vraag):** in `sim.py` is elke entiteit 1×1 en
@@ -35,29 +42,102 @@ furnace 2×2 en een assembler 3×3. Bewuste versimpeling, vastgelegd in
 zet (F5.2) staat pal naast de drill op (7,1) — met echte 3×3-groottes
 overlappen die en is de plaatsing illegaal. De geleerde strategie is dus
 niet één-op-één overdraagbaar naar het echte spel.
-**Te beslissen:** krijgen groottes hun plek in fase 3 (blueprint-export
-mapt 1×1 naar echte groottes) of pas in fase 4 (de sim krijgt echte
-groottes)? De roadmap noemt het bij allebei. Het verschil is of de agent
-tijdens fase 2 al leert rekening te houden met ruimte, of dat we dat later
-alsnog moeten afleren.
-Alle curriculumtaken hebben één vaste layout: bij t1 zit het gat altijd op
-(7,5), in elke wereld en elke episode (`tasks.py:46`). Een policy die t1
-oplost kan dus "leg een belt op (7,5)" geleerd hebben in plaats van "zoek
-het gat". Voor SC1 maakt dat niet uit, voor transfer naar t2 (SC2) mogelijk
-alles: een gememoriseerde coördinaat draagt nergens naartoe.
-**Te beslissen:** komt er een `t1b` met een willekeurige gap-positie per
-env vóór t2, of gaan we direct naar t2 en gebruiken we een tegenvallende
-transfer als het signaal? De eerste kost een taak erbij, de tweede kost een
-mislukt transfer-experiment waarvan de oorzaak dubbelzinnig is.
-**Goedkope toets zonder nieuwe taak:** de bestaande t1-checkpoint evalueren
-op een variant met het gat elders. Blijft `frac_nonzero` hoog, dan is het
-een concept; zakt hij naar nul, dan is het een coördinaat.
-Achtergrond: [`docs/CURRICULUM.md`](../docs/CURRICULUM.md) §Wat het
-curriculum nu niet test.
+**Bijgewerkt 2026-08-06 na de nakijkronde** (`docs/SPELREGELS.md` N1, N4,
+N7, N10, N15):
+- De echte plaatsingsregel is ruimer dan gedacht — een drill mag staan zodra
+  er erts in zijn **5×5-mijngebied** ligt, niet in zijn 3×3-footprint. Onze
+  regel (drill alleen op erts) is dus **strikter** dan het spel, en dat is de
+  veilige kant: alles wat de agent leert is plaatsbaar. Besloten die strenge
+  regel te houden (N4).
+- Echte groottes lossen F5.2 **niet** op: ook met 3×3-footprints passen er
+  2 tot 6 drills rond het ertsveld. De gratis tweede drill is een
+  kostenprobleem (V2), geen geometrieprobleem.
+- Goed nieuws: één actie plaatst de hele footprint, dus de actieruimte hoeft
+  niet te groeien en een 3×3-drill kost één beurt, geen negen (N15).
+- Complicatie: de groottes lopen onderling niet gelijk (drill 3×3, furnace
+  2×2, assembler 3×3), dus uitlijning wordt zelf onderdeel van het probleem.
+
+**Nog te beslissen:** fase 3 (export mapt) of fase 4 (sim krijgt groottes).
+Het argument voor fase 4 én vóór fase 2 is dat transfer een verkeerde les
+anders in een policy bakt die we daarna meeslepen. Kosten: multi-tile
+entiteiten in `sim.py`, ertsveld naar 3×3, en SC1 opnieuw meten.
 
 ---
 
 ## BESLISSINGEN
+
+### DEC-14 · 2026-08-06 · De sim mag strenger zijn dan het spel, nooit ruimer
+
+Bij elke afwijking tussen `factosim` en Factorio 1.1 kiezen we de kant die
+**minder** toelaat dan het echte spel.
+
+**Rationale.** Een te strenge sim kost onvolledigheid: de agent ontdekt
+bepaalde legale layouts nooit. Een te ruime sim kost geldigheid: hij leert
+layouts die in het spel niet bestaan, en dat merk je pas bij de
+blueprint-export in fase 3 — het duurste moment om erachter te komen.
+
+**Concreet toegepast** (`docs/SPELREGELS.md` N4, N9):
+- Een drill mag bij ons alleen op erts, terwijl het spel al plaatsing
+  toestaat zodra er erts in het 5×5-mijngebied ligt.
+- Een inserter mag niet uit een drill pakken. Dat wás een bug: het gaf een
+  keten van 3 tegels die in Factorio niet bestaat.
+
+**Prijs die we accepteren:** de agent vindt nooit de truc waarbij een drill
+half naast het ertsveld hangt en er met zijn mijngebied in reikt. Dat kost
+pas iets als we optimale layouts willen — fase 4/5.
+
+---
+
+### DEC-13 · 2026-08-06 · Actie- en observatieformaat v2
+
+Actieruimte van 3457 naar **2162**, observatie van 17 naar **18** kanalen.
+
+**Wat er veranderde:**
+- Furnace, assembler en chest krijgen geen richting meer aangeboden. Die doet
+  mechanisch niets — niet bij ons en niet in het spel — en maakte 1296 van de
+  3456 bouwacties tot exacte duplicaten (N14).
+- Een **klaar-actie** erbij. Die beëindigt alleen de bouwfase; de wereld
+  loopt de resterende ticks uit. Zou klaar zeggen de episode inkorten, dan
+  kost het productie en gebruikt geen agent het (N16).
+- Het **beurtnummer** als observatiekanaal. Zonder dat kan de agent vroeg
+  gedrag niet van laat onderscheiden — op t4 (24 beurten) is dat het verschil
+  tussen bouwen en afmaken.
+
+**Rationale voor nu en niet later:** alle drie raken dezelfde codering en
+breken dezelfde checkpoints. Ze samen doen kost één migratie in plaats van
+drie. En fase 2 is transfer — wat daar in een policy gebakken wordt, sleep
+je mee.
+
+**Breekpunt opgevangen:** `factosim/train/migrate.py` zet v1-gewichten om in
+plaats van ze weg te gooien. Nieuw obs-kanaal krijgt gewicht nul, de vier
+duplicaat-acties worden gemiddeld met `+log(4)` op de bias, de klaar-actie
+start op bias −10. Gemigreerde policy gedraagt zich daardoor aanvankelijk
+identiek. De actie-afbeelding is getest (`tests/test_migrate.py`); **de
+gewichtsoperatie zelf is nog niet gedraaid** — de laptop heeft geen torch.
+
+---
+
+### DEC-12 · 2026-08-06 · Spelregels op papier, nagekeken door een speler
+
+`docs/SPELREGELS.md` legt alle 47 regels van de simulator vast in gewone
+taal, met per regel wat het echte spel doet. Koen (kent Factorio) heeft ze
+regel voor regel nagekeken; de bevindingen staan als N1–N17 in §10.
+
+**Rationale.** De versimpelingen stonden wel in `ARCHITECTURE.md` §6, maar
+implementeerder-first. Daardoor was niet toetsbaar of ze klóppen. Eén
+nakijkronde leverde twee echte bugs, drie verkeerde constanten en drie
+ontbrekende mogelijkheden op — dingen die anders pas in fase 3 boven water
+waren gekomen.
+
+**Werkafspraak die hieruit volgt:** een wijziging aan `sim.py` of `Config`
+die het gedrag raakt, krijgt een regel in `SPELREGELS.md` en een oordeel
+erbij. `ARCHITECTURE.md` §6 blijft de bron voor *wat* er versimpeld is;
+`SPELREGELS.md` §9 rangschikt diezelfde keuzes naar *risico*.
+
+**Bijvangst:** één regel in §6 bleek helemaal geen versimpeling — een
+volgepakte belt staat in het spel óók stil (N12). Doorgestreept.
+
+---
 
 ### DEC-11 · 2026-08-05 · Privé GitHub-repo via SSH, push vanaf de thuis-PC
 **Beslissing:** de remote is `git@github.com:blankovertone/factorio.ai.git`,

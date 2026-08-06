@@ -36,10 +36,11 @@ python -m venv .venv-werk
 .\.venv-werk\Scripts\Activate.ps1
 pip install -r requirements.txt
 
-python scripts/demo.py         # handgebouwde keten -> 35 platen na 1200 ticks
-python -m pytest               # 39 simulator- en env-invarianten
+python scripts/demo.py         # handgebouwde keten -> 23 platen na 1200 ticks
+python -m pytest               # 86 simulator- en env-invarianten
 python -m factosim.bench       # doorvoer + vloer-baseline
 python scripts/baselines.py    # random baseline per curriculum-taak
+python scripts/trace_episode.py  # een episode als schaakbord + HTML-viewer
 ```
 
 ---
@@ -50,6 +51,7 @@ python scripts/baselines.py    # random baseline per curriculum-taak
 |---|---|
 | [`CLAUDE.md`](CLAUDE.md) | Projectcontext, scope, werkprincipes |
 | [`.context/todo.md`](.context/todo.md) | Actieve takenlijst |
+| [`docs/SPELREGELS.md`](docs/SPELREGELS.md) | De spelregels in gewone taal + nakijklijst tegen het echte spel |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | Fasering en volgende stappen |
 | [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Werken op laptop + trainings-PC (OneDrive + git) |
 | [`docs/FINDINGS.md`](docs/FINDINGS.md) | Meetresultaten (baselines, doorvoer) |
@@ -80,13 +82,20 @@ python scripts/baselines.py    # random baseline per curriculum-taak
 ## Wat er al werkt
 
 Handmatig gebouwde keten drill → belt → inserter → furnace → inserter →
-chest levert na 1200 ticks 35 platen. De simulator klopt dus in elk geval
+chest levert na 1200 ticks 23 platen. De simulator klopt dus in elk geval
 op dat pad.
 
 ```
-. : D > > > o > → F → C
-tick=1200  chest={2: 35}
+       0   1   2   3   4   5   6   7   8   9  10  11
+  4   .  D>. b>. b>. b>o b>. b>. i>. F>. i>. C .  .
+  5   .   :   :   .   .   .   .   .   .   .   .   .
+
+tick 1200   kist: plaat=23
 ```
+
+Cel = `[entiteit][richting][inhoud]`. Uitleg van elke regel die de simulator
+speelt, met een nakijklijst tegen het echte spel:
+[`docs/SPELREGELS.md`](docs/SPELREGELS.md).
 
 ---
 

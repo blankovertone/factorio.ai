@@ -4,6 +4,93 @@ Noemenswaardige wijzigingen, nieuwste bovenaan. Datums als YYYY-MM-DD.
 
 ---
 
+## [2026-08-06] — Nakijkronde tegen het echte spel; sim en env geijkt
+
+De simulator is regel voor regel nagelopen door iemand die Factorio kent.
+Dat leverde twee echte bugs op, drie verkeerde constanten en drie
+ontbrekende mogelijkheden. Alles vastgelegd als N1–N17 in
+`docs/SPELREGELS.md` §10.
+
+### Added
+- `docs/SPELREGELS.md` — alle 47 regels van de simulator in gewone taal,
+  met per regel het oordeel van de nakijkronde en een nakijklijst V1–V10
+- `factosim/explain.py` — acties en celtoestand in mensentaal;
+  schaakbordweergave met rij- en kolomnummers
+- `factosim/trace.py` + `factosim/viewer.py` + `scripts/trace_episode.py` —
+  één episode vastleggen en tonen: ASCII in de terminal, zelfstandige HTML
+  met schuifbalk over de bouwstappen
+- `factosim/train/migrate.py` — v1-checkpoints omzetten naar v2
+- `env.encode()` — tegenhanger van `decode()`, zodat niemand de
+  actie-formule nog met de hand uitschrijft
+- Een **klaar-actie** en een **beurtnummer-kanaal** in de observatie
+- `experiments/traces/` — gecommit, klein genoeg om mee te reizen
+
+### Changed — gedrag van de simulator
+- **Een inserter kan niet langer uit een drill pakken** (N9). Gaf een keten
+  van 3 tegels die in Factorio niet bestaat
+- **Bij samenvloeiende belts gaat de doorlopende voor** in plaats van de
+  laagste index (N11)
+- `furnace_ticks` 32 → 48, `inserter_ticks` 12 → 18,
+  `assembler_ticks` 30 → 15 — geijkt tegen 1.1 (N5, N6, N8)
+
+### Changed — formaat (breekt checkpoints)
+- Actieruimte **3457 → 2162**: furnace, assembler en chest krijgen geen
+  richting meer aangeboden, plus de klaar-actie erbij (N14, N16)
+- Observatie **17 → 18 kanalen**: beurtnummer erbij; de richtingskanalen
+  gelden nog alleen voor drill, belt en inserter
+- `ScriptedAgent` zegt `KLAAR` in plaats van een no-op
+- `factosim.train` importeert torch pas op aanvraag, zodat `migrate` ook
+  werkt op een machine zonder torch
+
+### Changed — meetwaarden
+- **F1 herijkt: 35 → 23 platen.** Geen regressie maar een correctie
+- Testsuite **50 → 86** invarianten
+
+### Key findings
+- factosim draait **4× sneller dan Factorio, uniform voor drill en belt** —
+  dat is een tickrate, geen fout. De verhouding drill:belt klopte al exact
+  (3,75 tegels tussen twee erts, in beide)
+- De belt-**doorvoer** per lane klopt; de **capaciteit** niet (1 tegen 4
+  items per tegel). Dat blijft V3 en is geen constante
+- De hoge `illegal_rate` is waarschijnlijk geen te lage boete maar een
+  agent die zijn zet herhaalt omdat hij niet kan zeggen dat hij klaar is
+
+---
+
+## [2026-08-06] — SC1 gehaald; meetgereedschap en curriculumdocument
+
+### Added
+- `docs/METRICS.md` — begrippen en metrieken: wat elk cijfer betekent en
+  wat je per metriek wil zien
+- `docs/CURRICULUM.md` — de ladder t1→t4 met statustabel, de assen van
+  moeilijkheid, en wat het curriculum bewust níét test
+- `scripts/plot_run.py` — trainingscurves uit `metrics.csv` naar
+  `curves.png`, met berekende leerdrempel en leermoment
+- `docs/FINDINGS.md` F5.1–F5.3 — het eerste trainingsresultaat
+- `experiments/runs/2026-08-05-t1_gap/` — 3 seeds, config, curves, conclusie
+
+### Changed
+- `requirements.txt` — matplotlib van optioneel naar vereist
+- `README.md` — METRICS en CURRICULUM in de navigatietabel
+- `.context/todo.md` — SC1 afgevinkt, fase 1 op ✅
+
+### Decisions
+Geen nieuwe DEC. Vier open vragen erbij: **Q9** (leert t1 een coördinaat of
+een concept), **Q10** (wanneer krijgen entiteiten echte groottes), **Q11**
+(visuele verificatie van layouts), **Q12** (experimentadministratie synct
+niet mee).
+
+### Key findings
+- **SC1 gehaald**: `frac_nonzero` 1,000 ± 0,000 over 3 seeds tegen een
+  random vloer van 0,341 % (F5.1)
+- De policy **verslaat de scripted referentie met factor 2** door zelf een
+  tweede drill toe te voegen (F5.2) — `ScriptedAgent` is daarmee geen
+  bovengrens meer op `mean_produced`
+- De negatieve `explained_var` uit de smoke-run was een transiënt, geen
+  defect: herstelt naar 0,81–0,88 over 500k steps (F5.3)
+
+---
+
 ## [2026-08-05] — Native ARM64 omgeving op de laptop
 
 ### Added

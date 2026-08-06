@@ -4,20 +4,49 @@ Batched gym-achtige wrapper. Let op: geen gym.Env per environment, maar
 je hebt geen SubprocVecEnv nodig, dus geen straggler-probleem op je
 hybride P/E-cores.
 
-Actie-encoding (v0, bewust dom):
-    a = 0                       -> no-op
-    a = 1 + ((cell * 6) + t) * 4 + d
-Voor 16x16 zijn dat 6145 acties. Dat is groot. Zodra dit werkt wil je
-naar een gefactoriseerde policy (aparte heads voor cel / type / richting),
-maar begin niet daarmee -- eerst zien of het uberhaupt leert.
+Actie-encoding (v2, na de nakijkronde van 2026-08-06):
+
+    a = 0                                          -> niets doen
+    a = 1                                          -> klaar met bouwen
+    a in [2, 2 + HW*12)                            -> gericht type
+                 2 + (cel * 3 + t) * 4 + d              drill / belt / inserter
+    a in [2 + HW*12, 2 + HW*15)                    -> ongericht type
+                 2 + HW*12 + cel * 3 + t               furnace / assembler / chest
+
+Voor 12x12 zijn dat 2162 acties, tegen 3457 in v1. De winst zit in de
+ongerichte types: de richting van een furnace, assembler of chest doet
+mechanisch niets -- in onze sim niet en in Factorio ook niet
+(docs/SPELREGELS.md N14). Vier richtingen aanbieden voor iets met één
+betekenis maakte 1296 van de 3456 bouwacties duplicaten.
+
+Gebruik `encode()` en `decode()`, nooit de formule met de hand -- dat is
+precies waar een off-by-one een agent stil laat falen.
 """
 
 import numpy as np
-from .sim import (FactoSim, Config, PLACEABLE, N_ENT, N_ITEM, GEAR, PLATE,
+from .sim import (FactoSim, Config, N_ENT, N_ITEM, GEAR, PLATE,
                   EMPTY, BELT, INSERTER, DRILL, FURNACE, ASSEMBLER, CHEST)
 
-N_PLACEABLE = len(PLACEABLE)
-PLACE_LUT = np.array(PLACEABLE, np.int8)
+# --- de twee families placeable types ------------------------------------
+GERICHT = (DRILL, BELT, INSERTER)            # richting doet ertoe
+ONGERICHT = (FURNACE, ASSEMBLER, CHEST)      # richting is betekenisloos
+
+N_GERICHT, N_ONGERICHT = len(GERICHT), len(ONGERICHT)
+GERICHT_LUT = np.array(GERICHT, np.int8)
+ONGERICHT_LUT = np.array(ONGERICHT, np.int8)
+
+# ent-type -> positie binnen zijn familie; -1 als hij er niet in zit
+_G_IDX = np.full(N_ENT, -1, np.int64)
+_O_IDX = np.full(N_ENT, -1, np.int64)
+for _i, _e in enumerate(GERICHT):
+    _G_IDX[_e] = _i
+for _i, _e in enumerate(ONGERICHT):
+    _O_IDX[_e] = _i
+
+NOOP, KLAAR, EERSTE_PLAATSING = 0, 1, 2
+
+# Behouden voor code die de oude naam gebruikt (tests, scripts).
+PLACEABLE_V2 = GERICHT + ONGERICHT
 
 
 class FactoEnv:
@@ -32,8 +61,15 @@ class FactoEnv:
         self.target = target_item
         self.first_item_bonus = first_item_bonus
         self.illegal_penalty = illegal_penalty
-        self.n_actions = 1 + cfg.height * cfg.width * N_PLACEABLE * 4
-        self.n_channels = N_ENT + 4 + 1 + (N_ITEM - 1) + 2
+
+        self.HW = cfg.height * cfg.width
+        self._n_gericht = self.HW * N_GERICHT * 4
+        self._n_ongericht = self.HW * N_ONGERICHT
+        self.n_actions = EERSTE_PLAATSING + self._n_gericht + self._n_ongericht
+        # +1 kanaal voor het beurtnummer: de agent moet weten hoeveel beurten
+        # hij nog heeft, anders is vroeg gedrag niet van laat te onderscheiden
+        # (docs/SPELREGELS.md N16).
+        self.n_channels = N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 1
 
     # ------------------------------------------------------------------
     def reset(self):
@@ -41,6 +77,7 @@ class FactoEnv:
         self.t = 0
         self._prev = self.sim.chest[:, self.target].copy()
         self._scored = np.zeros(self.sim.N, bool)
+        self._klaar = np.zeros(self.sim.N, bool)
         return self.observe()
 
     # ------------------------------------------------------------------
@@ -52,7 +89,10 @@ class FactoEnv:
         for e in range(N_ENT):
             obs[:, c] = s.ent == e
             c += 1
-        directional = np.isin(s.ent, [BELT, INSERTER, DRILL, FURNACE, ASSEMBLER])
+        # Alleen de types waar de richting iets doet. Furnace en assembler
+        # stonden hier ook in, maar hun richting heeft geen enkel gevolg --
+        # dat was een verschil zonder betekenis om te leren (N14).
+        directional = np.isin(s.ent, GERICHT)
         for d in range(4):
             obs[:, c] = directional & (s.dirn == d)
             c += 1
@@ -62,23 +102,78 @@ class FactoEnv:
             c += 1
         obs[:, c] = s.buf_in / self.cfg.machine_in_cap; c += 1
         obs[:, c] = s.buf_out / self.cfg.machine_out_cap; c += 1
+        obs[:, c] = self.t / self.build_steps; c += 1
         return obs
 
     # ------------------------------------------------------------------
+    def encode(self, y, x, ent, d=0):
+        """(cel, type, richting) -> actie. Werkt op scalars en op arrays."""
+        y, x = np.asarray(y), np.asarray(x)
+        ent, d = np.asarray(ent), np.asarray(d)
+        cell = y * self.cfg.width + x
+
+        a_gericht = (EERSTE_PLAATSING
+                     + (cell * N_GERICHT + _G_IDX[ent]) * 4 + d)
+        a_ongericht = (EERSTE_PLAATSING + self._n_gericht
+                       + cell * N_ONGERICHT + _O_IDX[ent])
+        return np.where(_G_IDX[ent] >= 0, a_gericht, a_ongericht)
+
+    # ------------------------------------------------------------------
     def decode(self, actions):
-        """actions: (N,) int -> (mask_place, y, x, ent, dir)"""
+        """actions: (N,) int -> (mask_place, y, x, ent, dir)
+
+        `klaar` en `niets doen` geven allebei mask_place = False; gebruik
+        `is_klaar()` om ze uit elkaar te houden.
+        """
         a = np.asarray(actions)
-        place = a > 0
-        k = np.maximum(a - 1, 0)
-        d = k % 4; k //= 4
-        t = k % N_PLACEABLE; k //= N_PLACEABLE
-        y, x = k // self.cfg.width, k % self.cfg.width
-        return place, y, x, PLACE_LUT[t], d
+        place = a >= EERSTE_PLAATSING
+        k = np.maximum(a - EERSTE_PLAATSING, 0)
+
+        gericht = place & (k < self._n_gericht)
+
+        kg = np.where(gericht, k, 0)
+        d = kg % 4
+        t_g = (kg // 4) % N_GERICHT
+        cel_g = kg // (4 * N_GERICHT)
+
+        ko = np.where(gericht, 0, np.maximum(k - self._n_gericht, 0))
+        t_o = ko % N_ONGERICHT
+        cel_o = ko // N_ONGERICHT
+
+        cel = np.where(gericht, cel_g, cel_o)
+        ent = np.where(gericht, GERICHT_LUT[t_g], ONGERICHT_LUT[t_o])
+        d = np.where(gericht, d, 0)
+
+        y, x = cel // self.cfg.width, cel % self.cfg.width
+        return place, y, x, ent, d
+
+    # ------------------------------------------------------------------
+    def is_klaar(self, actions):
+        """Welke werelden zeggen deze beurt dat ze klaar zijn met bouwen."""
+        return np.asarray(actions) == KLAAR
+
+    # ------------------------------------------------------------------
+    def describe(self, a):
+        """Eén actie in mensentaal, bv. "belt op (7,5) richting oost".
+
+        Import staat lokaal: `explain` is leesgereedschap en hoort niet in
+        de hot path van een training.
+        """
+        from .explain import describe_action
+        return describe_action(self, a)
 
     # ------------------------------------------------------------------
     def step(self, actions):
         s = self.sim
+        actions = np.asarray(actions)
         place, y, x, ent, d = self.decode(actions)
+
+        # "Klaar" beëindigt alleen de BOUWFASE; de wereld loopt de resterende
+        # ticks gewoon uit. Zou klaar zeggen de episode inkorten, dan levert
+        # het minder productie op en gebruikt geen enkele agent het (N16).
+        self._klaar |= self.is_klaar(actions)
+        place &= ~self._klaar
+
         ids = np.nonzero(place)[0]
         illegal = np.zeros(s.N, bool)
         if len(ids):
@@ -101,11 +196,16 @@ class FactoEnv:
 
         obs = self.observe()
         dones = np.full(s.N, done)
-        return obs, reward, dones, {"illegal": illegal, "produced": cur.copy()}
+        return obs, reward, dones, {"illegal": illegal, "produced": cur.copy(),
+                                    "klaar": self._klaar.copy()}
 
     # ------------------------------------------------------------------
     def random_actions(self, rng, place_prob=0.9):
-        """Uniform random -- je vloer-baseline."""
-        a = rng.integers(1, self.n_actions, size=self.sim.N)
-        a[rng.random(self.sim.N) > place_prob] = 0
+        """Uniform random -- je vloer-baseline.
+
+        Trekt bewust nooit `klaar`: de baseline moet "willekeurig bouwen"
+        blijven betekenen, anders is hij niet meer vergelijkbaar met F3.
+        """
+        a = rng.integers(EERSTE_PLAATSING, self.n_actions, size=self.sim.N)
+        a[rng.random(self.sim.N) > place_prob] = NOOP
         return a

@@ -40,11 +40,14 @@ class Config:
     width: int = 16
 
     # --- timings in ticks (60 ticks = 1 seconde in Factorio) -------------
-    belt_period: int = 8      # 1 tegel per 8 ticks
-    inserter_ticks: int = 12  # 1 item per swing
-    drill_ticks: int = 30     # 1 erts
-    furnace_ticks: int = 32   # 1 erts -> 1 plaat
-    assembler_ticks: int = 30 # 2 platen -> 1 gear
+    # factosim draait 4x sneller dan het spel; dat is een keuze van tickrate,
+    # geen fout. Wat telt is de onderlinge verhouding. Geijkt tegen 1.1 in
+    # docs/FACTORIO-DATA.md -- wijzig deze niet zonder die tabel mee.
+    belt_period: int = 8      # 1 tegel per 8 ticks   (echt 32, yellow belt)
+    inserter_ticks: int = 18  # 1 item per swing      (echt 71,5 bij 302 gr/s)
+    drill_ticks: int = 30     # 1 erts                (echt 120, 0,5/s)
+    furnace_ticks: int = 48   # 1 erts -> 1 plaat     (echt 192, 0,3125/s)
+    assembler_ticks: int = 15 # 2 platen -> 1 gear    (echt 60, 0,5s/speed 0,5)
 
     # --- buffergroottes -------------------------------------------------
     machine_out_cap: int = 8
@@ -151,12 +154,19 @@ class FactoSim:
                 break
             can = nxt
 
-        # samenvloeiende belts: maar één bron mag winnen per doelcel
+        # Samenvloeiende belts: maar één bron mag winnen per doelcel. De
+        # DOORLOPENDE belt gaat voor -- die met dezelfde richting als de
+        # doeltegel -- en de invoeger vult alleen de gaten. Zo werkt het in
+        # het spel (SPELREGELS.md N11). Pas daarna beslist de index, zodat
+        # het deterministisch blijft.
+        flat_dirn = self.dirn.reshape(self.N, -1)
+        zijdelings = flat_dirn != np.take_along_axis(flat_dirn, tgt, 1)
         src_idx = np.broadcast_to(np.arange(self.HW), (self.N, self.HW))
-        winner = np.full((self.N, self.HW), self.HW, np.int32)
+        sleutel = zijdelings.astype(np.int32) * self.HW + src_idx
+        winner = np.full((self.N, self.HW), 2 * self.HW, np.int32)
         np.minimum.at(winner, (np.repeat(self._env_idx, self.HW, 1)[can], tgt[can]),
-                      src_idx[can])
-        can &= np.take_along_axis(winner, tgt, 1) == src_idx
+                      sleutel[can])
+        can &= np.take_along_axis(winner, tgt, 1) == sleutel
 
         if not can.any():
             return
@@ -234,13 +244,15 @@ class FactoSim:
         src_item = np.take_along_axis(flat_item, src, 1)
         src_out = np.take_along_axis(flat_out, src, 1)
 
-        # wat pakt hij op?
+        # Wat pakt hij op? Let op: NIET uit een drill. Die duwt alleen op zijn
+        # eigen outputtegel; een inserter kan er in het spel niets uit halen
+        # (SPELREGELS.md N9). Stond hier wel, en gaf een keten van 3 tegels
+        # die in Factorio niet bestaat.
         from_belt = (src_ent == BELT) & (src_item > 0)
         machine_item = np.zeros_like(src_item)
-        machine_item[src_ent == DRILL] = ORE
         machine_item[src_ent == FURNACE] = cfg.furnace_recipe[2]
         machine_item[src_ent == ASSEMBLER] = cfg.assembler_recipe[2]
-        from_machine = np.isin(src_ent, [DRILL, FURNACE, ASSEMBLER]) & (src_out > 0)
+        from_machine = np.isin(src_ent, [FURNACE, ASSEMBLER]) & (src_out > 0)
         carried = np.where(from_belt, src_item, machine_item)
         can_grab = ins & (from_belt | from_machine)
 

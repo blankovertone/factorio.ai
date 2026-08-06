@@ -1,7 +1,8 @@
 # TODO — Factorio.AI
 
-**Laatste update:** 2026-08-06
-**Status:** ✅ Fase 1 — SC1 gehaald (F5.1). Volgende: Q9, dan fase 2
+**Laatste update:** 2026-08-06 (sessie 4)
+**Status:** ✅ Fase 1 — SC1 gehaald (F5.1), sim geijkt tegen het echte spel
+(F9). Volgende: SC1 opnieuw meten op v2, dan Q9
 **Einddoel:** raketlancering in Factorio 1.1 (DEC-06, DEC-07)
 
 Fasering en het waarom van de volgorde: [`docs/ROADMAP.md`](../docs/ROADMAP.md).
@@ -26,7 +27,7 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
 - [x] Docs gesplitst: ARCHITECTURE / FINDINGS / ROADMAP / FACTORIO-DATA
 - [x] `requirements.txt`, `pyproject.toml`, `.gitignore`
 
-### Tests (2026-08-05) — 39 groen (F4)
+### Tests — 86 groen (F4). Was 39 op 2026-08-05, 50 na de PPO-sessie
 - [x] `test_sim.py` (23): belt-transport, blokkeren, rand, samenvloeien,
       keten-fixed-point, plaatsingsregels, drill/furnace-productie,
       volle outputbuffer, inserter-recept + swingtijd, vectorisatie, reset
@@ -34,6 +35,47 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
       illegale plaatsing, obs-vorm en -kanalen, first-item-bonus,
       episode-einde, alle 4 taken stapbaar, t1 aantoonbaar oplosbaar
 - [x] `python -m pytest` groen, opgenomen in `/bench`
+
+---
+
+## 🚨 PRIORITEIT 1 — herstellen wat de nakijkronde brak
+
+De sim en de env zijn geijkt tegen Factorio 1.1 (F9, DEC-12/13/14). Alles
+hieronder volgt daaruit en moet vóór fase 2 af zijn — anders vergelijk je
+fase 2 met een baseline uit een andere wereld.
+
+### De v2-migratie afmaken — op de trainings-PC
+- [ ] **Migratie draaien en verifiëren.** De gewichtsomzetting is geschreven
+      maar **nooit uitgevoerd**: de laptop heeft geen torch. De
+      actie-afbeelding is wel volledig getest (`tests/test_migrate.py`).
+      ```powershell
+      python -m factosim.train.migrate experiments/runs/2026-08-05-t1_gap/seed0/checkpoint.pt
+      ```
+      Verwachting: de gemigreerde policy houdt `frac_nonzero` ≈ 1,000. Zakt
+      hij in, dan zit de fout in de gewichten, niet in de map
+- [ ] **SC1 opnieuw meten op v2** — 3 seeds, 500k. Het oude resultaat staat
+      op een andere actieruimte, observatie en klok, dus het is geen geldig
+      vergelijkingspunt meer voor fase 2. Nieuwe vloer: t1 random 0,540 %
+- [ ] `docs/CURRICULUM.md` statustabel bijwerken zodra dat er is
+
+### Gevolgen van de ijking die nog uitstaan
+- [ ] **t2 heeft geen gradient meer** (F3): 0 van 40 960 potjes, tegen
+      0,016 % daarvoor. De sluiproute `drill → inserter → chest` was het
+      enige toeval waar t2 op dreef en die bestaat in Factorio niet.
+      Warm start vanaf t1 is daar nu een **voorwaarde**, geen versnelling.
+      Bepalen of dat het curriculum verandert of alleen bevestigt
+- [ ] **`illegal_rate` opnieuw meten** nu de klaar-actie bestaat (F10).
+      Daarna pas beslissen over `illegal_penalty`
+- [ ] PC-cijfers voor F2/F6/F7 — nog steeds van de laptop
+
+### Nakijkronde afmaken
+- [ ] **§9 van `docs/SPELREGELS.md`** — de nakijklijst V1–V10 heeft nog geen
+      oordeel van Koen. Die bepaalt de volgorde van fase 3 en 4
+- [ ] **Assembler en tandwiel uit de scope?** Voorstel van Koen: de eerste
+      test terugbrengen tot drill → belt → inserter → chest. t1 ís dat al,
+      maar de assembler wordt door **geen enkele taak** gebruikt (N8) en
+      kost wel actieruimte en observatiekanalen. Overwegen om hem te
+      schrappen tot er een tandwiel-taak is
 
 ---
 
@@ -56,8 +98,10 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
 
 ### GitHub (DEC-11) — privé repo, SSH
 - [x] Remote gezet: `git@github.com:blankovertone/factorio.ai.git`
-- [ ] **Op de thuis-PC:** SSH-key opzetten en `git push -u origin main`.
-      Vanaf de laptop kan het niet (geen key) — commits reizen via OneDrive
+- [x] **Op de trainings-PC:** SSH-key opgezet en `git push -u origin main`
+      gedaan (2026-08-06). `main` volgt `origin/main`
+- [ ] Vanaf de laptop kan het nog niet (geen key) — commits reizen via
+      OneDrive naar de trainings-PC, die pusht
 - [ ] Controleren dat de repo op github.com privé staat
 
 ### Laptop — klaar
@@ -94,19 +138,24 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
       (`train.py:177`), dus je krijgt nieuwe cijfers met een oude conclusie.
       Voorstel: `%Y-%m-%d-%H%M` in de mapnaam, plus weigeren te schrijven in
       een bestaande niet-lege runmap
-- [ ] **Q11 — layout-viewer**: grafische weergave van wat een checkpoint
-      bouwt, zodat een resultaat visueel te controleren is in plaats van
-      alleen via curves. Voorstel: `scripts/plot_layout.py` naast
-      `plot_run.py`, matplotlib-raster, de 6 bouwstappen naast elkaar
+- [x] **Q11 — layout-viewer** (DEC-12): `scripts/trace_episode.py` geeft
+      een schaakbord in de terminal én een zelfstandige HTML met schuifbalk
+      over de bouwstappen. Beide uit dezelfde trace, dus ze kunnen niet
+      uiteenlopen. Geen sprites (auteursrechtelijk, en minder leesbaar)
 - [ ] **Q10 — entiteitsgroottes**: 1×1 in de sim vs 3×3 drill / 2×2 furnace
-      in het echte spel. Bepalen of dat in fase 3 (export mapt) of fase 4
-      (sim krijgt echte groottes) landt. Raakt F5.2 direct
+      / 3×3 assembler. Na de nakijkronde scherper: één actie plaatst de hele
+      footprint (dus de actieruimte groeit niet), de plaatsingsregel wordt
+      "alle footprint-tegels vrij + minstens één hoek op erts", en het
+      ertsveld moet mee naar 3×3. Lost F5.2 **niet** op — dat is een
+      kostenprobleem, geen geometrieprobleem. Zie N1/N4/N7/N10/N15
 - [ ] Q9 beantwoorden — coördinaat of concept? Evalueer de t1-checkpoint met
       het gat op een andere positie. Goedkoop, en het bepaalt of er een t1b
       moet komen vóór t2 (zie `docs/CURRICULUM.md`)
-- [ ] `illegal_penalty` te licht: de agent herhaalt zinloze zetten
-      (illegal_rate 0,26–0,66). Onschadelijk op t1, risico vanaf t2 —
-      experiment waard, niet stilletjes de constante veranderen
+- [ ] `illegal_penalty` — **niet verhogen tot de nieuwe `illegal_rate`
+      gemeten is** (F10). De boete is verwaarloosbaar (0,2 % van de
+      beloning), maar de hoge illegal_rate is waarschijnlijk een agent die
+      zijn zet herhaalt omdat hij niet kon zeggen dat hij klaar was. Die
+      actie bestaat nu wel — eerst meten wat er overblijft
 
 ### Eerste experiment (goedkoop, doe dit vroeg)
 - [ ] `settle_ticks` 600 vs 100 op t1, 3 seeds — F7 laat zien dat het
@@ -137,10 +186,13 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
 
 ## 🎯 NEXT ACTIONS
 
-1. Q9: t1-checkpoint evalueren met het gat elders — coördinaat of concept?
-2. `settle_ticks`-experiment 600 vs 100 (goedkoop, versnelt al het werk erna)
-3. SSH-key op deze PC, eerste `git push -u origin main`
-4. Fase 2 starten: gefactoriseerde actie-head, dan t2 met warm start
+1. **Op de trainings-PC:** migratie draaien en verifiëren, dan SC1 opnieuw
+   meten op v2. Zonder dat is er geen geldig vergelijkingspunt voor fase 2
+2. §9 van `SPELREGELS.md` afmaken — V1–V10 wachten op je oordeel
+3. Q9: t1-checkpoint evalueren met het gat elders — coördinaat of concept?
+4. `settle_ticks`-experiment 600 vs 100 (goedkoop, versnelt al het werk erna)
+5. Fase 2 starten: gefactoriseerde actie-head, dan t2 met warm start
+   (nu verplicht — t2 heeft geen eigen gradient meer, F3)
 
 ---
 

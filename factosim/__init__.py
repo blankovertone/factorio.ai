@@ -15,15 +15,15 @@ from .sim import (
     NO_ITEM, ORE, PLATE, GEAR,
     N_ENT, N_ITEM, PLACEABLE,
 )
-from .env import FactoEnv, N_PLACEABLE
+from .env import FactoEnv, GERICHT, ONGERICHT, KLAAR, NOOP
 from .tasks import TASKS
 from .render import render, legend
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"     # actie- en observatieformaat v2, zie env.py
 
 __all__ = [
     "Config", "FactoSim", "FactoEnv", "TASKS", "render", "legend",
     "EMPTY", "DRILL", "BELT", "INSERTER", "FURNACE", "ASSEMBLER", "CHEST",
     "NO_ITEM", "ORE", "PLATE", "GEAR",
-    "N_ENT", "N_ITEM", "N_PLACEABLE", "PLACEABLE",
+    "N_ENT", "N_ITEM", "PLACEABLE", "GERICHT", "ONGERICHT", "KLAAR", "NOOP",
 ]
