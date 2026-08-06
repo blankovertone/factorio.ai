@@ -12,6 +12,7 @@ venv/
 
 # Trainingsartefacten — groot, en reproduceerbaar uit config.json
 experiments/runs/
+experiments/traces/
 *.pt
 *.ckpt
 *.pth

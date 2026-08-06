@@ -174,7 +174,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("checkpoint")
     p.add_argument("--uit", default=None, help="default: <naam>-v2.pt")
-    p.add_argument("--task", default="t1_gap", choices=sorted(TASKS))
+    p.add_argument("--task", default="B.001", choices=sorted(TASKS))
     p.add_argument("--klaar-bias", type=float, default=-10.0)
     a = p.parse_args()
 

@@ -10,7 +10,7 @@ zodat een experiment op deze machine binnen een werksessie afrondt.
 | Grid | 12×12 | curriculum-taken zijn hierop gebouwd |
 | `n_envs` | 512 | doorvoer is vlak vanaf ~256 (F2); 512 geeft ~1,6 scorende episodes per batch op t1 |
 | Seeds per experiment | 3 | één seed is een anekdote |
-| Taak | `t1_gap` | tenzij anders gezegd — het enige punt waar random signaal geeft |
+| Taak | `B.001` | tenzij anders gezegd — het enige punt waar random signaal geeft |
 
 ### Deliverables
 

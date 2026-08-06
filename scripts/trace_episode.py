@@ -5,7 +5,7 @@ en wat kwam er uit. De spelregels staan in docs/SPELREGELS.md.
 
 Draai:
     python scripts/trace_episode.py                          # t1 met de scripted agent
-    python scripts/trace_episode.py --task t3_smelt
+    python scripts/trace_episode.py --task B.002
     python scripts/trace_episode.py --agent random --seed 3
     python scripts/trace_episode.py --checkpoint experiments/runs/<run>/seed0/checkpoint.pt
     python scripts/trace_episode.py --alle-stappen           # elke bouwstap in ASCII
@@ -74,7 +74,7 @@ def maak_agent(naam, env, checkpoint, seed):
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--task", default="t1_gap", choices=sorted(TASKS))
+    p.add_argument("--task", default="B.001", choices=sorted(TASKS))
     p.add_argument("--agent", default="scripted", choices=["scripted", "random"])
     p.add_argument("--checkpoint", default=None,
                    help="pad naar checkpoint.pt; overrulet --agent")
@@ -100,8 +100,16 @@ def main():
     print()
     print(LEGENDA)
 
-    env.reset()   # terug naar de startpositie om die te kunnen tonen
-    print(render_grid(env.sim, 0, kop="STARTPOSITIE (voorgebouwd door de taak)"))
+    # NIET env.reset() op de env die net gespeeld is: taken met variatie
+    # (B.002) trekken bij elke reset een nieuwe wereld, en dan toon je een
+    # startpositie waar de trace helemaal niet over gaat. Een verse env met
+    # dezelfde seed geeft wél exact de wereld die hierboven gespeeld is.
+    start_env = TASKS[args.task](cfg=Config(n_envs=1, height=12, width=12,
+                                            ore_patch=ORE_PATCH,
+                                            seed=args.seed))
+    start_env.reset()
+    print(render_grid(start_env.sim, 0,
+                      kop="STARTPOSITIE (voorgebouwd door de taak)"))
     print()
 
     for s in tr["stappen"][1:]:

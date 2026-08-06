@@ -4,6 +4,45 @@ Noemenswaardige wijzigingen, nieuwste bovenaan. Datums als YYYY-MM-DD.
 
 ---
 
+## [2026-08-06] — Curriculum herbouwd als basisladder (B.001 … B.013)
+
+Aanleiding is F11: de policy die de eerste taak "haalde" bleek een coördinaat
+gememoriseerd te hebben in plaats van te zoeken. Het curriculum isoleert nu
+één component per trede, met vast en variabel als aparte assen (DEC-15).
+
+### Added
+- `factosim/tasks.py` — **parametrische keten** (`_keten`): drill op het
+  ertsveld → omhoog of omlaag naar de rij van de kist → horizontaal naar de
+  inserter. Vectorieel, geen loop over N. Met gelijke rijen bit-identiek aan
+  de oude vaste layout, vastgelegd in een test
+- **B.001 t/m B.013** — dertien tredes, vloer en plafond gemeten (F13)
+- `scripts/traces_ladder.py` — traces per trede + `experiments/traces/index.html`
+- `scripts/q9_gap.py` — de Q9-meting (wordt `E.001`)
+- `docs/SPELREGELS.md` **N18** — een inserter kan in de sim niet op de grond
+  leggen; Koens inserter-ketting bestaat hier niet
+- 61 tests erbij (86 → 154)
+
+### Changed
+- **`factosim/agents/scripted.py`** volgt het doelplan dat de trede zelf
+  achterlaat, in plaats van een hardgecodeerde keten. Er is nu geen tweede
+  kopie van de layout die kan afwijken
+- `docs/CURRICULUM.md` volledig herschreven rond de B-ladder, inclusief de
+  werkverdeling (specificeren → tonen → goedkeuren → bouwen)
+- `scripts/trace_episode.py` toonde de startpositie door nog eens te
+  resetten; bij een trede met variatie is dat een ándere wereld dan de trace
+- Statustabellen verwijzen naar F-nummers in plaats van cijfers te herhalen
+
+### Removed
+- `t2_belt`, `t3_smelt`, `t4_scratch`; `t1_gap` → `b001`
+- 487 MB checkpoints: de smoke-run en de drie v1-bestanden (de v2's blijven)
+- De oude traces van t1/t2/t3
+
+### Deprecated
+- **DEC-01** (curriculum t1→t4) — de redenering blijft geldig, de concrete
+  volgorde is vervangen door DEC-15
+
+---
+
 ## [2026-08-06] — Nakijkronde tegen het echte spel; sim en env geijkt
 
 De simulator is regel voor regel nagelopen door iemand die Factorio kent.

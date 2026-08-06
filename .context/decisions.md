@@ -25,6 +25,32 @@ dan reist de administratie mee en blijven alleen de gewichten lokaal.
 **Te beslissen:** dat, of de administratie handmatig kopiëren naar een
 gesyncte map na elke run.
 
+### ~~Q9~~ · beantwoord 2026-08-06 → zie [F11](../docs/FINDINGS.md)
+Heeft de t1-policy *"leg een belt op (7,5)"* geleerd of *"zoek het gat"*?
+**Antwoord: de coördinaat.** Met het gat op een andere x scoort hij 0,0000
+op alle drie de seeds — onder de random vloer — terwijl scripted overal
+1,000 haalt. Hij legt zijn belt op (7,5) waar al een belt staat en kijkt
+nooit naar het echte gat. Gemeten met `python scripts/q9_gap.py`.
+
+**Wat er nog wél te beslissen valt (nieuw, uit dit antwoord):** krijgt t1
+variatie? Het gat elke episode op een willekeurige x maakt van t1 een taak
+die zoeken vereist in plaats van onthouden. Argumenten:
+- **Voor:** een gememoriseerde coördinaat draagt niet over, en transfer is
+  precies wat fase 2 moet aantonen (SC2). Zonder variatie meet fase 2 de
+  transfer van een zet, niet van een vaardigheid.
+- **Voor:** het is één regel in `tasks.py` — `t1_gap` heeft sinds
+  2026-08-06 al een `gap`-parameter (default 5, ongewijzigd).
+- **Tegen:** het maakt t1 moeilijker, en t1 is de enige taak waar random
+  nog signaal geeft (F3). De random vloer per positie is 0,39–1,12 %, dus
+  het signaal blijft bestaan — maar of PPO het met variatie nog vindt, is
+  niet gemeten.
+- **Tegen:** het verandert de taak, dus SC1 moet er sowieso opnieuw op
+  gemeten worden. Dat moest toch al na de v2-ijking.
+
+Volgorde-argument: dit hoort bij dezelfde ronde t1-wijzigingen als Q10 en
+het `settle_ticks`-experiment, zodat er één keer hertraind wordt in plaats
+van drie keer.
+
 ### ~~Q11~~ · beantwoord 2026-08-06 → zie DEC-12
 Visuele verificatie van wat de agent bouwt. Opgelost met een
 schaakbordweergave (ASCII + zelfstandige HTML met schuifbalk), gevoed uit
@@ -65,6 +91,37 @@ entiteiten in `sim.py`, ertsveld naar 3×3, en SC1 opnieuw meten.
 ---
 
 ## BESLISSINGEN
+
+### DEC-15 · 2026-08-06 · De basisladder vervangt t1–t4
+
+**Beslissing:** het curriculum wordt opnieuw opgebouwd als een ladder die
+**één component per trede** isoleert, met vast en variabel als aparte assen.
+Tredes heten `B.001`, `B.002`, … — voorloopnullen, geen beschrijving in de
+naam. Wat een trede doet staat uitsluitend in
+[`docs/CURRICULUM.md`](../docs/CURRICULUM.md).
+
+**Rationale:**
+- t1–t4 combineerden vanaf de eerste trede meerdere componenten. Faalt zo'n
+  taak, dan is niet toe te wijzen welk onderdeel het deed.
+- [F11](../docs/FINDINGS.md) toonde gemeten aan dat een vaste opzet een
+  gememoriseerde coördinaat oplevert: met het gat elders scoort de
+  SC1-policy 0,0000 op alle drie de seeds, ónder de random vloer. Variatie
+  is daarmee een as van het curriculum, geen uitbreiding voor later.
+- Koen stuurt op de inhoud van de tredes; hij kent het spel. De
+  werkverdeling (hij specificeert → Claude bouwt en meet → hij keurt de
+  scripted oplossing visueel → dán pas trainen) staat in `CURRICULUM.md`.
+
+**Gevolg:**
+- **DEC-01 vervalt** — niet de redenering erachter (zonder gradient leert
+  PPO niets, dat blijft staan en is nu sterker: op de oude t2 scoort random
+  0 van 40 960), wel de concrete volgorde t1→t2→t3→t4.
+- De metingen aan de oude ladder **blijven** in `FINDINGS.md`. Ze zijn de
+  reden voor de herstart; ze weggooien maakt over drie maanden onvindbaar
+  waarom deze ladder bestaat.
+- De code (`tasks.py` t1–t4, plus wat eraan hangt in `tests/` en `scripts/`)
+  wordt in één keer opgeruimd zodra de basisladder er staat. Nu al slopen
+  betekent B.001 slopen — dat ís `t1_gap`.
+- SC1 t/m SC4 in `CLAUDE.md` verwijzen naar t1–t4 en moeten meeverhuizen.
 
 ### DEC-14 · 2026-08-06 · De sim mag strenger zijn dan het spel, nooit ruimer
 
@@ -256,7 +313,11 @@ package — de code was zoals hij stond niet uitvoerbaar.
 **Gevolg:** `python -m factosim.bench`, `python scripts/demo.py` en
 `python scripts/baselines.py` werken; alle drie gedraaid en gevalideerd.
 
-### DEC-01 · 2026-08-05 · Curriculum t1→t4 is verplicht, geen voorkeur
+### ~~DEC-01~~ · 2026-08-05 · Curriculum t1→t4 is verplicht, geen voorkeur
+> **Vervallen 2026-08-06 door [DEC-15](#).** De concrete volgorde t1→t4 is
+> vervangen door de basisladder. De redenering hieronder geldt onverminderd
+> en is sterker geworden: op de oude t2 scoort random sinds F9 0 van 40 960.
+
 **Beslissing:** trainen gebeurt in de volgorde t1 → t2 → t3 → t4, telkens
 met de policy van de vorige taak als startgewichten. Nooit direct op t4.
 **Rationale:** F3 in [`docs/FINDINGS.md`](../docs/FINDINGS.md) — random
@@ -267,4 +328,4 @@ in fase 2 en niet aangenomen.
 
 ---
 
-*Last Updated: 2026-08-05*
+*Last Updated: 2026-08-06*

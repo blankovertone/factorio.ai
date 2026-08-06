@@ -42,14 +42,24 @@ def test_scripted_plaatst_niets_illegaals(name):
 
 
 def test_scripted_past_binnen_het_bouwbudget():
-    """Elke taak moet met het gegeven aantal bouwstappen te halen zijn. Is
-    dat niet zo, dan is de taak onoplosbaar en meet je met trainen niets."""
+    """Elke trede moet met het gegeven aantal bouwstappen te halen zijn. Is
+    dat niet zo, dan is de trede onoplosbaar en meet je met trainen niets.
+
+    Bij een variabele ketenlengte is dat niet uit het hoofd na te rekenen —
+    daarom de max over de werelden en niet één voorbeeld."""
     for name in CURRICULUM:
-        env = make(name, Config(n_envs=2, height=12, width=12,
+        env = make(name, Config(n_envs=64, height=12, width=12,
                                 ore_patch=ORE_PATCH, seed=0))
         agent = ScriptedAgent(env)
         env.reset()
-        nodig = int((env.sim.ent[:, agent.ys, agent.xs] != agent.ents).sum(1).max())
+        if getattr(env, "doelplan", False):
+            n = np.arange(env.sim.N)[:, None]
+            staat = env.sim.ent[n, env.doel_y, env.doel_x]
+            nodig = int(((staat != env.doel_ent) & env.doel_geldig)
+                        .sum(axis=1).max())
+        else:
+            nodig = int((env.sim.ent[:, agent.ys, agent.xs] != agent.ents)
+                        .sum(1).max())
         assert nodig <= env.build_steps, (
             f"{name}: {nodig} plaatsingen nodig, budget is {env.build_steps}")
 
@@ -59,13 +69,13 @@ def test_scripted_zegt_klaar_als_de_keten_af_is():
     zijn op alles wat we van een geleerde policy verwachten, inclusief weten
     wanneer je klaar bent (SPELREGELS.md N16)."""
     from factosim.env import KLAAR
-    env, _ = _run("t1_gap")
+    env, _ = _run("B.001")
     agent = ScriptedAgent(env)
     assert (agent.act() == KLAAR).all()
 
 
 def test_scripted_weigert_een_grid_waar_het_plan_niet_op_past():
-    env = make("t1_gap", Config(n_envs=2, height=8, width=8,
+    env = make("B.001", Config(n_envs=2, height=8, width=8,
                                 ore_patch=(3, 1, 2, 2)))
     with pytest.raises(ValueError, match="buiten het"):
         ScriptedAgent(env)

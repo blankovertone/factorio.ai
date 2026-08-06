@@ -1,177 +1,260 @@
-# Curriculum — de ladder van leersessies
+# Curriculum — de basisladder
 
 **Bron voor:** wat elke leertaak vraagt, langs welke assen het moeilijker
-wordt, en hoe ver we op de ladder staan. De taken zelf staan in
+wordt, en hoe ver we staan. De taken zelf staan in
 [`factosim/tasks.py`](../factosim/tasks.py) — dat is de code-bron; dit
 document legt de bedoeling en de stand vast.
 
 Fasering op projectniveau: [`ROADMAP.md`](ROADMAP.md). Meetresultaten:
 [`FINDINGS.md`](FINDINGS.md). Begrippen: [`METRICS.md`](METRICS.md).
 
+> **Deze ladder vervangt de oude t1–t4** (DEC-15). Die combineerde vanaf de
+> eerste trede meerdere componenten, en [F11](FINDINGS.md) toonde dat een
+> vaste opzet een gememoriseerde zet oplevert in plaats van een vaardigheid.
+> De metingen aan de oude ladder blijven in `FINDINGS.md` staan — ze zijn de
+> reden voor deze herstart.
+
+---
+
+## Naamgeving
+
+Tredes heten **`B.001`**, `B.002`, … — met voorloopnullen, en **zonder
+beschrijving in de naam**. Wat een trede doet staat hier en nergens anders;
+een naam als `B.002_belt_variabel` zou dezelfde informatie een tweede keer
+vastleggen en bij elke wijziging uit de pas gaan lopen.
+
+In code is dat `TASKS["B.001"]` (de sleutel die je intypt) met functienaam
+`b001`.
+
 ---
 
 ## Stand van de ladder
 
-Bijwerken na elke afgeronde run. Eén regel per taak; "beste resultaat" is
-`frac_nonzero` over minstens 3 seeds, met de runmap erbij.
+Bijwerken na elke afgeronde run. "Beste resultaat" is `frac_nonzero` over
+minstens 3 seeds, met de runmap erbij.
 
-| Taak | Status | Beste resultaat | Run |
-|---|---|---|---|
-| t1_gap | ✅ gehaald | **1,000 ± 0,000** (3 seeds) · 52 items vs 26 scripted | `2026-08-05-t1_gap` |
-| t2_belt | ⏳ | — | — |
-| t3_smelt | ⏳ | — | — |
-| t4_scratch | ⏳ | — | — |
+| Trede | Status | Vloer & plafond | Beste resultaat | Run |
+|---|---|---|---|---|
+| B.001 | ✅ gehaald | [F3](FINDINGS.md), [F12](FINDINGS.md) | **1,000 ± 0,000** (3 seeds) — maar zie [F11](FINDINGS.md) | `2026-08-05-t1_gap` |
+| B.002 | 🔨 gebouwd | [F12](FINDINGS.md) | — | — |
+| B.003 – B.013 | 🔨 gebouwd | [F13](FINDINGS.md) | — | — |
 
-Legenda: ✅ gehaald (≥3 seeds, boven de vloer) · 🔄 bezig · ⏳ nog niet
-gestart · ❌ gefaald met een conclusie.
+De cijfers zelf staan in `FINDINGS.md` en worden hier niet herhaald: één
+getal op twee plekken is één getal dat gaat afwijken.
+
+Legenda: 💡 idee · 📋 gespecificeerd · 🔨 gebouwd, vloer en plafond gemeten ·
+🔄 training loopt · ✅ gehaald · ❌ gefaald met een conclusie.
 
 ---
 
-## De vier taken
+## Hoe een trede tot stand komt
 
-Elke taak bouwt een deel van de keten voor en laat de agent de rest
-afmaken. De doelketens staan in
-[`factosim/agents/scripted.py`](../factosim/agents/scripted.py) — dezelfde
-layout die de scripted bovengrens bouwt.
+Vaste werkverdeling, zodat een misverstand over een taak nooit een
+trainingsrun kost:
 
-### t1_gap — één ontbrekende tegel
+1. **Koen** beschrijft wat de test moet doen, in gewone taal.
+2. **Claude** schrijft de trede uit in het sjabloon hieronder en toont hoe de
+   startpositie eruit gaat zien — **in tekst en beeld, zonder code**.
+3. **Koen** kijkt of de logica en de complexiteit kloppen.
+4. **Claude** bouwt hem pas dan: `factosim/tasks.py` + een test die bewijst
+   dat de trede oplosbaar is + vloer (random) en plafond (scripted) gemeten.
+5. **Koen** bekijkt de scripted oplossing in de viewer en zegt of dít de test
+   is die hij bedoelde.
+6. Pas daarna gaat er een training tegenaan.
+
+> **Eén trede tegelijk.** Een opdracht als "werk uit tot B.013" betekent stap
+> 2 voor alle tredes — niet stap 4 voor alle tredes. Op 2026-08-06 zijn er
+> elf achter elkaar gebouwd en gemeten vóór Koen ze kon nakijken; daardoor
+> lag er werk dat mogelijk terug moet in plaats van dat het nooit gemaakt
+> was. Bouwen loopt nooit vooruit op goedkeuring.
+
+**Een trede zonder gemeten vloer én plafond bestaat niet.** Dat is geen
+formaliteit: op 2026-08-06 stond de plafondkolom van de Q9-meting op nul, en
+dat was het enige signaal dat de meetopstelling stuk was in plaats van de
+policy. Dezelfde dag ving de plafondkolom een tweede fout — zie F13.
+
+---
+
+## De assen
+
+Elke trede voegt er **één** toe. Twee tegelijk en een mislukking is niet meer
+toe te wijzen.
+
+| As | Waarden | Waarom apart |
+|---|---|---|
+| **Component** | belt · inserter · drill · kist · furnace | isoleren wat er geleerd wordt |
+| **Hoeveel** | er ontbreekt er één · ze ontbreken allemaal | alleen zinvol voor de belt (6 stuks) en voor de inserter in de plaatketen (2 stuks); van de rest staat er maar één in de keten |
+| **Waar** | vaste plek · varieert per episode | F11: zonder variatie leert het model een coördinaat |
+| **Opzet** | vast · alleen de ertsrij · erts- én kistrij | de keten ligt niet meer op een bekende plek — **en beweegt mee**, zie hieronder |
+| **Keten** | erts (drill→belt→inserter→kist) · plaat (met furnace) | de furnace vraagt een langere keten en `target_item=PLATE` |
+
+**Variabele opzet** betekent: erts in de eerste kolommen met varia&shy;bele
+rij, kist op de laatste kolom met variabele rij. Liggen die op verschillende
+rijen, dan moet de belt een bocht van 90° maken. Dat kan de sim —
+geverifieerd 2026-08-06 met een handgebouwde L-keten: 37 erts in 1200 ticks,
+twee hoeken. Let op dat een bocht voor de agent **twee** zetten is die samen
+moeten kloppen: de hoektegel krijgt de richting waar het item heen moet, niet
+waar het vandaan komt.
+
+---
+
+## De tredes
+
+### B.001 ✅
 
 | | |
 |---|---|
-| **Voorgebouwd** | de complete ertsketen: drill (7,1) → belts (7,2)–(7,7) → inserter (7,8) → chest (7,9), **behalve** de belt op (7,5) |
-| **De agent moet** | één belt op (7,5), richting rechts |
+| **Wat deze test doet** | de hele keten staat er, precies één belttegel is weggelaten. De agent hoeft alleen dat gat te dichten |
+| **Ertsveld** | vast — rijen 7–8, kolommen 1–2 |
+| **Kist** | vast — (7,9) |
+| **Voorgebouwd** | drill (7,1) → belts (7,2)–(7,7) → inserter (7,8) → kist (7,9), **behalve** de belt op (7,5) |
+| **De agent moet** | één belt op (7,5), richting oost |
+| **Assen** | component belt · er ontbreekt er één · vaste plek · vaste opzet · ertsketen |
 | **Juiste zetten** | 1 |
 | **Beurtenbudget** | 6 |
-| **Doelitem** | erts |
-| **Random-vloer** | 0,309 % (F3) |
+| **Vloer & plafond** | gemeten, [F3](FINDINGS.md) en [F12](FINDINGS.md) |
 | **De vraag** | Leert het systeem überhaupt iets? Niets meer. |
+| **Status** | ✅ gehaald — 1,000 ± 0,000 over 3 seeds (F5.1). **Maar F11: het is een gememoriseerde coördinaat, geen zoekgedrag** |
+| **Code** | `tasks.b001`, sleutel `B.001` |
 
-Dit is het enige punt in het curriculum waar willekeurig bouwen af en toe
-per ongeluk scoort. Dat is geen toeval maar de bestaansreden van de taak:
-zonder variatie in de beloning is er geen gradient en leert PPO per
-definitie niets (F3, DEC-01).
+De scripted oplossing:
 
-### t2_belt — het transport zelf
+```
+       0   1   2   3   4   5   6   7   8   9
+  7   .  D>. b>. b>. b>.  .  b>. b>. i>. C .
+  8   .   :   :   .   .   .   .   .   .   .
+                          ^ dit gat moet gedicht
+```
 
-| | |
-|---|---|
-| **Voorgebouwd** | drill (7,1), inserter (7,8), chest (7,9) — begin en eind, niets ertussen |
-| **De agent moet** | zes belts, (7,2) t/m (7,7), allemaal richting rechts |
-| **Juiste zetten** | 6 |
-| **Beurtenbudget** | 12 |
-| **Doelitem** | erts |
-| **Random-vloer** | 0,016 % (F3) |
-| **Nieuw t.o.v. t1** | een **reeks** zetten die samen pas iets opleveren; vijf van de zes belts geven nul beloning |
+Dit is de enige trede waar willekeurig bouwen af en toe per ongeluk scoort.
+Dat is de bestaansreden: zonder variatie in de beloning is er geen gradient
+(F3, DEC-01 — vervallen, zie DEC-15).
 
-Hier verschijnt het echte RL-probleem: credit assignment. Belt nummer één
-levert niets op, pas de zesde zet de keten aan. De agent moet leren dat
-tussenstappen waarde hebben zonder dat de beloning dat vertelt.
-
-### t3_smelt — een tweede productielaag
+### B.002 🔨
 
 | | |
 |---|---|
-| **Voorgebouwd** | drill (7,1) + belts (7,2)–(7,6); erts komt aanrijden en valt stil |
-| **De agent moet** | inserter (7,7) → furnace (7,8) → inserter (7,9) → chest (7,10) |
-| **Juiste zetten** | 4 |
-| **Beurtenbudget** | 16 |
-| **Doelitem** | **plaat** (erts → furnace → plaat) |
-| **Random-vloer** | 0 % (F3) |
-| **Nieuw t.o.v. t2** | een recept met twee lagen, drie nieuwe entiteitstypes, en inserters die in de juiste richting moeten staan |
+| **Wat deze test doet** | zelfde keten als B.001, maar elke episode ontbreekt een **andere** belttegel. De agent kan geen vaste zet meer onthouden — hij moet kijken waar het gat zit |
+| **Ertsveld** | vast — rijen 7–8, kolommen 1–2 |
+| **Kist** | vast — (7,9) |
+| **Voorgebouwd** | dezelfde keten, met één willekeurige belt uit (7,2)–(7,7) weggelaten |
+| **De agent moet** | één belt op de ontbrekende plek, richting oost |
+| **Assen** | component belt · er ontbreekt er één · **plek varieert** · vaste opzet · ertsketen |
+| **Juiste zetten** | 1 |
+| **Beurtenbudget** | 6 |
+| **Vloer & plafond** | gemeten, [F12](FINDINGS.md) — de vloer blijft staan, dus B.002 is **zelfstandig leerbaar**: warm start van B.001 is geen voorwaarde |
+| **De vraag** | Is B.001 iets waard? Dit is de directe tegenproef op F11 |
+| **Status** | 🔨 gebouwd en gemeten, wacht op visuele goedkeuring |
+| **Code** | `tasks.b002`, sleutel `B.002` |
+| **Nakijken** | `python scripts/trace_episode.py --task B.002 --seed 0` (varieer de seed — het gat hoort te verspringen) |
 
-Let op de volgorde: t3 vraagt **minder** zetten dan t2 maar is moeilijker.
-Het aantal juiste zetten is niet de moeilijkheidsas — de diversiteit van
-wat er geplaatst moet worden en de diepte van het recept zijn dat wel.
+**Waarom dit de tweede trede is en niet een latere.** B.001 staat op
+"gehaald", maar F11 liet zien dat het model een coördinaat memoriseerde. Deze
+trede bepaalt of dat resultaat betekenis had. Er verandert precies één ding
+ten opzichte van B.001 — waar het gat zit — dus een mislukking is
+ondubbelzinnig toe te wijzen.
 
-Vanaf hier scoort random nul. Zonder warm start van t2 is er geen enkel
-leersignaal, en dat is de reden dat de curriculumvolgorde hard is en geen
-voorkeur (DEC-01).
+### B.003 t/m B.013 🔨
 
-### t4_scratch — leeg grid
+Gebouwd op 2026-08-06, vloer en plafond gemeten, wachten op training.
+Allemaal dezelfde ertsketen; wat verschilt staat in de tabel.
 
-| | |
-|---|---|
-| **Voorgebouwd** | niets |
-| **De agent moet** | de hele ertsketen: drill op het ertsveld, zes belts, inserter, chest |
-| **Juiste zetten** | 9 |
-| **Beurtenbudget** | 24 |
-| **Doelitem** | erts |
-| **Random-vloer** | 0 % (F3) |
-| **Nieuw t.o.v. t3** | de agent moet zelf **beginnen** — de drill op de juiste plek op het ertsveld zetten, zonder enig ankerpunt |
+| Trede | De agent plaatst | Opzet | Beurten |
+|---|---|---|---|
+| **B.003** | één belt, plek varieert | erts- én kistrij variëren | 6 |
+| **B.004** | **alle** belts | vast | 12 |
+| **B.005** | alle belts | erts- én kistrij variëren | 24 |
+| **B.006** | de inserter | vast | 6 |
+| **B.007** | de inserter | erts- én kistrij variëren | 6 |
+| **B.008** | de drill | **alleen de ertsrij** varieert | 6 |
+| **B.009** | de drill | erts- én kistrij variëren | 6 |
+| **B.010** | de kist | vast | 6 |
+| **B.011** | de kist | erts- én kistrij variëren | 6 |
+| **B.012** | één belt **en** de inserter | vast | 8 |
+| **B.013** | één belt en de inserter | erts- én kistrij variëren | 8 |
 
-Dit is de eindtoets van fase 2 (SC4). Wordt t4 opgelost door een policy die
-t1–t3 heeft doorlopen, dan werkt de curriculumaanname en is de route naar
-grotere problemen open. Lukt het niet, dan is dát het belangrijkste
-resultaat van het project tot dan toe.
+Drie dingen die tijdens het uitwerken bleken, en die de tabel van het
+oorspronkelijke voorstel wijzigen:
+
+**B.005 heeft geen vast aantal zetten.** Zodra de ertsrij en de kistrij
+verschillen moet de keten een bocht maken, en dan zijn er meer of minder dan
+zes belts nodig — Koens correctie. Gemeten spreiding: 6 tot 14. Het budget
+van 24 beurten is daarop gezet, niet op het gemiddelde. Vastgelegd in
+`test_b005_heeft_geen_vast_aantal_belts`.
+
+**B.008 varieert het ertsveld — en daarmee de hele keten.** Met een vast
+ertsveld is er precies één legale drillplek en leert de agent opnieuw een
+coördinaat, precies wat F11 afstrafte. Maar de kist óók laten verspringen
+zou er twee tegelijk zijn. Daarom een derde stand op de opzet-as: vast ·
+alleen erts · beide.
+
+> **Let op wat "alleen erts" wél betekent.** Als het ertsveld verspringt,
+> verspringt de voorgebouwde **belt-structuur mee** — anders komt het erts
+> nergens aan. Ligt het erts op rij 8 en de kist op rij 7, dan zit er een
+> verticaal stuk belt in de startpositie dat er bij gelijke rijen niet is.
+> Dat is **geen tweede variabele maar een gevolg van de eerste**, en dat
+> geldt voor elke trede met een variabele opzet.
+>
+> "Eén variabele per trede" betekent hier dus één *vrijheidsgraad*, niet
+> één tegel verschil. Wie dat verwart, verwacht bij B.008 een startpositie
+> die er in elke wereld hetzelfde uitziet op één drill na — en die bestaat
+> niet. Vastgelegd in `test_b008_de_keten_beweegt_mee_met_het_ertsveld`.
+
+**De keten is nu parametrisch** (`tasks._keten`). Vorm: drill op het
+ertsveld, meteen omhoog of omlaag naar de rij van de kist, dan horizontaal
+naar de inserter. Met gelijke rijen valt het verticale stuk vanzelf weg en
+houd je exact de layout van B.001 over — vastgelegd in
+`test_keten_met_vaste_rijen_is_de_oude_layout`, want anders zouden F3, F5,
+F11 en F12 niet meer met nieuwe metingen te vergelijken zijn.
+
+### Verder dan B.013 💡
+
+Bewust nog niet gespecificeerd. Koen: eerst zien hoe vlot we tot B.013
+komen, dan pas beslissen of er extra elementen of tredes nodig zijn.
+
+Wat er in elk geval nog ligt: de eindtrede van de ertsketen (alleen een
+ertsveld en een kist, de agent bouwt alles) en de hele plaatketen met de
+furnace. Twee dingen om dan in de gaten te houden:
+
+- **Bij "alles bouwen" is de random-vloer nul** (F3: 0 van 40 960 op de oude
+  t2). Zulke tredes zijn alleen leerbaar met warm start van de trede ervoor.
+  Breekt er één, dan staat alles erboven stil.
+- **De furnace sleept een tweede ketensoort mee** (`target_item=PLATE`, twee
+  inserters). Dat is geen extra component in dezelfde rij maar een aparte as.
+
+**Nummers liggen vast zodra er een meting aan hangt.** Tot dan mag de lijst
+schuiven; daarna niet meer, want dan verwijzen `FINDINGS.md` en runmappen
+ernaar.
 
 ---
 
-## Langs welke assen wordt het moeilijker
+## Wat de ladder nog niet test
 
-Vier assen, die niet gelijk oplopen. Dat is bewust: elke stap voegt er één
-toe, zodat je bij een mislukking weet welke.
+**1. Generalisatie over grid-grootte.** Alles is 12×12 en de coördinaten in
+de scripted ketens zijn absoluut. Dat blokkeert niets tot fase 4, maar de
+gefactoriseerde actie-head (fase 2) is de voorwaarde om het later te kunnen.
 
-| As | t1 | t2 | t3 | t4 |
-|---|---|---|---|---|
-| Juiste zetten | 1 | 6 | 4 | 9 |
-| Beurtenbudget | 6 | 12 | 16 | 24 |
-| Verschillende entiteitstypes | 1 | 1 | 3 | 4 |
-| Diepte van het recept | 1 (erts) | 1 (erts) | 2 (plaat) | 1 (erts) |
-| Random-vloer | 0,309 % | 0,016 % | 0 % | 0 % |
-| Ankerpunt aanwezig | ja, bijna alles | begin + eind | begin | **geen** |
+**2. Afwegingen.** Er is per trede precies één goede layout, dus geen keuze
+tussen sneller, goedkoper of compacter. "Minder belts is beter" is de
+bedoeling van Koen, maar telt voorlopig alleen als **rapportagemetriek** en
+niet als beloning: een zuinigheidsstraf drukt exploratie precies waar die
+nodig is. F5.2 laat zien hoe dat had kunnen misgaan — seed 2 vond de tweede
+drill pas doordat zijn entropy opliep, dus doordat hij bleef rondkijken.
 
-De vloer is de eerlijkste maatstaf voor moeilijkheid: hij daalt met een
-factor 20 van t1 naar t2 en valt daarna naar nul. Dat "nul" is geen klein
-getalletje maar een categorieverschil — vanaf t3 kan geen enkele
-hyperparameter iets betekenen zonder overdracht van een eerdere taak.
-
----
-
-## Wat het curriculum nu **niet** test
-
-Eerlijk opgeschreven, want dit bepaalt wat een geslaagde run waard is.
-
-**1. Er is geen variatie.** Elke taak heeft één vaste layout, één vaste
-ertsplek (7,1) en — bij t1 — het gat altijd op (7,5). Alle honderden
-parallelle werelden zijn identiek, in elke episode. Een policy die t1
-oplost heeft dus geleerd *"leg een belt op (7,5)"*, niet *"zoek het gat"*.
-
-Dat is voldoende voor de vraag van fase 1 ("leert het systeem überhaupt
-iets"), maar het is geen zoekgedrag, en het is de meest waarschijnlijke
-reden als transfer naar t2 straks tegenvalt: een gememoriseerde coördinaat
-draagt nergens naartoe. Zie Q9 in [`../.context/decisions.md`](../.context/decisions.md).
-
-**2. Er is geen generalisatie over grid-grootte.** Alles is 12×12 en de
-coördinaten in de scripted ketens zijn absoluut. Dat blokkeert niets tot
-fase 4, maar de gefactoriseerde actie-head (fase 2) is de voorwaarde om
-het later te kunnen.
-
-**3. Er is geen enkele afweging.** Er is precies één goede layout, dus geen
-keuze tussen sneller/goedkoper/compacter. Doorvoer optimaliseren is een
-ander soort probleem dan een keten afmaken, en dat zit nergens in de ladder.
-
----
-
-## Voorgestelde uitbreidingen
-
-Niet gebouwd, wel vastgelegd. Volgorde is een voorstel, geen besluit.
-
-| Idee | Wat het toevoegt | Wanneer |
-|---|---|---|
-| **t1b — gat op een willekeurige plek** | dwingt zoekgedrag in plaats van een gememoriseerde coördinaat; de goedkoopste test of t1 iets betekent | direct na SC1, vóór t2 |
-| **Variatie op de ertsplek** | zelfde punt, een laag dieper: de hele keten schuift mee | bij t2/t4 |
-| **Meerdere gaten** | van één zet naar een reeks, zonder de andere assen te veranderen | tussen t1 en t2 |
-| **Doorvoerbeloning i.p.v. "produceert het"** | van "werkt het" naar "hoe goed werkt het"; maakt afwegingen mogelijk | na t4 |
-| **Twee ketens tegelijk** | ruimteverdeling en conflicten tussen ketens | fase 4 |
-| **Groter grid (64×64)** | schaal; vereist de gefactoriseerde head | fase 4 |
+**3. Bouwkosten en slopen.** Bouwen is gratis en niets kan weg (N17, V2,
+V10). Eén misplaatsing blokkeert een cel permanent, wat de latere tredes
+zwaarder maakt dan Factorio zou zijn.
 
 ---
 
 ## Hoe een leersessie eruitziet
 
 ```powershell
+# de trede visueel nakijken vóór er getraind wordt
+python scripts/trace_episode.py --task B.001 --alle-stappen
+
 # de run zelf -- minstens 3 seeds, anders is het een anekdote
-python scripts/train.py --task t1_gap --seeds 0 1 2 --total-steps 500000
+python scripts/train.py --task B.001 --seeds 0 1 2 --total-steps 500000
 
 # de curves lezen
 python scripts/plot_run.py experiments/runs/<naam>
@@ -180,12 +263,12 @@ python scripts/plot_run.py experiments/runs/<naam>
 Daarna, in deze volgorde:
 
 1. `README.md` in de runmap invullen: hypothese, uitkomst, conclusie.
-2. Regel in [`FINDINGS.md`](FINDINGS.md) §F5 — ook als het misging.
-3. Statusregel hierboven bijwerken.
+2. Regel in [`FINDINGS.md`](FINDINGS.md) — ook als het misging.
+3. Statustabel hierboven bijwerken.
 4. Entry in `.context/JOURNAL.md`.
 
 Procedure in detail: `.claude/skills/rl-experiment/SKILL.md`.
 
 ---
 
-*Last Updated: 2026-08-05*
+*Last Updated: 2026-08-06*

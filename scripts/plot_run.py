@@ -1,7 +1,7 @@
 """Trainingscurves van een run plotten.
 
 Draai:
-    python scripts/plot_run.py experiments/runs/2026-08-05-t1_gap-smoke
+    python scripts/plot_run.py experiments/runs/2026-08-05-t1_gap
     python scripts/plot_run.py <runmap> --out ergens/anders.png
 
 Leest `seed*/metrics.csv` uit een runmap en zet er zes panelen van. De

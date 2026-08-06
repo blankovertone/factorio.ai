@@ -15,7 +15,7 @@ from factosim.env import (FactoEnv, KLAAR, NOOP, ONGERICHT,
 from factosim.explain import (DIR_NAAM, ENT_NAAM, beschrijf_kist,
                               cell_code, describe_action, grid_rows,
                               render_grid)
-from factosim.sim import BELT, CHEST, Config, DRILL, ORE, PLACEABLE
+from factosim.sim import BELT, CHEST, Config, DRILL, FURNACE, ORE, PLACEABLE
 from factosim.tasks import ORE_PATCH, TASKS
 from factosim.trace import episode_trace
 
@@ -23,6 +23,28 @@ from factosim.trace import episode_trace
 def make_env(h=8, w=8, **kw):
     return FactoEnv(Config(n_envs=2, height=h, width=w,
                            ore_patch=(1, 1, 2, 2)), **kw)
+
+
+def test_trace_startpositie_hoort_bij_de_gespeelde_episode():
+    """Een taak met variatie trekt bij ELKE reset een nieuwe wereld. Wie de
+    startpositie toont door nog eens te resetten, laat een andere wereld zien
+    dan die in de trace staat -- gebeurd op 2026-08-06 met B.002, en van
+    buitenaf niet te zien omdat beide plaatjes op zichzelf klopten.
+
+    De invariant: de eerste zet van de scripted agent dicht het gat dat in de
+    startpositie van de trace staat.
+    """
+    cfg = Config(n_envs=1, height=12, width=12, ore_patch=ORE_PATCH, seed=0)
+    env = TASKS["B.002"](cfg=cfg)
+    tr = episode_trace(env, ScriptedAgent(env), n=0)
+
+    start_ent = np.array(tr["stappen"][0]["ent"])
+    gat = np.nonzero(start_ent[7, 2:8] == 0)[0]
+    assert len(gat) == 1, "de startpositie hoort precies één gat te hebben"
+
+    _, y, x, ent, _ = env.decode(np.array([tr["stappen"][1]["actie"]]))
+    assert (int(y[0]), int(x[0])) == (7, int(gat[0]) + 2)
+    assert int(ent[0]) == BELT
 
 
 def actie_voor(env, y, x, ent, d):
@@ -76,10 +98,16 @@ def test_env_describe_is_hetzelfde_als_de_functie():
 # ------------------------------------------------------------ het bord
 
 def test_celcode_is_altijd_drie_tekens():
-    """De schaakbordweergave lijnt alleen uit als elke cel even breed is."""
-    env = TASKS["t3_smelt"](Config(n_envs=1, height=12, width=12,
-                                   ore_patch=ORE_PATCH))
+    """De schaakbordweergave lijnt alleen uit als elke cel even breed is.
+
+    Met een machine erbij, want die toont zijn uitvoerbuffer als cijfer en is
+    daarmee het enige celtype dat van breedte zou kunnen veranderen.
+    """
+    env = TASKS["B.002"](Config(n_envs=1, height=12, width=12,
+                                ore_patch=ORE_PATCH))
     env.reset()
+    env.sim.place([0], [4], [4], [FURNACE], [0])
+    env.sim.buf_out[0, 4, 4] = 7
     env.step(np.zeros(1, int))
     for rij in grid_rows(env.sim, 0):
         for code in rij:
@@ -132,9 +160,9 @@ def test_beschrijf_kist_telt_wat_er_geleverd_is():
 # --------------------------------------------------------------- trace
 
 def test_trace_legt_startpositie_plus_elke_bouwstap_vast():
-    env = TASKS["t1_gap"](Config(n_envs=1, height=12, width=12,
+    env = TASKS["B.001"](Config(n_envs=1, height=12, width=12,
                                  ore_patch=ORE_PATCH))
-    tr = episode_trace(env, ScriptedAgent(env), taak="t1_gap",
+    tr = episode_trace(env, ScriptedAgent(env), taak="B.001",
                        agent_naam="scripted")
     assert len(tr["stappen"]) == env.build_steps + 1
     assert tr["stappen"][0]["label"] == "startpositie"
@@ -145,9 +173,9 @@ def test_trace_toont_dat_de_scripted_agent_t1_oplost():
     """De scripted agent bouwt de keten af (F5.2 gebruikt hem als
     referentie). Levert de trace geen productie op, dan meet de viewer
     iets anders dan de env."""
-    env = TASKS["t1_gap"](Config(n_envs=1, height=12, width=12,
+    env = TASKS["B.001"](Config(n_envs=1, height=12, width=12,
                                  ore_patch=ORE_PATCH))
-    tr = episode_trace(env, ScriptedAgent(env), taak="t1_gap",
+    tr = episode_trace(env, ScriptedAgent(env), taak="B.001",
                        agent_naam="scripted")
     assert tr["stappen"][-1]["geproduceerd"] > 0
     assert tr["totaal_reward"] > 0
@@ -155,9 +183,9 @@ def test_trace_toont_dat_de_scripted_agent_t1_oplost():
 
 def test_trace_grid_komt_overeen_met_de_sim():
     """De trace mag geen eigen kopie van de wereld zijn."""
-    env = TASKS["t2_belt"](Config(n_envs=1, height=12, width=12,
+    env = TASKS["B.002"](Config(n_envs=1, height=12, width=12,
                                   ore_patch=ORE_PATCH))
-    tr = episode_trace(env, ScriptedAgent(env), taak="t2_belt",
+    tr = episode_trace(env, ScriptedAgent(env), taak="B.002",
                        agent_naam="scripted")
     laatste = tr["stappen"][-1]
     assert np.array_equal(np.array(laatste["ent"]), env.sim.ent[0])
@@ -167,20 +195,20 @@ def test_trace_grid_komt_overeen_met_de_sim():
 def test_trace_is_json_serialiseerbaar():
     """Hij gaat als JSON de HTML in; een numpy-type breekt dat stil."""
     import json
-    env = TASKS["t1_gap"](Config(n_envs=1, height=12, width=12,
+    env = TASKS["B.001"](Config(n_envs=1, height=12, width=12,
                                  ore_patch=ORE_PATCH))
-    tr = episode_trace(env, ScriptedAgent(env), taak="t1_gap",
+    tr = episode_trace(env, ScriptedAgent(env), taak="B.001",
                        agent_naam="scripted")
     json.dumps(tr)
 
 
 def test_viewer_bakt_de_trace_in_de_pagina():
     from factosim.viewer import to_html
-    env = TASKS["t1_gap"](Config(n_envs=1, height=12, width=12,
+    env = TASKS["B.001"](Config(n_envs=1, height=12, width=12,
                                  ore_patch=ORE_PATCH))
-    tr = episode_trace(env, ScriptedAgent(env), taak="t1_gap",
+    tr = episode_trace(env, ScriptedAgent(env), taak="B.001",
                        agent_naam="scripted")
     html = to_html(tr)
     assert "__TRACE__" not in html and "__TITEL__" not in html
     assert "<!doctype html>" in html
-    assert '"taak": "t1_gap"' in html or '"taak":"t1_gap"' in html
+    assert '"taak": "B.001"' in html or '"taak":"B.001"' in html

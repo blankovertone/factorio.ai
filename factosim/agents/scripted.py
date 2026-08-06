@@ -41,6 +41,13 @@ class ScriptedAgent:
 
     def __init__(self, env, plan=None):
         self.env = env
+        # Vlag op de env, geen hasattr op de doel-arrays: die bestaan pas na
+        # de eerste reset, en dan zou deze agent afhangen van de volgorde
+        # waarin hij en reset() aangeroepen worden.
+        self._per_wereld = plan is None and getattr(env, "doelplan", False)
+        if self._per_wereld:
+            return                      # het plan komt bij elke act() vers
+
         plan = plan if plan is not None else CHAIN_FOR_ITEM.get(env.target)
         if plan is None:
             raise ValueError(
@@ -75,10 +82,32 @@ class ScriptedAgent:
         Geen loop over N -- het `argmax` doet alle werelden tegelijk.
         """
         from ..env import KLAAR
+        if self._per_wereld:
+            return self._act_per_wereld()
+
         ent = self.env.sim.ent[:, self.ys, self.xs]      # (N, K)
         todo = ent != self.ents
         k = todo.argmax(axis=1)
         a = self.actions[k]
+        return np.where(todo.any(axis=1), a, KLAAR)
+
+    def _act_per_wereld(self):
+        """Zelfde idee, maar elke wereld heeft zijn eigen doellayout.
+
+        Nodig zodra een trede de keten laat verspringen: dan is er geen
+        gedeeld plan meer. De env houdt het doelplan bij als (N, K)-arrays
+        met een `doel_geldig`-masker, want de keten is niet overal even lang.
+        """
+        from ..env import KLAAR
+        e = self.env
+        n = np.arange(e.sim.N)[:, None]
+        ent = e.sim.ent[n, e.doel_y, e.doel_x]           # (N, K)
+
+        todo = (ent != e.doel_ent) & e.doel_geldig
+        k = todo.argmax(axis=1)
+        rij = np.arange(e.sim.N)
+        a = e.encode(e.doel_y[rij, k], e.doel_x[rij, k],
+                     e.doel_ent[rij, k], e.doel_dir[rij, k])
         return np.where(todo.any(axis=1), a, KLAAR)
 
     def reset(self):

@@ -1,7 +1,7 @@
 """PPO trainen op een curriculumtaak.
 
 Draai:
-    python scripts/train.py --task t1_gap --seeds 0 1 2 --total-steps 2000000
+    python scripts/train.py --task B.001 --seeds 0 1 2 --total-steps 2000000
     python scripts/train.py --smoke                    # korte lus, geen claim
 
 Elke run schrijft een map volgens rl-experiment/SKILL.md §4: config.json met
@@ -113,7 +113,7 @@ def run_one(args, seed, out_dir, device):
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--task", default="t1_gap", choices=sorted(TASKS))
+    p.add_argument("--task", default="B.001", choices=sorted(TASKS))
     p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2],
                    help="minstens 3 -- een seed is een anekdote")
     p.add_argument("--n-envs", type=int, default=512)

@@ -1,16 +1,21 @@
 """
-Curriculum. Dit is het belangrijkste bestand van de repo.
+De basisladder. Dit is het belangrijkste bestand van de repo.
 
 Uit de random baseline blijkt: op een leeg grid bouwt willekeurig plaatsen
 NOOIT een werkende keten. Reward is dan altijd 0, dus PPO krijgt geen enkel
 gradientsignaal en leert per definitie niets. Je hebt taken nodig waar
 random af en toe per ongeluk scoort -- dat is je startpunt.
 
-Elke taak bouwt een deel voor en laat de agent de rest afmaken.
+Elke trede bouwt een deel voor en laat de agent de rest afmaken, en voegt
+precies één ding toe ten opzichte van de vorige.
+
+**Wat een trede doet staat in `docs/CURRICULUM.md`, niet hier.** Dit bestand
+is de code-bron; de bedoeling, de assen en de stand staan daar. Namen zijn
+daarom `B.001`, `B.002`, ... zonder beschrijving erin (DEC-15).
 """
 
 import numpy as np
-from .sim import Config, BELT, DRILL, INSERTER, FURNACE, CHEST, ASSEMBLER, PLATE, ORE
+from .sim import Config, BELT, CHEST, DRILL, INSERTER, ORE
 from .env import FactoEnv
 
 ORE_PATCH = (7, 1, 2, 2)
@@ -24,8 +29,18 @@ def _line(env, cells):
 
 
 class Task(FactoEnv):
-    def __init__(self, prebuild, budget, **kw):
+    """Een env met een `prebuild` die na elke reset draait.
+
+    `doelplan` zegt of deze trede na elke reset een doellayout **per wereld**
+    achterlaat (`doel_y`, `doel_x`, `doel_ent`, `doel_dir`, `doel_geldig`).
+    Dat is een vlag op de klasse en geen `hasattr`-check, want die arrays
+    bestaan pas ná de eerste reset -- en een agent die vóór de reset wordt
+    aangemaakt zou dan stilletjes op een ander plan terugvallen.
+    """
+
+    def __init__(self, prebuild, budget, doelplan=False, **kw):
         self._prebuild = prebuild
+        self.doelplan = doelplan
         super().__init__(build_steps=budget, **kw)
 
     def reset(self):
@@ -34,51 +49,273 @@ class Task(FactoEnv):
         return self.observe()
 
 
+BELT_X = range(2, 8)          # de belttegels van de vaste ertsketen
+NOORD, OOST, ZUID = 0, 1, 2
+
+# De vaste opzet: ertsveld op rij 7, kist op (7,9). B.001 en B.002 draaien
+# hierop en hun metingen mogen niet verschuiven.
+RIJ_VAST = 7
+KOL_ERTS = 1                  # linkerkolom van het 2x2-ertsveld
+KOL_KIST = 9
+RIJEN_VARIABEL = range(1, 10)  # marge houden t.o.v. de rand; erts is 2 hoog
+
+
 def _base_line(gap=None):
     cells = [(7, 1, DRILL, 1)]
-    cells += [(7, x, BELT, 1) for x in range(2, 8) if x != gap]
+    cells += [(7, x, BELT, 1) for x in BELT_X if x != gap]
     cells += [(7, 8, INSERTER, 1), (7, 9, CHEST, 1)]
     return cells
 
 
-def t1_gap(cfg=None, **kw):
-    """1 ontbrekende belt-tegel. Random moet dit soms kunnen vinden."""
-    cells = _base_line(gap=5)
+# ---------------------------------------------------------------- de keten
+#
+# Alles hieronder is per env verschillend maar volledig vectorieel: geen
+# enkele loop over N. De truc is dat het verticale stuk van de keten met een
+# masker over alle rijen wordt uitgedrukt in plaats van met een loop.
+
+def _keten(rij_drill, rij_kist, hoogte, kol_erts=KOL_ERTS, kol_kist=KOL_KIST):
+    """De volledige keten per wereld, als platte arrays.
+
+    De vorm ligt vast: drill op het ertsveld, meteen omhoog of omlaag naar de
+    rij van de kist, dan horizontaal naar de inserter. Liggen drill en kist
+    op dezelfde rij, dan valt het verticale stuk vanzelf weg en houd je een
+    rechte lijn over -- dat is precies de vaste opzet van B.001.
+
+    Het aantal belts is daarmee **niet constant**: het hangt af van hoe ver
+    de rijen uit elkaar liggen.
+
+    Geeft (env, y, x, ent, dir), allemaal 1-D en even lang.
+    """
+    n = len(rij_drill)
+    env = np.arange(n)
+    kol_bocht = kol_erts + 1          # de drill duwt hierheen
+    kol_ins = kol_kist - 1
+
+    # -- het verticale stuk: alle rijen tussen drill en kist, op kol_bocht.
+    #    Masker in plaats van loop, want de lengte verschilt per wereld.
+    kandidaat = np.arange(hoogte)[None, :]
+    lo = np.minimum(rij_drill, rij_kist)[:, None]
+    hi = np.maximum(rij_drill, rij_kist)[:, None]
+    e_v, y_v = np.nonzero((kandidaat >= lo) & (kandidaat <= hi))
+
+    # omlaag of omhoog; de hoekcel op de kistrij wijst naar rechts
+    omlaag = rij_kist >= rij_drill
+    d_v = np.where(omlaag[e_v], ZUID, NOORD)
+    d_v = np.where(y_v == rij_kist[e_v], OOST, d_v)
+
+    # -- het horizontale stuk op de kistrij
+    xs_h = np.arange(kol_bocht + 1, kol_ins)
+    e_h = np.repeat(env, len(xs_h))
+    x_h = np.tile(xs_h, n)
+    y_h = rij_kist[e_h]
+
+    return (
+        np.concatenate([env,        e_v,                    e_h,
+                        env,        env]),
+        np.concatenate([rij_drill,  y_v,                    y_h,
+                        rij_kist,   rij_kist]),
+        np.concatenate([np.full(n, kol_erts), np.full(len(y_v), kol_bocht), x_h,
+                        np.full(n, kol_ins), np.full(n, kol_kist)]),
+        np.concatenate([np.full(n, DRILL, np.int8),
+                        np.full(len(y_v), BELT, np.int8),
+                        np.full(len(x_h), BELT, np.int8),
+                        np.full(n, INSERTER, np.int8),
+                        np.full(n, CHEST, np.int8)]),
+        np.concatenate([np.full(n, OOST), d_v, np.full(len(x_h), OOST),
+                        np.full(n, OOST), np.full(n, OOST)]),
+    )
+
+
+def _plaats(sim, env, y, x, ent, dirs):
+    """Prebuild-plaatsing: direct in de arrays, één refresh aan het eind.
+
+    Bewust niet via `sim.place()`. Die controleert legaliteit en herberekent
+    de doelcellen bij élke aanroep -- O(N·H·W) per cel, en een keten van 10
+    cellen doet dat dan tien keer per reset. De taak bouwt per definitie een
+    geldige wereld, dus die controle heeft hier geen werk te doen.
+    """
+    sim.ent[env, y, x] = ent
+    sim.dirn[env, y, x] = dirs
+    sim._refresh_targets()
+
+
+def _zet_erts(sim, rij, kol=KOL_ERTS, h=2, w=2):
+    """Het ertsveld per wereld ergens anders leggen.
+
+    `sim.reset()` legt het op één vaste plek voor alle werelden (uit
+    `cfg.ore_patch`); hier zetten we dat om naar een plek per wereld. Loop
+    over de 2x2 van het veld, niet over N.
+    """
+    env = np.arange(sim.N)
+    sim.ore[:] = False
+    for dy in range(h):
+        for dx in range(w):
+            sim.ore[env, rij + dy, kol + dx] = True
+
+
+def b001(cfg=None, gap=5, **kw):
+    """B.001 -- één ontbrekende belttegel op een vaste plek.
+
+    De enige trede waar willekeurig bouwen af en toe per ongeluk scoort. Dat
+    is de bestaansreden: zonder variatie in de beloning is er geen gradient.
+
+    `gap` staat default op 5 -- dat is de wereld waarop getraind is en die
+    default mag niet wijzigen, anders vergelijk je met iets anders. Hij is
+    instelbaar voor F11: een policy die alleen (7,5) heeft gememoriseerd zakt
+    op elke andere waarde in. Zie scripts/q9_gap.py.
+    """
+    cells = _base_line(gap=gap)
     return Task(lambda e: _line(e, cells), budget=6,
                 cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
                 target_item=ORE, **kw)
 
 
-def t2_belt(cfg=None, **kw):
-    """Drill, inserter en chest staan er. Bouw zelf de belt ertussen."""
-    cells = [(7, 1, DRILL, 1), (7, 8, INSERTER, 1), (7, 9, CHEST, 1)]
-    return Task(lambda e: _line(e, cells), budget=12,
+def b002(cfg=None, **kw):
+    """B.002 -- zelfde keten als B.001, maar het gat verspringt per episode.
+
+    Elke wereld krijgt bij elke reset een eigen, willekeurig getrokken
+    ontbrekende belttegel uit (7,2)-(7,7). Daarmee is er geen vaste zet meer
+    te onthouden: de agent moet de observatie lezen om te zien waar het gat
+    zit.
+
+    Dit is de directe tegenproef op F11. Wat er verandert ten opzichte van
+    B.001 is precies één ding -- waar het gat zit -- zodat een mislukking
+    ondubbelzinnig toe te wijzen is.
+
+    Wat er NIET verandert: de rest van de keten, het ertsveld, de kist, het
+    beurtenbudget en het aantal juiste zetten (nog steeds één).
+    """
+    def prebuild(e):
+        n = e.sim.N
+        # sim.rng loopt door over resets, dus elke episode een nieuwe trekking
+        gat = e.sim.rng.integers(BELT_X.start, BELT_X.stop, size=n)
+
+        _line(e, [(7, 1, DRILL, OOST), (7, 8, INSERTER, OOST),
+                  (7, 9, CHEST, OOST)])
+
+        # Loop over 6 vaste posities, niet over de N werelden: per positie
+        # plaatsen we in één keer in alle envs waar die tegel niet het gat is.
+        for x in BELT_X:
+            ids = np.nonzero(gat != x)[0]
+            e.sim.place(ids, np.full(len(ids), 7), np.full(len(ids), x),
+                        np.full(len(ids), BELT), np.full(len(ids), OOST))
+
+        # Bewaren zodat tests en de viewer kunnen nagaan waar het gat lag --
+        # uit de observatie is dat af te leiden, maar niet zonder rekenwerk.
+        e.gat_x = gat
+
+    return Task(prebuild, budget=6,
                 cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
                 target_item=ORE, **kw)
 
 
-def t3_smelt(cfg=None, **kw):
-    """Erts komt binnen. Bouw furnace + inserters + chest."""
-    cells = [(7, 1, DRILL, 1)] + [(7, x, BELT, 1) for x in range(2, 7)]
-    return Task(lambda e: _line(e, cells), budget=16,
-                cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
-                target_item=PLATE, **kw)
+def _groepeer(n, env, *kolommen):
+    """Platte (env, ...)-arrays -> (N, K) per wereld, met een geldig-masker.
+
+    Nodig omdat de keten niet in elke wereld even lang is: K is de langste,
+    en `geldig` zegt welke plekken echt bij die wereld horen. Vectorieel,
+    geen loop over N.
+    """
+    orde = np.argsort(env, kind="stable")
+    env_s = env[orde]
+    start = np.searchsorted(env_s, np.arange(n))
+    k = np.arange(len(env_s)) - start[env_s]
+    K = int(np.bincount(env_s, minlength=n).max())
+
+    uit = []
+    for kol in kolommen:
+        kol = np.asarray(kol)
+        vlak = np.zeros((n, K), dtype=kol.dtype)
+        vlak[env_s, k] = kol[orde]
+        uit.append(vlak)
+    geldig = np.zeros((n, K), bool)
+    geldig[env_s, k] = True
+    return (*uit, geldig)
 
 
-def t4_scratch(cfg=None, **kw):
-    """Leeg grid. Hier faalt random gegarandeerd -- pas aanpakken met
-    een policy die t1-t3 al geleerd heeft."""
-    return Task(lambda e: None, budget=24,
-                cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
-                target_item=ORE, **kw)
+def _trede(weglaten, aantal="een", variabel=False, extra=(), budget=6, **taak):
+    """Bouw een trede: de volledige keten, min wat de agent moet aanvullen.
+
+    - `weglaten`  welke entiteitstypes de agent zelf moet plaatsen
+    - `aantal`    "een" (één willekeurige daarvan) of "alle"
+    - `variabel`  False = alles op zijn vaste plek · "erts" = alleen het
+                  ertsveld verspringt · True = ertsveld én kist verspringen
+    - `extra`     types die er bovenop áltijd volledig ontbreken (voor de mix)
+
+    De trede bewaart het volledige doelplan op de env (`doel_*`). Zo haalt
+    `ScriptedAgent` het plafond zonder dat er een tweede, handgeschreven kopie
+    van de layout bestaat die stilletjes kan gaan afwijken van deze.
+    """
+    def prebuild(e):
+        n, H = e.sim.N, e.cfg.height
+        rng = e.sim.rng
+
+        rij_d = (rng.choice(RIJEN_VARIABEL, size=n) if variabel
+                 else np.full(n, RIJ_VAST))
+        rij_k = (rng.choice(RIJEN_VARIABEL, size=n) if variabel is True
+                 else np.full(n, RIJ_VAST))
+
+        _zet_erts(e.sim, rij_d)
+        env, y, x, ent, d = _keten(rij_d, rij_k, H)
+
+        # -- wat laten we weg? --------------------------------------------
+        kandidaat = np.isin(ent, list(weglaten))
+        if aantal == "alle":
+            weg = kandidaat.copy()
+        else:
+            # per wereld één willekeurige kandidaat: geef elke kandidaat een
+            # willekeurige sleutel en houd per wereld de kleinste over
+            sleutel = np.where(kandidaat, rng.random(len(ent)), np.inf)
+            best = np.full(n, np.inf)
+            np.minimum.at(best, env, sleutel)
+            weg = kandidaat & (sleutel == best[env])
+        if extra:
+            weg |= np.isin(ent, list(extra))
+
+        _plaats(e.sim, env[~weg], y[~weg], x[~weg], ent[~weg], d[~weg])
+
+        # -- het doelplan, voor de scripted referentie ----------------------
+        (e.doel_y, e.doel_x, e.doel_ent, e.doel_dir,
+         e.doel_geldig) = _groepeer(n, env, y, x, ent, d)
+        e.rij_drill, e.rij_kist = rij_d, rij_k
+
+    return Task(prebuild, budget=budget, doelplan=True, target_item=ORE, **taak)
 
 
-TASKS = {"t1_gap": t1_gap, "t2_belt": t2_belt,
-         "t3_smelt": t3_smelt, "t4_scratch": t4_scratch}
+def _tredefabriek(**opties):
+    def maak(cfg=None, **kw):
+        return _trede(cfg=cfg or Config(height=12, width=12,
+                                        ore_patch=ORE_PATCH), **opties, **kw)
+    return maak
 
-# De curriculum-volgorde. Hard, niet een voorkeur: op t3/t4 scoort random
-# nooit, dus daar is de gradient nul zonder warm start. Zie docs/FINDINGS.md.
-CURRICULUM = ["t1_gap", "t2_belt", "t3_smelt", "t4_scratch"]
+
+# Wat elke trede vraagt en waarom: docs/CURRICULUM.md.
+b003 = _tredefabriek(weglaten={BELT}, variabel=True, budget=6)
+b004 = _tredefabriek(weglaten={BELT}, aantal="alle", budget=12)
+b005 = _tredefabriek(weglaten={BELT}, aantal="alle", variabel=True, budget=24)
+b006 = _tredefabriek(weglaten={INSERTER}, budget=6)
+b007 = _tredefabriek(weglaten={INSERTER}, variabel=True, budget=6)
+b008 = _tredefabriek(weglaten={DRILL}, variabel="erts", budget=6)
+b009 = _tredefabriek(weglaten={DRILL}, variabel=True, budget=6)
+b010 = _tredefabriek(weglaten={CHEST}, budget=6)
+b011 = _tredefabriek(weglaten={CHEST}, variabel=True, budget=6)
+b012 = _tredefabriek(weglaten={BELT}, extra={INSERTER}, budget=8)
+b013 = _tredefabriek(weglaten={BELT}, extra={INSERTER}, variabel=True, budget=8)
+
+
+# De basisladder (DEC-15). Namen zonder beschrijving: wat een trede doet
+# staat in docs/CURRICULUM.md en nergens anders, zodat er maar één plek is
+# die bijgewerkt moet worden.
+TASKS = {
+    "B.001": b001, "B.002": b002, "B.003": b003, "B.004": b004,
+    "B.005": b005, "B.006": b006, "B.007": b007, "B.008": b008,
+    "B.009": b009, "B.010": b010, "B.011": b011, "B.012": b012,
+    "B.013": b013,
+}
+
+# De volgorde waarin getraind wordt. Elke trede voegt precies één ding toe
+# ten opzichte van de vorige; loopt er een mis, dan is toewijsbaar welke.
+CURRICULUM = [f"B.{i:03d}" for i in range(1, 14)]
 
 
 def make(name, cfg=None, **kw):

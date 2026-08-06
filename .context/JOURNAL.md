@@ -7,6 +7,72 @@ Werklog per dag. Nieuwste bovenaan.
 
 ---
 
+## 2026-08-06 — Sessie 5: het curriculum herbouwd als basisladder
+
+### Work completed
+- **Migratie uitgevoerd en geverifieerd** (de openstaande blocker van sessie
+  4). Alle drie de seeds omgezet; `frac_nonzero` blijft 1,000 en de
+  tweede-drill-strategie van F5.2 overleeft. De gewichtsomzetting klopt dus,
+  niet alleen de actie-afbeelding
+- **Q9 beantwoord — en het antwoord is negatief** (F11): de policy heeft
+  *"leg een belt op (7,5)"* geleerd, geen zoekgedrag. Met het gat elders
+  scoort hij 0,0000 op alle drie de seeds, ónder de random vloer.
+  `scripts/q9_gap.py` erbij
+- **Curriculum herbouwd als B-ladder** (DEC-15): één component per trede,
+  vast en variabel als aparte assen. B.001 t/m B.013 gebouwd, met vloer en
+  plafond gemeten. Namen zonder beschrijving — die staat alleen in
+  `docs/CURRICULUM.md`
+- **De keten is parametrisch** (`tasks._keten`): drill → omhoog/omlaag naar
+  de kistrij → horizontaal. Vectorieel, geen loop over N. Met gelijke rijen
+  komt er bit-identiek de oude layout uit, en dat is getest — anders zijn de
+  bestaande metingen niet meer vergelijkbaar
+- **`ScriptedAgent` volgt nu het doelplan van de trede zelf** in plaats van
+  een hardgecodeerde keten, zodat er geen tweede kopie van de layout bestaat
+- **`scripts/traces_ladder.py`** — traces per trede plus een index op
+  `experiments/traces/index.html`; alle cijfers daarin uit de env afgeleid
+- **Opgeruimd:** t2/t3/t4 weg, `t1_gap` → `b001`, 487 MB aan checkpoints
+  (smoke-run + v1) verwijderd, 22 bestanden met verwijzingen bijgewerkt
+- Testsuite **86 → 154**, groen
+
+### Environment & installations
+Geen.
+
+### Meetresultaten
+**F11** (coördinaat, geen concept), **F12** (B.002 heeft een eigen gradient +
+de vloer is minder precies dan we hem opschreven), **F13** (de vloer valt van
+een klif bij meer dan één zet), **F14** (0,8 van 20 cores, runtimes per
+commando) — alle in [`docs/FINDINGS.md`](../docs/FINDINGS.md).
+
+Het zwaarste cijfer: **vier van de dertien tredes hebben een random vloer van
+exact nul**. Die zijn zonder warm start onleerbaar, ongeacht hyperparameters.
+
+### Decisions made
+- **DEC-15** — de basisladder vervangt t1–t4; DEC-01 vervalt (de redenering
+  blijft, de concrete volgorde niet)
+- **N18** in SPELREGELS — een inserter kan in de sim niet op de grond leggen,
+  dus Koens inserter-ketting bestaat hier niet. Strenger dan het spel, dus
+  toegestaan onder DEC-14
+- Naamgeving: `B.001` voor tredes, `E.001` voor losse experimenten. Een
+  nummer ligt vast zodra er een meting aan hangt
+
+### Blockers / issues
+- **Warm start bestaat niet.** `ppo.py:105` maakt altijd een vers netwerk.
+  Zonder dat is een derde van de ladder onbereikbaar (F13) en is transfer
+  niet te meten
+- **B.003 t/m B.013 zijn gebouwd vóór Koen ze kon nakijken** — de omgekeerde
+  volgorde van de afspraak in `docs/CURRICULUM.md`. Niets getraind, dus niets
+  verloren, maar de goedkeuring staat open. Afspraak aangescherpt
+- **19 van 20 cores staan stil** (F14). Verwacht, maar de laddermeting kan
+  ~10× korter
+
+### Next steps
+- [ ] Warm start (`--init`) — voorwaarde voor alles
+- [ ] Parallelisme: tredes in aparte processen
+- [ ] Grafisch overzicht met resultaten per trede
+- [ ] De 13 tredes op realisme controleren, dan pas trainen
+
+---
+
 ## 2026-08-06 — Sessie 4: nakijkronde tegen het echte spel
 
 ### Work completed

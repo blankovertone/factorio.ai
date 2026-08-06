@@ -618,3 +618,26 @@ Vastgelegd omdat het twee open punten scherpstelt:
   misplaatsing blokkeert bij ons een cel permanent, terwijl een speler hem
   gewoon weghaalt. Dat maakt t2 t/m t4 zwaarder dan Factorio zou zijn.
 
+### N18 · 2026-08-06 · Een inserter kan niet op de grond leggen (raakt R21, R30)
+
+Koen: in Factorio 1.1 kan een inserter een item **op de grond** leggen en er
+weer een van oppakken. Een rij inserters kan daardoor erts van de drill tot
+de kist verplaatsen zónder één belt — legaal, maar het bottleneckt bij grote
+doorstroom en niemand bouwt zo.
+
+**In de sim kan dat niet.** `sim.py:251` pakt alleen op van een belt, furnace
+of assembler, en legt alleen neer op een belt, machine of chest. Er bestaat
+geen "item op de grond": de `item`-array heeft alleen betekenis op
+belttegels.
+
+Toegestaan onder [DEC-14](../.context/decisions.md) — dit is **strenger** dan
+het spel, en dat is de veilige kant. Vastgelegd omdat het twee dingen doet:
+
+- **Het houdt de belt-taken zuiver.** Een taak "alle belts ontbreken" heeft
+  in de sim precies één soort oplossing. Zou de inserter-ketting wél kunnen,
+  dan meet die taak transport in het algemeen en niet de belt — en dat zou je
+  pas merken door naar de gebouwde layout te kijken.
+- **Het is een kandidaat voor fase 3.** Bij blueprint-export is een geleerde
+  layout altijd geldig (we laten minder toe dan het spel), maar de agent
+  kent een legale bouwvorm niet. Pas relevant als doorvoer meetelt.
+

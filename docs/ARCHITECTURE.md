@@ -154,17 +154,22 @@ kosten- of inventarismodel: bouwen is gratis.
 
 ## 5. Curriculum (`tasks.py`)
 
-Elke taak bouwt een deel voor en laat de agent de rest afmaken.
+Elke trede bouwt een deel voor en laat de agent de rest afmaken, en voegt
+precies één ding toe ten opzichte van de vorige.
 
-| taak | prebuild | agent moet | budget |
-|---|---|---|---|
-| `t1_gap` | volledige keten met 1 gat in de belt | 1 belt-tegel plaatsen | 6 |
-| `t2_belt` | drill + inserter + chest | de hele belt ertussen leggen | 12 |
-| `t3_smelt` | drill + belt | furnace + inserters + chest bouwen | 16 |
-| `t4_scratch` | niets | alles | 24 |
+**Welke tredes er zijn en wat ze vragen staat in
+[`CURRICULUM.md`](CURRICULUM.md)** — hier niet, want dan staat het op twee
+plekken en loopt het uiteen. Dit hoofdstuk gaat alleen over het mechanisme:
 
-De reden dat dit een curriculum móét zijn en niet een keuze is, staat in
-[`FINDINGS.md`](FINDINGS.md).
+- `Task` is een `FactoEnv` met een `prebuild`-functie die na elke `reset()`
+  draait. Een trede is dus niet meer dan "welke cellen staan er al".
+- Die prebuild mag per wereld verschillen en per episode opnieuw trekken —
+  dat is hoe variatie erin komt (`b002` trekt een willekeurige ontbrekende
+  belttegel). Let op: dan is `reset()` **niet idempotent**, en code die
+  twee keer reset om iets te tonen kijkt naar een andere wereld.
+- De reden dat dit een ladder móét zijn en niet een keuze is, staat in
+  [`FINDINGS.md`](FINDINGS.md): zonder gradient leert PPO per definitie
+  niets.
 
 ---
 

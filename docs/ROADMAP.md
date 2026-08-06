@@ -37,11 +37,17 @@ benchmark, testsuite. Afgesloten met F1 t/m F4 in
 
 ---
 
-## Fase 1 — Eerste PPO op t1 🔄
+## Fase 1 — Eerste PPO op de eerste trede 🔄
 
-**Doel:** één policy die t1 aantoonbaar beter doet dan 0,309 %. Dit is de
-vraag "leert het systeem überhaupt van startpositie naar eindpositie" —
-niets meer.
+**Doel:** één policy die B.001 aantoonbaar beter doet dan de random vloer.
+Dit is de vraag "leert het systeem überhaupt van startpositie naar
+eindpositie" — niets meer.
+
+> **Bijgesteld 2026-08-06.** Gehaald op B.001 (F5.1), maar F11 liet zien dat
+> het een gememoriseerde coördinaat is: met het gat elders scoort dezelfde
+> policy nul. Fase 1 is daarmee pas echt af als **B.002** gehaald wordt — de
+> trede waar het gat per episode verspringt. Zie
+> [`CURRICULUM.md`](CURRICULUM.md).
 
 1. **Trainingsomgeving op de 5080-PC.** Repo clonen, torch met CUDA,
    `python -m pytest` groen, `bench.py` opnieuw draaien (F2/F6 zijn
@@ -49,7 +55,7 @@ niets meer.
 2. **PPO opzetten.** CleanRL's `ppo.py` als basis — obs is al
    `(N, C, H, W)`. Kleine CNN, twee conv-lagen is genoeg voor 12×12. Geen
    `SubprocVecEnv`: de env is al batched, de rollout-buffer indexeert direct.
-3. **Eerste run op t1.** Succescriterium: `frac_nonzero` structureel boven
+3. **Eerste run op B.001.** Succescriterium: `frac_nonzero` structureel boven
    de random baseline, over minstens 3 seeds.
 4. **Experiment-hygiëne.** Config + seed + commit-hash + resultaat per run
    naar `experiments/`. Zie `.claude/skills/rl-experiment/SKILL.md`.
@@ -63,20 +69,25 @@ niets meer.
 
 ## Fase 2 — Curriculum met transfer ⏳
 
-**Doel:** t1 → t2 → t3 → t4, elke stap met warm start van de vorige. Hier
-wordt de kernaanname van het hele project getoetst: **draagt geleerd
+**Doel:** de basisladder aflopen, elke trede met warm start van de vorige.
+Hier wordt de kernaanname van het hele project getoetst: **draagt geleerd
 gedrag over naar een moeilijkere taak?** Zo niet, dan werkt de route naar
 een raket via curriculum niet en moeten we die aanname vroeg vervangen.
 
 1. **Gefactoriseerde actie-head.** Aparte heads voor cel / type / richting
-   in plaats van één softmax over 3457 acties. Noodzakelijk om later
-   grid-groottes te kunnen variëren zonder de policy weg te gooien.
+   in plaats van één softmax over 2162 acties. Noodzakelijk om later
+   grid-groottes te kunnen variëren zonder de policy weg te gooien — en
+   het is meteen wat een checkpoint van 76 MB naar iets hanteerbaars brengt:
+   die ene `Linear` is 19,9M van de parameters.
 2. **Transfer-mechaniek.** Encoder los opslaan van de action-head, zodat
    een veranderende actieruimte de encoder niet ongeldig maakt.
-3. **Meten dát transfer werkt.** t2-vanaf-t1 vs t2-from-scratch, zelfde
-   seeds. Levert transfer niets op, dan is dat het belangrijkste resultaat
-   van het project tot dan toe — en wil je het hier weten, niet bij t4.
-4. **Curriculum-runner** die de hele keten draait en per stap logt.
+3. **Meten dát transfer werkt.** Een trede vanaf de vorige versus dezelfde
+   trede from scratch, zelfde seeds. Levert transfer niets op, dan is dat
+   het belangrijkste resultaat van het project tot dan toe — en wil je het
+   vroeg op de ladder weten, niet bovenaan.
+4. **Ladder-runner** die de tredes achter elkaar draait en per trede logt.
+
+Welke tredes er zijn: [`CURRICULUM.md`](CURRICULUM.md), niet hier.
 
 **Succescriterium:** SC2 en SC4.
 
@@ -170,7 +181,7 @@ is v2 — pas relevant als de raket in 1.1 gelukt is.
 
 | Niet | Waarom |
 |---|---|
-| Direct trainen op t4 | reward is nul, gradient is nul — F3 |
+| Direct trainen op de bovenste trede | reward is nul, gradient is nul — F3 |
 | Nu al Rust/numba | logica staat nog niet vast (DEC-03); doorvoer is nu geen knelpunt (DEC-08) |
 | Nu al echte constanten | verandert niets aan of het leert |
 | Nu al vision/pixels | de mod-route geeft dezelfde info voor een fractie van de kosten |

@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from factosim.sim import (Config, N_ENT, N_ITEM, PLACEABLE, BELT, DRILL,
-                          CHEST, FURNACE, ORE)
+                          CHEST, FURNACE, INSERTER, ORE)
 from factosim.env import (FactoEnv, GERICHT, ONGERICHT, N_GERICHT,
                           N_ONGERICHT, KLAAR, NOOP, EERSTE_PLAATSING)
 from factosim.tasks import TASKS, ORE_PATCH
@@ -244,7 +244,7 @@ def test_taak_bouwt_op_en_is_stapbaar(naam):
 def test_t1_prebuild_laat_precies_een_gat():
     """t1 is de enige taak waar random signaal geeft (F3). Als het gat
     dichtslaat of verschuift, verdwijnt dat signaal stilletjes."""
-    env = TASKS["t1_gap"](Config(n_envs=2, height=12, width=12,
+    env = TASKS["B.001"](Config(n_envs=2, height=12, width=12,
                                  ore_patch=ORE_PATCH))
     env.reset()
     rij = env.sim.ent[0, 7, 2:8]
@@ -256,7 +256,7 @@ def test_t1_prebuild_laat_precies_een_gat():
 def test_t1_wordt_opgelost_door_het_gat_te_dichten():
     """De belangrijkste end-to-end check: is de taak überhaupt oplosbaar?
     Zo niet, dan meet je met trainen niets."""
-    env = TASKS["t1_gap"](Config(n_envs=2, height=12, width=12,
+    env = TASKS["B.001"](Config(n_envs=2, height=12, width=12,
                                  ore_patch=ORE_PATCH))
     env.reset()
     a = np.full(env.sim.N, env.encode(7, 5, BELT, 1))
@@ -266,3 +266,210 @@ def test_t1_wordt_opgelost_door_het_gat_te_dichten():
     for _ in range(env.build_steps - 1):
         _, _, _, info = env.step(np.zeros(env.sim.N, int))
     assert (info["produced"] > 0).all(), "gat dichten hoort te scoren"
+
+
+def _b002(n=256, seed=0):
+    return TASKS["B.002"](Config(n_envs=n, height=12, width=12,
+                                 ore_patch=ORE_PATCH, seed=seed))
+
+
+def _trede(naam, n=256, seed=0):
+    return TASKS[naam](Config(n_envs=n, height=12, width=12,
+                              ore_patch=ORE_PATCH, seed=seed))
+
+
+def _ontbreekt(env):
+    """Per wereld: hoeveel cellen van het doelplan er nog niet staan."""
+    n = np.arange(env.sim.N)[:, None]
+    staat = env.sim.ent[n, env.doel_y, env.doel_x]
+    return ((staat != env.doel_ent) & env.doel_geldig).sum(axis=1)
+
+
+# ---------------------------------------------- de parametrische keten
+
+def test_keten_met_vaste_rijen_is_de_oude_layout():
+    """B.001 en B.002 draaien op de vaste opzet en hebben metingen (F3, F5,
+    F11, F12). Als de parametrische keten daar ook maar één tegel anders
+    legt, zijn die metingen niet meer met nieuwe te vergelijken."""
+    from factosim.sim import FactoSim
+    from factosim.tasks import _base_line, _keten, _plaats
+
+    cfg = Config(n_envs=1, height=12, width=12, ore_patch=ORE_PATCH)
+    nieuw = FactoSim(cfg)
+    nieuw.reset()
+    _plaats(nieuw, *_keten(np.array([7]), np.array([7]), 12))
+
+    oud = FactoSim(cfg)
+    oud.reset()
+    for (y, x, ent, d) in _base_line():
+        oud.place([0], [y], [x], [ent], [d])
+
+    assert np.array_equal(nieuw.ent[0], oud.ent[0])
+    assert np.array_equal(nieuw.dirn[0], oud.dirn[0])
+
+
+@pytest.mark.parametrize("naam", [f"B.{i:03d}" for i in range(3, 14)])
+def test_elke_trede_is_oplosbaar_door_de_scripted_referentie(naam):
+    """Zonder plafond bestaat een trede niet: haalt de referentie hem niet,
+    dan meet een training iets onmogelijks en zie je dat pas achteraf."""
+    from factosim.agents import ScriptedAgent
+
+    env = _trede(naam, n=128)
+    obs = env.reset()
+    agent = ScriptedAgent(env)
+    for _ in range(env.build_steps):
+        obs, _, _, info = env.step(agent.act(obs))
+    assert (info["produced"] > 0).all(), (
+        f"{naam}: {(info['produced'] == 0).sum()} van de "
+        f"{env.sim.N} werelden produceert niets")
+
+
+@pytest.mark.parametrize("naam", [f"B.{i:03d}" for i in range(3, 14)])
+def test_elke_trede_past_binnen_zijn_beurtenbudget(naam):
+    """Meer ontbrekende cellen dan beurten = onhaalbaar, hoe goed de agent
+    ook wordt. Bij variabele ketenlengte is dat niet uit het hoofd na te
+    rekenen."""
+    env = _trede(naam, n=256)
+    env.reset()
+    assert _ontbreekt(env).max() <= env.build_steps
+
+
+def test_b005_heeft_geen_vast_aantal_belts():
+    """Koens punt: met een bocht erin kan de keten langer of korter zijn dan
+    de zes van de vaste opzet."""
+    env = _trede("B.005", n=512)
+    env.reset()
+    mist = _ontbreekt(env)
+    assert mist.min() != mist.max()
+    assert mist.min() >= 6
+
+
+def test_b008_laat_het_ertsveld_meeverspringen():
+    """Een drill-trede met een vast ertsveld heeft één legale plek en leert
+    dus weer een coördinaat -- precies wat F11 afstrafte."""
+    env = _trede("B.008", n=512)
+    env.reset()
+    assert len(np.unique(env.rij_drill)) > 1
+    # en het erts ligt waar de drill hoort te komen
+    rij = np.arange(env.sim.N)
+    assert env.sim.ore[rij, env.rij_drill, 1].all()
+
+
+def test_b008_de_keten_beweegt_mee_met_het_ertsveld():
+    """Koens punt (2026-08-06): verspringt het ertsveld, dan moet de hele
+    voorgebouwde belt-structuur mee — anders komt het erts nergens aan.
+
+    Dat is geen tweede variabele maar een gevolg van de eerste. De toets:
+    de startposities zijn niet in elke wereld even lang, want een ertsrij
+    verder van de kist vraagt een verticaal stuk belt dat er anders niet is.
+    """
+    env = _trede("B.008", n=512)
+    env.reset()
+
+    belts = (env.sim.ent == BELT).sum(axis=(1, 2))
+    assert len(np.unique(belts)) > 1, (
+        "elke wereld heeft evenveel belts; de keten beweegt dus niet mee")
+
+    # en de keten begint waar het erts ligt, niet op een vaste rij
+    rij = np.arange(env.sim.N)
+    k = (env.doel_ent == DRILL).argmax(axis=1)
+    assert (env.doel_y[rij, k] == env.rij_drill).all()
+    assert env.sim.ore[rij, env.rij_drill, 1].all()
+
+
+def test_b008_houdt_de_kist_op_zijn_plek():
+    """B.008 verandert één ding t.o.v. de tredes ervoor: het ertsveld. Zou de
+    kist meebewegen, dan zijn het er twee en is een mislukking niet meer toe
+    te wijzen."""
+    env = _trede("B.008", n=256)
+    env.reset()
+    assert len(np.unique(env.rij_kist)) == 1
+
+
+def test_b012_laat_zowel_een_belt_als_de_inserter_weg():
+    env = _trede("B.012", n=256)
+    env.reset()
+    n = np.arange(env.sim.N)[:, None]
+    staat = env.sim.ent[n, env.doel_y, env.doel_x]
+    weg = (staat != env.doel_ent) & env.doel_geldig
+    types = env.doel_ent[weg]
+    assert set(np.unique(types)) == {BELT, INSERTER}
+
+
+def test_b002_laat_precies_een_gat_per_wereld():
+    """De hele bestaansreden van B.002: één gat, maar niet overal hetzelfde."""
+    env = _b002()
+    env.reset()
+    leeg = (env.sim.ent[:, 7, 2:8] == 0).sum(axis=1)
+    assert (leeg == 1).all(), f"verwacht 1 gat per wereld, kreeg {set(leeg)}"
+
+
+def test_b002_gat_ligt_waar_gat_x_zegt():
+    """Als `gat_x` en het bord uiteenlopen, meet elke analyse erna onzin."""
+    env = _b002()
+    env.reset()
+    rijen = np.arange(env.sim.N)
+    assert (env.sim.ent[rijen, 7, env.gat_x] == 0).all()
+
+
+def test_b002_gebruikt_alle_zes_de_posities():
+    """Zou de trekking vastzitten op één x, dan is dit stilletjes B.001."""
+    env = _b002(n=512)
+    env.reset()
+    assert set(np.unique(env.gat_x)) == set(range(2, 8))
+
+
+def test_b002_trekt_bij_elke_reset_opnieuw():
+    """Trekt hij alleen bij het aanmaken, dan memoriseert de agent per wereld
+    alsnog een vaste zet -- precies wat deze trede moet uitsluiten."""
+    env = _b002(n=512)
+    env.reset()
+    eerste = env.gat_x.copy()
+    env.reset()
+    assert not np.array_equal(eerste, env.gat_x)
+
+
+def test_b002_is_oplosbaar_door_het_gat_te_dichten():
+    """De end-to-end check: levert de juiste zet in élke wereld reward op?"""
+    env = _b002(n=256)
+    env.reset()
+    a = env.encode(np.full(env.sim.N, 7), env.gat_x,
+                   np.full(env.sim.N, BELT), np.ones(env.sim.N, int))
+
+    _, _, _, info = env.step(a)
+    assert not info["illegal"].any()
+    for _ in range(env.build_steps - 1):
+        _, _, _, info = env.step(np.zeros(env.sim.N, int))
+    assert (info["produced"] > 0).all()
+
+
+def test_b002_straft_de_vaste_zet_van_b001_af():
+    """Altijd (7,5) spelen -- wat de SC1-policy doet (F11) -- hoort in vijf
+    van de zes werelden nul op te leveren."""
+    env = _b002(n=512)
+    env.reset()
+    a = np.full(env.sim.N, env.encode(7, 5, BELT, 1))
+
+    for _ in range(env.build_steps):
+        _, _, _, info = env.step(a)
+    scoort = info["produced"] > 0
+    assert not scoort.all()
+    # precies de werelden waar het gat toevallig op 5 lag, en geen andere
+    assert (scoort == (env.gat_x == 5)).all()
+
+
+@pytest.mark.parametrize("gap", [2, 3, 4, 5, 6, 7])
+def test_t1_is_oplosbaar_op_elke_gatpositie(gap):
+    """Q9 verschuift het gat over de belt. Als niet elke positie even
+    oplosbaar is, meet die meting de taak in plaats van de policy."""
+    env = TASKS["B.001"](Config(n_envs=2, height=12, width=12,
+                                 ore_patch=ORE_PATCH), gap=gap)
+    env.reset()
+    assert env.sim.ent[0, 7, gap] == 0, f"het gat hoort op x={gap} te zitten"
+    assert int((env.sim.ent[0, 7, 2:8] == 0).sum()) == 1
+
+    _, _, _, info = env.step(np.full(env.sim.N, env.encode(7, gap, BELT, 1)))
+    assert not info["illegal"].any()
+    for _ in range(env.build_steps - 1):
+        _, _, _, info = env.step(np.zeros(env.sim.N, int))
+    assert (info["produced"] > 0).all()

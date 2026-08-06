@@ -1,167 +1,139 @@
-# SESSION HANDOFF — sim geijkt tegen het echte spel
+# SESSION HANDOFF — de basisladder staat, warm start ontbreekt
 
-**Datum:** 2026-08-06 (sessie 4)
-**Status:** ✅ Fase 1 — SC1 gehaald, maar op het **oude** formaat
-**Volgende actie:** op de trainings-PC de checkpoint-migratie draaien en
-verifiëren, daarna SC1 opnieuw meten op v2.
+**Datum:** 2026-08-06 (sessie 5)
+**Status:** 🔄 Fase 1 — curriculum herbouwd als B-ladder, 13 tredes gebouwd
+en gemeten. Nog niets getraind op v2.
+**Volgende actie:** `.context/todo.md` §PRIORITEIT 0 — thema A (parallelisme)
+en C (tredes controleren); D (geheugen) pas als C af is.
 
 ---
 
 ## WAAR WE STAAN
 
-De simulator is regel voor regel nagelopen door Koen, die het spel kent. Dat
-was de eerste keer dat toetsbaar was óf de versimpelingen kloppen — ze
-stonden wel in `ARCHITECTURE.md` §6, maar implementeerder-first.
+Het curriculum is opnieuw opgezet (DEC-15). Aanleiding: **F11** — de policy
+die B.001 "haalde" bleek een coördinaat gememoriseerd te hebben. Met het gat
+op een andere plek scoort hij 0,0000 op alle drie de seeds, ónder de random
+vloer. Wat er stond was geen vaardigheid.
 
-**Eén nakijkronde leverde op:** twee echte bugs, drie verkeerde constanten,
-drie ontbrekende mogelijkheden, en één "versimpeling" die er geen bleek te
-zijn. Alles vastgelegd als **N1–N17** in
-[`docs/SPELREGELS.md`](../docs/SPELREGELS.md) §10.
+De nieuwe ladder isoleert daarom **één component per trede** en zet vast en
+variabel als aparte assen. Namen: `B.001` … `B.013`, voorloopnullen, geen
+beschrijving in de naam — die staat alleen in
+[`docs/CURRICULUM.md`](../docs/CURRICULUM.md).
 
-Dat document is nu het middelpunt: alle 47 regels in gewone taal, met per
-regel een oordeel (✅ / 🔧 / ❌) en een nakijklijst V1–V10.
+### Het zwaarste cijfer van deze sessie
 
-### Doorgevoerd deze sessie
+**De random vloer valt weg zodra er meer dan één zet nodig is** (F13):
 
-| Wijziging | Waar | Uit |
+| zetten | vloer |
+|---|---|
+| 1 (negen tredes) | 0,23 – 0,56 % |
+| 2 (B.012, B.013) | 0 – 0,010 % |
+| 6 t/m 14 (B.004, B.005) | **0 van 20 480** |
+
+Geen geleidelijke afname maar een klif. Gevolg: **vier van de dertien tredes
+zijn zonder warm start onleerbaar** — daar is de gradient exact nul en doet
+geen enkele hyperparameter iets. Dat maakt punt 1 van de todo geen
+verbetering maar een voorwaarde.
+
+### Wat er technisch bij kwam
+
+- **De keten is parametrisch** (`tasks._keten`): drill op het ertsveld →
+  meteen omhoog of omlaag naar de rij van de kist → horizontaal naar de
+  inserter. Volledig vectorieel, geen loop over N. Met gelijke rijen komt er
+  **bit-identiek** de oude B.001-layout uit — vastgelegd in
+  `test_keten_met_vaste_rijen_is_de_oude_layout`, anders zijn F3/F5/F11/F12
+  niet meer met nieuwe metingen te vergelijken.
+- **Bochten werken** (geverifieerd, niet aangenomen): handgebouwde L-keten
+  levert 37 erts in 1200 ticks. Let op dat een bocht voor de agent twee
+  zetten is die samen moeten kloppen.
+- **`scripts/traces_ladder.py`** maakt per trede traces + een index op
+  `experiments/traces/index.html`. Alle cijfers daarin worden uit de env
+  afgeleid, niet uit CURRICULUM gekopieerd.
+- **Testsuite 93 → 154**, groen.
+
+---
+
+## 🚨 MORGEN — vier thema's, zie `.context/todo.md` §PRIORITEIT 0
+
+| | Thema | Kern |
 |---|---|---|
-| Inserter mag niet uit een drill pakken | `sim.py` | N9 |
-| Doorlopende belt gaat voor bij samenvloeien | `sim.py` | N11 |
-| `furnace_ticks` 32 → 48 | `Config` | N5 |
-| `inserter_ticks` 12 → 18 | `Config` | N6 |
-| `assembler_ticks` 30 → 15 | `Config` | N8 |
-| Richting weg bij furnace/assembler/chest | `env.py` | N14 |
-| "Klaar met bouwen" als actie | `env.py` | N16 |
-| Beurtnummer als 18e observatiekanaal | `env.py` | N16 |
-| Migratie van v1-checkpoints | `train/migrate.py` | DEC-13 |
+| **A** | Parallelisme | 19 van 20 cores staan stil (F14); tredes in aparte processen maakt de laddermeting 28,6 min → ~3 min |
+| **B** | Grafisch tonen | de index toont nu alleen wat een trede *vraagt*; er moet het *resultaat* bij, gevoed uit een gecommitte `experiments/results.csv` (lost Q12 op) |
+| **C** | Tredes controleren | B.003–B.013 nakijken, en toetsen of de F13-cijfers realistisch zijn |
+| **D** | Geheugen opbouwen | warm start (`--init`), dan B.002 trainen, dan het transfer-experiment |
 
-Actieruimte **3457 → 2162**, observatie **17 → 18**. Testsuite **50 → 86**,
-groen.
+A en B maken het werk sneller en zichtbaar; C en D zijn het eigenlijke doel.
+Pas als de tredes kloppen mag er een geheugen op gebouwd worden.
 
-### Nieuw gereedschap: je kunt nu meekijken
+### Waarom de volgorde zo is
 
-```powershell
-python scripts/trace_episode.py                 # t1, scripted agent
-python scripts/trace_episode.py --task t3_smelt
-python scripts/trace_episode.py --alle-stappen  # elke bouwstap in ASCII
-```
-
-Schrijft een schaakbord in de terminal én een zelfstandige HTML naar
-`experiments/traces/` (gecommit, dus die reist mee). Beide uit dezelfde
-trace, zodat ze niet uiteen kunnen lopen. Cel = `[entiteit][richting][inhoud]`.
+Warm start (D) is geen verbetering maar een **voorwaarde**: F13 laat zien dat
+vier van de dertien tredes een random vloer van exact nul hebben. Daar is de
+gradient nul en doet geen enkele hyperparameter iets. Maar het heeft geen zin
+daaraan te beginnen zolang C niet af is — dan bouw je een geheugen op tredes
+waarvan niet vaststaat dat ze meten wat ze horen te meten.
 
 ---
 
-## 🚨 DIRECT DOEN — trainings-PC
+## PROCESAFSPRAAK DIE IS GESCHONDEN
 
-### 1. De migratie is geschreven maar nooit uitgevoerd
+`docs/CURRICULUM.md` §"Hoe een trede tot stand komt" zegt: eerst uitschrijven
+en tonen, Koen kijkt of logica en complexiteit kloppen, **dan** pas bouwen.
+Deze sessie zijn B.003 t/m B.013 in één keer gebouwd én gemeten voordat Koen
+ze kon zien. Er is niets getraind, dus niets verloren — maar de goedkeuring
+staat open en werk dat terug moet is duurder dan werk dat nooit gemaakt is.
 
-De laptop heeft geen torch. De **actie-afbeelding** is volledig getest
-(`tests/test_migrate.py`, 8 tests; sterkste invariant: elke v1-actie komt
-precies één keer voor). De **gewichtsoperatie** is mechanisch gegeven die
-afbeelding, maar niet gedraaid.
-
-```powershell
-python -m factosim.train.migrate experiments/runs/2026-08-05-t1_gap/seed0/checkpoint.pt
-```
-
-Wat hij doet: het nieuwe obs-kanaal krijgt gewicht nul, de vier
-duplicaat-acties per ongerichte plaatsing worden gemiddeld met `+log(4)` op
-de bias, en de klaar-actie start op bias −10. De gemigreerde policy hoort
-zich daardoor **aanvankelijk identiek** te gedragen.
-
-**Verificatie:** evalueer hem op t1. Blijft `frac_nonzero` ≈ 1,000, dan
-klopt de omzetting. Zakt hij in, dan zit de fout in de gewichten en niet in
-de map — die is getest.
-
-### 2. SC1 opnieuw meten
-
-Het resultaat van 2026-08-05 staat op een andere actieruimte, observatie én
-klok. Als vergelijkingspunt voor fase 2 is het daarmee ongeldig.
-
-```powershell
-python scripts/train.py --task t1_gap --seeds 0 1 2 --total-steps 500000
-```
-
-Nieuwe vloer om tegen af te zetten: **t1 random 0,540 %** (F3, 40 960
-potjes). Was 0,341 %.
+De afspraak is aangescherpt: **"werk uit tot B.013" betekent specificeren,
+niet bouwen.** Eén trede tegelijk door de keten, bouwen loopt nooit vooruit
+op goedkeuring.
 
 ---
 
-## HET ZWAARSTE RESULTAAT: t2 heeft geen gradient meer
+## OPEN BESLISSINGEN VAN KOEN
 
-| taak | v1 | v2 |
-|---|---|---|
-| `t1_gap` | 0,309 % | **0,540 %** |
-| `t2_belt` | 0,016 % | **0 van 40 960** |
-
-t2 heeft drill, inserter en chest voorgebouwd. Random kon daar scoren door
-een inserter naast de drill te zetten — `drill → inserter → chest`, drie
-tegels. Dat kan in Factorio niet en is terecht weg (N9), maar het was het
-enige toeval waar t2 op dreef.
-
-**Gevolg:** warm start vanaf t1 is op t2 geen versnelling meer maar een
-**voorwaarde**. t1 is nu de enige taak in het curriculum waar random signaal
-geeft. Dat scherpt DEC-01 aan.
-
----
-
-## OOK NOG OPEN
-
-- **§9 van SPELREGELS (V1–V10) is nog niet nagekeken.** Dat is de
-  risicorangschikking van alle versimpelingen, en die bepaalt de volgorde
-  van fase 3 en 4. De enige onafgemaakte helft van de nakijkronde.
-- **Q10 — entiteitsgroottes.** Flink aangescherpt: één actie plaatst de hele
-  footprint (dus de actieruimte groeit niet), de plaatsingsregel wordt "alle
-  footprint-tegels vrij + minstens één hoek op erts", en het ertsveld moet
-  mee naar 3×3. **Lost F5.2 niet op** — de gratis tweede drill is een
-  kostenprobleem (V2), geen geometrieprobleem.
-- **`illegal_penalty` blijft 0,05** tot de nieuwe `illegal_rate` gemeten is.
-  F10 laat zien dat de boete verwaarloosbaar is (0,2 % van de beloning),
-  maar dat de hoge illegal_rate waarschijnlijk een agent is die zijn zet
-  herhaalt omdat hij niet kon zeggen dat hij klaar was. Die actie bestaat
-  nu wel — eerst meten wat er overblijft.
-- **Assembler uit de scope?** Voorstel van Koen. Hij wordt door geen enkele
-  taak gebruikt (N8) maar kost wel actieruimte en een observatiekanaal.
-- **Runmappen kunnen elkaar overschrijven.** `train.py:142` bouwt de naam
-  als `<datum>-<taak>` zonder tijd. Voorstel: `%Y-%m-%d-%H%M`, en weigeren
-  te schrijven in een bestaande niet-lege runmap.
-- **Q9 — coördinaat of concept?** Het gat zit altijd op (7,5). Vraagt een
-  checkpoint, dus trainings-PC. Doe dit ná de migratie, met een v2-run.
-- **Q12 — administratie synct niet mee.** `experiments/runs/` staat buiten
-  de sync én in `.gitignore`. `experiments/traces/` is bewust wél gecommit.
-- **PC-cijfers voor F2/F6/F7** — die zijn nog van de laptop.
+- **B.003 t/m B.013**: houden, aanpassen of schrappen? Nummers liggen pas
+  vast als er een meting aan hangt, dus alleen B.001 en B.002 staan vast
+- **B.010/B.011 (kist ontbreekt)** — voegt dat iets toe boven B.008/B.009?
+  Een kist heeft geen richting en geen recept
+- **De plaatketen** (furnace, twee inserters) is nog niet gespecificeerd.
+  Koen: eerst zien hoe vlot we tot B.013 komen
 
 ---
 
 ## TECHNISCHE CONTEXT
 
-- **Trainings-PC:** x64, RTX 5080, `.venv` in de projectmap
-- **Laptop:** ARM64 Snapdragon, `.venv-werk`, geen CUDA en **geen torch**
-- Nooit tegelijk op beide machines werken; OneDrive laten uitsyncen vóór git
-- Pushen kan alleen vanaf de trainings-PC (de SSH-key staat daar)
+- **Trainings-PC:** x64, RTX 5080, `.venv` in de projectmap — hier gewerkt
+- **Laptop:** ARM64, `.venv-werk`, geen torch
+- Nooit tegelijk op beide machines; OneDrive laten uitsyncen vóór git
+- Pushen kan alleen vanaf de trainings-PC
 
 ```powershell
-.\.venv\Scripts\Activate.ps1          # laptop: .\.venv-werk\Scripts\Activate.ps1
+.\.venv\Scripts\Activate.ps1
 
-python scripts/demo.py                 # sanity check -> 23 platen
-python -m pytest                       # 86 invarianten
-python scripts/trace_episode.py        # kijken wat er gebouwd wordt
-python scripts/baselines.py            # t1 0,39 % · t2/t3/t4 nul
+python scripts/demo.py                 # 0,2 s  · sanity check, 23 platen
+python -m pytest                       #  11 s  · 154 invarianten
+python scripts/traces_ladder.py        # 2,2 s  · traces + index van de ladder
+python scripts/baselines.py            # 4,6 min · vloer per trede
 ```
+
+Runtimes gemeten in **F14**, samen met de reden dat de machine er niets van
+merkt: numpy is hier single-threaded (de vectorisatie zit in de N-dimensie,
+niet over cores) en zonder netwerk doet de GPU niets. Een trainingsrun van
+3 seeds × 500k is ~17 minuten bij 1 677 steps/s.
+
+Schijf opgeruimd deze sessie: 487 MB (smoke-run + v1-checkpoints). Over: de
+drie v2-checkpoints van de SC1-run (229 MB) plus de administratie.
 
 ---
 
 ## LEESVOLGORDE VOLGENDE SESSIE
 
-1. [`docs/SPELREGELS.md`](../docs/SPELREGELS.md) §10 — wat er is nagekeken
-   en waarom
-2. [`docs/FINDINGS.md`](../docs/FINDINGS.md) F9 en F10 — de ijking en de
-   boete-analyse
-3. [`decisions.md`](decisions.md) DEC-12 t/m DEC-14
-4. Dit bestand, kop "DIRECT DOEN"
+1. [`.context/todo.md`](todo.md) §PRIORITEIT 0
+2. [`docs/CURRICULUM.md`](../docs/CURRICULUM.md) — de ladder en de
+   werkverdeling
+3. [`docs/FINDINGS.md`](../docs/FINDINGS.md) F11 t/m F14
+4. `experiments/traces/index.html` in een browser
 
 ---
 
-**Handoff compleet.** Niets gecommit — de werkkopie bevat zowel deze sessie
-als de administratie van sessie 3.
+**Niets gecommit.** De werkkopie bevat de hele sessie.

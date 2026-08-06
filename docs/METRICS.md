@@ -19,7 +19,7 @@ beloning uit. Dat herhaalt tot de episode voorbij is.
 |---|---|
 | **Tick** | Eén simulatiestap in de spelwereld. Een belt beweegt elke `belt_period` ticks, een furnace smelt in `furnace_ticks` ticks. |
 | **Env-step** | Eén beurt van de agent: één actie, daarna `ticks_per_step` (40) ticks simuleren. Niet hetzelfde als een tick. |
-| **Episode** | Eén volledig potje: `build_steps` beurten (6 op t1), daarna nog `settle_ticks` (600) ticks uitloop zodat wat er staat ook kan produceren. Dan tellen wat er in de kist ligt en opnieuw beginnen. |
+| **Episode** | Eén volledig potje: `build_steps` beurten (6 op B.001), daarna nog `settle_ticks` (600) ticks uitloop zodat wat er staat ook kan produceren. Dan tellen wat er in de kist ligt en opnieuw beginnen. |
 | **Environment (env)** | Eén spelwereld. Er draaien er honderden tegelijk (`n_envs`), niet als processen maar als extra dimensie op elke array — zie [`ARCHITECTURE.md`](ARCHITECTURE.md). |
 | **Actie** | Eén keuze uit: niets doen, klaar zeggen, of één entiteit plaatsen. Drill, belt en inserter hebben een richting; furnace, assembler en chest niet. Op 12×12 zijn dat **2162 opties per beurt**. Was 3457 tot 2026-08-06 — zie [`SPELREGELS.md`](SPELREGELS.md) N14. |
 | **Reward** | Wat de agent per beurt aan punten krijgt: +1 per nieuw item in de kist, eenmalig +`first_item_bonus` (5,0) bij het állereerste item, −`illegal_penalty` (0,05) voor een plaatsing die niet mag. |
@@ -37,8 +37,8 @@ zijn.
 
 - **Random baseline (de vloer).** Een agent die volstrekt willekeurig uit
   de 2162 acties kiest. Alles wat hier structureel bovenuit komt, is
-  geleerd en geen toeval. Op t1 scoort random rond de 0,2 %; op t3 en t4
-  scoort hij nul, en dát is de reden dat het curriculum bij t1 begint —
+  geleerd en geen toeval. Op B.001 en B.002 scoort random rond een half procent; op tredes waar de hele keten ontbreekt
+  scoort hij nul, en dát is de reden dat de ladder onderaan begint —
   zonder variatie in de beloning is er niets om uit te leren (F3).
 - **Scripted (het plafond).** Een handgeschreven programmaatje dat de
   oplossing gewoon wéét (`agents/scripted.py`). Zo goed kan het maximaal
@@ -118,7 +118,7 @@ halve helft van het algoritme.
 ## 5. Wat er in een runmap staat
 
 ```
-experiments/runs/2026-08-05-t1_gap-smoke/
+experiments/runs/2026-08-05-t1_gap/
 ├── config.json          alle hyperparameters + commit-hash + baselines + eindresultaat
 ├── README.md            hypothese / opzet / uitkomst / conclusie (handmatig invullen)
 └── seed0/
@@ -139,7 +139,7 @@ geschiedenis is een run over drie weken niet te reproduceren (DEC-09).
 ## 6. De grafiek
 
 ```powershell
-python scripts/plot_run.py experiments/runs/2026-08-05-t1_gap-smoke
+python scripts/plot_run.py experiments/runs/2026-08-05-t1_gap
 ```
 
 Zet `metrics.csv` om in een PNG (`curves.png`) in dezelfde map, met zes
@@ -159,7 +159,7 @@ hetzelfde paneel. Rechtsboven in elk paneel staat welke kant op goed is.
 fractie *p*, gemeten over *N* werelden; de ruis daarop is
 `sqrt(p·(1−p)/N)`. De drempel ligt drie keer die ruis boven de vloer — een
 curve die daar structureel boven zit, kan niet meer aan toeval liggen. Is
-de vloer nul (t3, t4), dan geldt `1/N` als ondergrens: één scorende wereld
+de vloer nul, dan geldt `1/N` als ondergrens: één scorende wereld
 is daar al meer dan toeval.
 
 Voorbeeld: vloer 0,0020 met 256 werelden geeft een drempel van 0,0102.
