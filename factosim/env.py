@@ -52,7 +52,7 @@ PLACEABLE_V2 = GERICHT + ONGERICHT
 class FactoEnv:
     def __init__(self, cfg: Config, build_steps=24, ticks_per_step=40,
                  settle_ticks=600, target_item=PLATE, first_item_bonus=5.0,
-                 illegal_penalty=0.05, palette=None):
+                 illegal_penalty=0.05, palette=None, klaar_bonus=0.0):
         self.cfg = cfg
         self.sim = FactoSim(cfg)
         self.build_steps = build_steps
@@ -61,6 +61,9 @@ class FactoEnv:
         self.target = target_item
         self.first_item_bonus = first_item_bonus
         self.illegal_penalty = illegal_penalty
+        # 0 = uit, en dat is de default: elke run van vóór 2026-08-07 is
+        # zonder deze bonus gemeten. Zie `_klaar_beloning`.
+        self.klaar_bonus = klaar_bonus
 
         self.HW = cfg.height * cfg.width
         self._n_gericht = self.HW * N_GERICHT * 4
@@ -123,6 +126,7 @@ class FactoEnv:
         self._prev = self.sim.chest[:, self.target].copy()
         self._scored = np.zeros(self.sim.N, bool)
         self._klaar = np.zeros(self.sim.N, bool)
+        self._klaar_beurt = np.zeros(self.sim.N, np.int64)   # 0 = nooit gezegd
         return self.observe()
 
     # ------------------------------------------------------------------
@@ -239,9 +243,13 @@ class FactoEnv:
         # "Klaar" beëindigt alleen de BOUWFASE; de wereld loopt de resterende
         # ticks gewoon uit. Zou klaar zeggen de episode inkorten, dan levert
         # het minder productie op en gebruikt geen enkele agent het (N16).
-        self._klaar |= self.is_klaar(actions)
+        zegt_klaar = self.is_klaar(actions)
+        eerste_keer = zegt_klaar & ~self._klaar
+        self._klaar_beurt[eerste_keer] = self.t + 1      # 1-based, voor de bonus
+        self._klaar |= zegt_klaar
         place &= ~self._klaar
 
+        mocht = ~self._klaar          # noemer voor illegal_rate, zie info
         ids = np.nonzero(place)[0]
         illegal = np.zeros(s.N, bool)
         if len(ids):
@@ -261,11 +269,47 @@ class FactoEnv:
         reward[first] += self.first_item_bonus
         self._scored |= first
         reward -= illegal * self.illegal_penalty
+        if done:
+            reward += self._klaar_beloning(cur)
 
         obs = self.observe()
         dones = np.full(s.N, done)
         return obs, reward, dones, {"illegal": illegal, "produced": cur.copy(),
-                                    "klaar": self._klaar.copy()}
+                                    "klaar": self._klaar.copy(),
+                                    "klaar_beurt": self._klaar_beurt.copy(),
+                                    # Wie klaar zei plaatst niet meer en kan
+                                    # dus ook niets meer fout doen. Zonder deze
+                                    # noemer zakt `illegal_rate` puur doordat
+                                    # de policy stopt, niet doordat hij beter
+                                    # plaatst -- dan meet je klaar_rate twee keer.
+                                    "mocht_plaatsen": mocht.copy()}
+
+    # ------------------------------------------------------------------
+    def _klaar_beloning(self, geproduceerd):
+        """Bonus voor wie zegt dat hij klaar is -- eerder is meer waard.
+
+        Zonder dit is `klaar` een **gedomineerde actie**: hij levert nul op,
+        net als een nutteloze plaatsing, maar sluit alle latere zetten uit.
+        Geen enkele rationele policy kiest hem dan, en gemeten deed er ook
+        geen enkele dat: de B.002-policy strooide zes beurten lang belts door
+        het veld (F24).
+
+        `[er is geproduceerd]` is de voorwaarde die dit ongevaarlijk maakt en
+        niet zomaar een detail. Op een task met een vloer van 1 % levert
+        gokken ~0,3 punt op; een onvoorwaardelijke bonus van 2,4 zou dan
+        aantrekkelijker zijn dan proberen, en de agent leert in de eerste
+        iteraties "meteen klaar zeggen" als veilige uitweg. Met de voorwaarde
+        is stoppen zonder resultaat exact nul waard, precies zoals nu.
+
+        Lineair aflopend, zodat klaar zeggen ná de laatste nodige zet ook op
+        een meerzet-task nog loont.
+        """
+        if not self.klaar_bonus:
+            return 0.0
+        zei_het = self._klaar_beurt > 0
+        over = (self.build_steps - self._klaar_beurt)
+        factor = np.where(zei_het, over / max(1, self.build_steps - 1), 0.0)
+        return (self.klaar_bonus * factor * (geproduceerd > 0)).astype(np.float32)
 
     # ------------------------------------------------------------------
     def random_actions(self, rng, place_prob=0.9):

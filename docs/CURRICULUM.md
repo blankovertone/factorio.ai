@@ -34,17 +34,32 @@ In code is dat `TASKS["B.001"]` (de sleutel die je intypt) met functienaam
 | **`E.xxx`** | een **experiment** op wat er al ligt | **leest alleen** — raakt nooit een checkpoint aan |
 
 Dat onderscheid is geen administratie maar een werkregel. Een experiment dat
-onderweg het geheugen bijwerkt, meet zichzelf: je weet daarna niet meer of
-het verschil van de vraag kwam of van de meting. Een E-script laadt dus een
-checkpoint, evalueert, en schrijft **niets** terug.
+onderweg het geheugen van de ladder bijwerkt, meet zichzelf: je weet daarna
+niet meer of het verschil van de vraag kwam of van de meting.
 
-Praktisch: een E-script draait via `evaluate()` en nooit via `train()`, en
-schrijft alleen naar `experiments/` — nooit naar de checkpoint-map.
+**Een E mag trainen; wat hij traint is wegwerp** (verruimd 2026-08-07). De
+oorspronkelijke regel was *"nooit via `train()`"*, en daar liep E.002 op vast:
+een reward-wijziging is alleen te meten door ermee te trainen. De kern van de
+regel blijft overeind in deze vorm:
+
+> Een E-run schrijft naar zijn eigen runmap en wordt **nooit** `--init` voor
+> een B-task. Wat de ladder in gaat, komt uitsluitend uit B-runs.
+
+Zo blijft het geheugen van de ladder schoon, ook als een E onderweg gewichten
+produceert. Een E die alleen evalueert (zoals E.001) is daarmee gewoon het
+eenvoudige geval.
+
+Praktisch: een E-run heet `E.xxx` in de mapnaam, zodat bij het zoeken naar een
+warm start meteen zichtbaar is dat hij niet in aanmerking komt.
 
 | | Wat | Script | Stand |
 |---|---|---|---|
 | **E.001** | Coördinaat of concept? Het gat van B.001 verschuiven en kijken of de policy meegaat | `scripts/q9_gap.py` | ✅ gedaan — uitkomst **F11**, en negatief: de policy had (7,5) gememoriseerd |
-| **E.002** | Transfer: B.003 vanaf B.002 versus from scratch, zelfde seeds | nog te schrijven | ⏳ dit is **SC2** en is nooit gemeten |
+| **E.002** | Klaar-bonus op B.002, warm vanaf B.001 | `train.py --klaar-bonus 3.0` | ❌ **mislukt, en leerzaam** — `klaar_rate` bleef 0,0000. Niet de bonus was te klein: de warm start had P(KLAAR) op 2,8 × 10⁻¹⁰ gedrukt, dus de actie werd nooit gesampled (**F25**). Bijvangst: **F26** |
+| **E.003** | Zelfde bonus, maar **vanaf B.001** en from scratch — dan is de policy nog bijna uniform en wordt `KLAAR` wél geprobeerd | `train.py --task B.001 --klaar-bonus 3.0` | 🔄 draait — baseline is F19 (**1,000 ± 0,000** zonder bonus) |
+
+> Het oorspronkelijke E.002 (transfer warm versus koud) is vervallen met
+> DEC-18 en had nooit een meting; het nummer is daarom hergebruikt.
 
 E.001 was al uitgevoerd voordat de nummering bestond; hij krijgt zijn nummer
 met terugwerkende kracht. Een nummer ligt vast zodra er een meting aan hangt.
@@ -56,20 +71,42 @@ met terugwerkende kracht. Een nummer ligt vast zodra er een meting aan hangt.
 Bijwerken na elke afgeronde run. "Beste resultaat" is `frac_nonzero` over
 minstens 3 seeds, met de runmap erbij.
 
-| Task | Status | Vloer & plafond | Beste resultaat | Run |
-|---|---|---|---|---|
-| B.001 | 🔨 opnieuw te meten | [F18](FINDINGS.md) | **1,000 ± 0,000** (3 seeds) — op v2, zónder palette en zonder multi-tile; zie [F11](FINDINGS.md) | `2026-08-05-t1_gap` |
-| B.002 | 🔨 gebouwd | [F18](FINDINGS.md) | — | — |
-| B.003 – B.013 | 🔨 gebouwd | [F18](FINDINGS.md) | — | — |
+De ladder telt sinds [DEC-19](../.context/decisions.md) **tien** tasks. Elke
+task wordt warm gestart vanaf de vorige (DEC-18); koude runs zijn er niet meer.
+
+| Task | Werelden | Status | Vloer & plafond | Beste resultaat | Run |
+|---|---|---|---|---|---|
+| B.001 | 1 | ✅ **gehaald** | [F19](FINDINGS.md) | **1,000 ± 0,000** (3 seeds, 200k) | `2026-08-07-B.001-v3-palette` |
+| B.002 | 5 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
+| B.003 | 10 603 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
+| B.005 | 2 268 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
+| B.007 | 2 268 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
+| B.008 | 54 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
+| B.009 | 2 268 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
+| B.011 | 2 268 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
+| B.012 | 5 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
+| B.013 | 10 603 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
+| B.014 | 2 268 × 3 soorten | 🔨 gebouwd | [F23](FINDINGS.md) | — | — |
+
+**Buiten de ladder** (DEC-19), maar nog in `TASKS` omdat er metingen aan
+hangen: **B.004, B.006, B.010** — die hebben elk **één** wereld (F20), dus
+drie seeds meten daar alleen de netwerkinitialisatie. Hun component wordt
+gedekt door de variabele tegenhanger: B.005 (alle belts), B.007 (inserter),
+B.011 (chest).
 
 De cijfers zelf staan in `FINDINGS.md` en worden hier niet herhaald: één
 getal op twee plekken is één getal dat gaat afwijken.
 
-**Alle vloeren zijn sinds 2026-08-07 binnen het palette gemeten** (F18). De
-oude, ongemaskeerde cijfers staan in F13/F15 en zijn te reproduceren met
-`baselines.py --palette off`. Het SC1-resultaat van B.001 staat nog op de oude
-wereld (1×1-entiteiten, geen palette) en telt daarom niet meer als vergelijking
-— het staat er tot het opnieuw gemeten is.
+**De kolom "werelden" is de belangrijkste van deze tabel.** Een task met 81
+werelden kan uit het hoofd geleerd worden door een netwerk met 20 M
+parameters; een hoge score bewijst dan niets over zoekgedrag. Sinds
+[DEC-20](../.context/decisions.md) variëren ook de kolommen mee, wat die
+ruimte 28× vergrootte. Meet hem opnieuw als je iets aan de opzet verandert —
+het script staat in F20.
+
+**Alle vloeren worden binnen het palette gemeten** (DEC-16). De oude,
+ongemaskeerde cijfers staan in F13/F15 en zijn te reproduceren met
+`baselines.py --palette off`.
 
 Legenda: 💡 idee · 📋 gespecificeerd · 🔨 gebouwd, vloer en plafond gemeten ·
 🔄 training loopt · ✅ gehaald · ❌ gefaald met een conclusie.
@@ -114,13 +151,16 @@ toe te wijzen.
 | **Component** | belt · inserter · drill · kist · furnace | isoleren wat er geleerd wordt |
 | **Hoeveel** | er ontbreekt er één · ze ontbreken allemaal | alleen zinvol voor de belt (6 stuks) en voor de inserter in de plaatketen (2 stuks); van de rest staat er maar één in de keten |
 | **Waar** | vaste plek · varieert per episode | F11: zonder variatie leert het model een coördinaat |
-| **Opzet** | vast · alleen de ertsrij · erts- én kistrij | de keten ligt niet meer op een bekende plek — **en beweegt mee**, zie hieronder |
+| **Opzet** | vast · alleen het ertsveld · ertsveld én kist | de keten ligt niet meer op een bekende plek — **en beweegt mee**, zie hieronder. Sinds DEC-20 verspringt zowel de rij als de **kolom**; met alleen rijen waren er maar 81 opzetten en dat is uit het hoofd te leren (F20) |
 | **Keten** | erts (drill→belt→inserter→kist) · plaat (met furnace) | de furnace vraagt een langere keten en `target_item=PLATE` |
 | **Palette** | alleen wat de task weglaat · breder | zie hieronder — sinds 2026-08-07 |
 
-**Variabele opzet** betekent: erts in de eerste kolommen met varia&shy;bele
-rij, kist op de laatste kolom met variabele rij. Liggen die op verschillende
-rijen, dan moet de belt een bocht van 90° maken. Dat kan de sim —
+**Variabele opzet** betekent: het ertsveld en de kist staan allebei op een
+willekeurige rij **én kolom** die geometrisch past — ertsveld op kolom 0–6,
+kist op 5–11, met minstens één belttegel ertussen. Alle geldige combinaties
+staan in `tasks.OPZETTEN` (2 268 stuks) en een task trekt daar uniform uit.
+Liggen drill en kist op verschillende rijen, dan moet de belt een bocht van
+90° maken. Dat kan de sim —
 geverifieerd 2026-08-06 met een handgebouwde L-keten: 37 erts in 1200 ticks,
 twee hoeken. Let op dat een bocht voor de agent **twee** zetten is die samen
 moeten kloppen: de hoektegel krijgt de richting waar het item heen moet, niet
@@ -272,6 +312,56 @@ naar de inserter. Met gelijke rijen valt het verticale stuk vanzelf weg en
 houd je exact de layout van B.001 over — vastgelegd in
 `test_keten_met_vaste_rijen_is_de_oude_layout`, want anders zouden F3, F5,
 F11 en F12 niet meer met nieuwe metingen te vergelijken zijn.
+
+### B.014 🔨 — belt of inserter?
+
+| | |
+|---|---|
+| **Wat deze test doet** | de keten staat er, één stuk ontbreekt, en de agent krijgt **belt én inserter** in zijn palette. Wat daar werkt hangt af van wáár het gat ligt |
+| **Palette** | belt, inserter — 1 152 acties in plaats van 576 |
+| **Opzet** | variabel, en alleen opzetten **met een bocht** (drill en kist op verschillende rijen) |
+| **Het gat** | gelijk verdeeld over drie soorten: recht stuk · de bocht · naast de kist |
+| **Juiste zetten** | 1 · **Budget** 6 |
+| **Assen** | component belt **én** inserter · er ontbreekt er één · variabele opzet · ertsketen |
+| **Vloer & plafond** | [F23](FINDINGS.md) — vloer per soort, want ze zijn niet even moeilijk |
+| **De vraag** | Snapt hij het verschil tussen de twee stukken, of legt hij overal hetzelfde? |
+| **Code** | `tasks.b014`, meetscript `scripts/b014_per_soort.py` |
+
+Idee van Koen (2026-08-07). Wat waar werkt, is gemeten en vastgelegd in
+`tests/test_env.py` — klopt dit niet meer, dan is de task zinloos in plaats
+van moeilijk:
+
+| Gat | belt | inserter |
+|---|---|---|
+| recht stuk op de belt | ✅ | ✅ |
+| **de bocht** | ✅ | ❌ |
+| **naast de kist** | ❌ | ✅ |
+
+Een inserter verplaatst 180° — oost↔west of noord↔zuid — van belt naar belt
+of van belt naar kist. Hij kan dus geen hoek om, en een belt kan geen kist
+vullen.
+
+```
+       0   1   2   3   4   5   6   7   8   9  10
+  3   .   D   D   D   .   .   .   .   .   .   .
+  4   .   D   D   D  b v  .   .   .   .   .   .
+  5   .   D   D   D  b v  .   .   .   .   .   .
+  6   .   .   .   .  b v  .   .   .   .   .   .
+  7   .   .   .   .   ?  b>. b>. b>. b>. i>.  C
+                      ^ de bocht: alleen een belt naar oost werkt hier
+```
+
+**De uitkomst is drie getallen, geen één.** Dat is het hele punt van de task:
+
+| Gedrag | recht stuk | bocht | naast de kist |
+|---|---|---|---|
+| legt overal een **belt** | hoog | hoog | **nul** |
+| legt overal een **inserter** | hoog | **nul** | hoog |
+| **leest de cel en kiest** | hoog | hoog | hoog |
+
+Het rechte stuk is de controle: daar kan hij niet fout kiezen, alleen de
+richting moet kloppen. Zakt hij dáár in, dan is het probleem niet
+belt-versus-inserter maar iets anders.
 
 ### Verder dan B.013 💡
 

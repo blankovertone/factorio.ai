@@ -7,6 +7,140 @@ Werklog per dag. Nieuwste bovenaan.
 
 ---
 
+## 2026-08-07 — Sessie 8: eerste echte training, en de ladder ingekort
+
+### Work completed
+- **B.001 getraind, 3 seeds** — `frac_nonzero` **1,000 ± 0,000** tegen een
+  vloer van 1,03 %. SC1 staat weer, nu op v3 mét palette (F19). Runmap
+  `2026-08-07-B.001-v3-palette`, gewichten op de share
+- **De wereldruimte per task geteld** (F20) na Koens observatie dat de tasks
+  "quasi elke keer hetzelfde" zijn. Hij had gelijk: vier tasks hadden **één**
+  wereld, de "variabele" tasks **81**, en de twee breedste 645
+- **B.004, B.006, B.010 uit de ladder** (DEC-19). Eén wereld betekent dat drie
+  seeds alleen de netwerkinitialisatie meten. Hun component blijft gedekt door
+  B.005, B.007 en B.011. Ze staan nog in `TASKS`, want er hangen metingen aan
+- **De kolommen los** (DEC-20): ertsveld op kolom 0–6, kist op 5–11 in plaats
+  van vast op 1 en 10. Alle geldige combinaties in één tabel (`OPZETTEN`,
+  2 268 stuks) waar een task uniform uit trekt. `_keten()` bouwt het
+  horizontale stuk nu met een masker — met variabele kolommen is dat niet in
+  elke wereld even lang
+- `seed_streams()` pint de random-stroom nu op `sorted(TASKS)` in plaats van
+  op `CURRICULUM`. Zonder die wijziging had het inkorten van de ladder
+  stilletjes elke floor van F18 op een andere stroom gezet
+- **SC2 herschreven** (DEC-18, Koens beslissing om geen koude runs meer te
+  draaien) en het doelwit verschoven van B.004 naar B.013
+
+### Environment & installations
+Geen.
+
+### Meetresultaten
+**F19** (SC1 op v3), **F20** (wereldruimte per task), **F21** (28× meer
+werelden, vloer blijft staan) in [`docs/FINDINGS.md`](../docs/FINDINGS.md).
+
+Het zwaarste cijfer: **de vloer verandert niet door meer variatie.** B.007,
+B.008, B.009 en B.011 hebben 28× zoveel werelden en een vloer die binnen de
+ruis gelijk blijft. Memoriseren wordt onmogelijk zonder dat starten moeilijker
+wordt — dat was de open vraag bij het voorstel.
+
+Onverwacht: **B.005 kwam los van exact nul** (0 → 0,415 %). Met variabele
+kolommen kan de keten kort zijn, en dan is er één belttegel nodig in plaats
+van vijf. Eén task minder die van warm start afhangt.
+
+### Decisions made
+- **DEC-18** — geen koude runs meer; transfer bewijs je met bereikbaarheid
+- **DEC-19** — tasks met één wereld horen niet in de ladder
+- **DEC-20** — de kolommen variëren mee
+
+### Blockers / issues
+- **B.003 ging van 1,226 % naar 1,621 %** en dat is onverklaard. Zelfde
+  richting als de B.008-sprong die sinds F15 open staat; vermoedelijk
+  ketenlengte, niet gemeten
+- `illegal_rate` blijft 0,21–0,27 in de B.001-run. Ongewijzigd sinds F10
+- B.003 t/m B.013 wachten nog steeds op Koens oordeel (thema C) — en de
+  traces zijn sinds DEC-20 verouderd, die moeten opnieuw
+
+### Vervolg dezelfde dag — B.002 getraind, en het loopt vast
+
+- **B.002 warm gestart vanaf B.001: 0,670 ± 0,092** tegen een vloer van
+  1,37 % en een plafond van 1,000. Hypothese was ≥ 0,95, dus **verworpen**
+- **De warm start werkt wel**: de eerste iteratie staat al op 0,17–0,21,
+  precies de 16,4 % die F17.2 mat voor de ongetrainde overdracht
+- **Uitgesplitst per gatpositie is het beeld hard** (F22): de policy kent 3,
+  3 en 4 van de 5 posities en scoort 0,000 op de rest — onder de random
+  vloer. Hij zoekt niet, hij kent antwoorden. De 3/5, 3/5, 4/5 komen exact
+  overeen met de trainingsscores, dus twee onafhankelijke metingen zeggen
+  hetzelfde
+- **De oorzaak is architectureel, niet een hyperparameter.** De actor-head is
+  één FC-laag van 9216 → 2162 en leert per positie een apart pad. Vijf
+  posities lukken al niet; B.003 heeft er 10 603. De gefactoriseerde head uit
+  `ARCHITECTURE.md` §Actie is daarmee geen fase-2-optimalisatie meer maar de
+  voorwaarde om verder te komen
+- `q9_gap.py` (E.001) bleek verouderd: zoekt `checkpoint-v2.pt` en gaten op
+  x = 2–7, terwijl de belt nu op x = 4–8 ligt. De meting is apart gedaan
+
+### Vervolg — de klaar-bonus, en twee dingen die eronder vandaan kwamen
+
+Koens vraag: gebruikt de agent zijn zes beurten altijd op, of stopt hij als
+het af is? Gemeten: **hij zegt nooit klaar en strooit belts door het veld** —
+gat gedicht in beurt 1, daarna vijf beurten rommel. `KLAAR` is namelijk een
+**gedomineerde actie**: nul opbrengst, net als een nutteloze plaatsing, maar
+hij sluit alle latere zetten uit.
+
+- **Klaar-bonus gebouwd** (`env.klaar_bonus`, default 0 = uit):
+  `bonus × (build_steps − beurt) / (build_steps − 1)`, en **alleen als er
+  geproduceerd is**. Die voorwaarde is wat het ongevaarlijk maakt: zonder
+  haar is meteen stoppen op een task met 1 % vloer lucratiever dan proberen
+- **E.002 mislukt** (F25): `klaar_rate` bleef exact 0. Niet de bonus was te
+  klein — de warm start had P(KLAAR) op **2,8 × 10⁻¹⁰** gedrukt, dus de actie
+  werd nooit gesampled. Inzicht: het palette-masker *beschermt* ongebruikte
+  acties (geen gradient), terwijl `KLAAR` altijd mocht en daarom actief
+  vermorzeld werd
+- **E.003 werkt** (Koens idee: de bonus vanaf B.001 introduceren, dan is de
+  policy nog bijna uniform). `klaar_rate` 0,998 / **0,000** / 1,000 en
+  `klaar_beurt` 2,41 / — / 2,14. Twee van drie seeds; seed 1 vindt de actie
+  nooit. `frac_nonzero` blijft 0,996–1,000, dus de hoofdtaak lijdt er niet
+  onder
+- **F26 — runs zijn niet reproduceerbaar.** Twee runs met identieke task,
+  seed, budget, warm start én reward gaven 0,9883 en 0,6230. CUDA-
+  nondeterminisme. Dit raakt élke vergelijking die we vandaag gedaan hebben;
+  `torch.use_deterministic_algorithms` staat op de todo
+- **`illegal_rate` was vervuild** en is gerepareerd: wie klaar zegt kan niets
+  meer fout doen, dus de metriek daalde door stoppen in plaats van door beter
+  plaatsen. Noemer is nu `mocht_plaatsen`
+
+### Afloop — de klaar-bonus werkt, en de meetlat is bijgesteld
+
+Alle eerdere runs verwijderd (ook van de share) en opnieuw begonnen met de
+bonus vanaf B.001, zoals Koen voorstelde.
+
+| Run | Uitkomst |
+|---|---|
+| **B.001, 400k, bonus** | `klaar_rate` **3 van 3 seeds**, `klaar_beurt` **2,01/2,01/2,00** = het minimum. `frac_nonzero` 0,998 (F27) |
+| B.002, 500k, bonus, warm | 11/15 posities · klaar overgeërfd op 0,99 bij iteratie 1 (F28) |
+| B.002, 500k, controle | 12/15 posities · `klaar_rate` 0,00 — zonder bonus verdwijnt het gedrag (F29) |
+| **B.002, 1M, bonus** | **14/15 posities**, gelijk aan zónder bonus. `klaar_rate` 0,81/1,00/0,99, `klaar_beurt` 2,00 (F30) |
+
+- **De bonus kost geen eindkwaliteit** en levert een gedrag op dat *perfect*
+  met succes correleert: vijftien cellen in de per-positie-tabel, vijftien
+  keer dezelfde waarde in de score-rij en de klaar-rij. Seed 0 kent x = 4 niet
+  en zwijgt daar als enige
+- **Koens E.004-diagnose klopte** (overerven → afleren → leren, alle drie de
+  seeds), maar de voorgestelde remedie grijpt niet aan: de opbrengst op B.002
+  is `[0]` of `26`, ook met `settle_ticks=0`. Proportioneel = drempel
+- **`frac_nonzero` op B.002 is een telling, geen schaal** (F29): zes mogelijke
+  waarden, één positie = 0,2. Dat verklaart F26 achteraf — die "ruis" was
+  5-van-5 tegen 3-van-5. `scripts/b002_per_gat.py` rapporteert nu per positie
+
+### Next steps
+- [ ] **`torch.use_deterministic_algorithms(True)`** en meten wat het kost.
+      Zolang dit uitstaat is een verschil kleiner dan twee posities niet toe
+      te schrijven
+- [ ] **DEC voor de klaar-bonus** als standaard (voorstel ligt er, F27/F30)
+- [ ] Traces zijn vernieuwd; Koen kan de nieuwe tasks nakijken (thema C)
+- [ ] B.003 — 10 603 werelden, de eerste task waar memoriseren niet kan
+
+---
+
 ## 2026-08-07 — Sessie 7: het palette
 
 ### Work completed

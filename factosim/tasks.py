@@ -136,7 +136,8 @@ _base_line = ertsketen
 # enkele loop over N. De truc is dat het verticale stuk van de keten met een
 # masker over alle rijen wordt uitgedrukt in plaats van met een loop.
 
-def _keten(rij_drill, rij_kist, hoogte, kol_erts=KOL_ERTS, kol_kist=KOL_KIST):
+def _keten(rij_drill, rij_kist, hoogte, kol_erts=KOL_ERTS, kol_kist=KOL_KIST,
+           breedte=None):
     """De volledige keten per wereld, als platte arrays.
 
     De vorm ligt vast: drill op het ertsveld, meteen omhoog of omlaag naar de
@@ -144,8 +145,10 @@ def _keten(rij_drill, rij_kist, hoogte, kol_erts=KOL_ERTS, kol_kist=KOL_KIST):
     op dezelfde rij, dan valt het verticale stuk vanzelf weg en houd je een
     rechte lijn over -- dat is precies de vaste opzet van B.001.
 
-    Het aantal belts is daarmee **niet constant**: het hangt af van hoe ver
-    de rijen uit elkaar liggen.
+    **Alle vier de coordinaten mogen per wereld verschillen** -- ook de
+    kolommen (DEC-20). Daardoor is noch het aantal belts noch de lengte van
+    het horizontale stuk constant, en gaan beide stukken via een masker in
+    plaats van via `np.tile`. Scalars mogen ook: die broadcasten gewoon.
 
     `rij_drill` is de rij waar de drill zijn erts **aflevert**, niet waar zijn
     anker staat. Bij een 3x3-drill ligt dat anker een rij hoger en drie
@@ -157,6 +160,9 @@ def _keten(rij_drill, rij_kist, hoogte, kol_erts=KOL_ERTS, kol_kist=KOL_KIST):
     """
     n = len(rij_drill)
     env = np.arange(n)
+    kol_erts = np.broadcast_to(np.asarray(kol_erts), (n,))
+    kol_kist = np.broadcast_to(np.asarray(kol_kist), (n,))
+    breedte = breedte if breedte is not None else int(kol_kist.max()) + 1
     kol_bocht = kol_erts + DRILL_W    # de drill duwt hierheen
     kol_ins = kol_kist - 1
     y_anker = rij_drill - DRILL_H // 2
@@ -174,10 +180,12 @@ def _keten(rij_drill, rij_kist, hoogte, kol_erts=KOL_ERTS, kol_kist=KOL_KIST):
     d_v = np.where(omlaag[e_v], ZUID, NOORD)
     d_v = np.where(y_v == rij_kist[e_v], OOST, d_v)
 
-    # -- het horizontale stuk op de kistrij
-    xs_h = np.arange(kol_bocht + 1, kol_ins)
-    e_h = np.repeat(env, len(xs_h))
-    x_h = np.tile(xs_h, n)
+    # -- het horizontale stuk op de kistrij: van de bocht tot de inserter.
+    #    Zelfde masker-truc als hierboven, want met variabele kolommen is dit
+    #    stuk niet in elke wereld even lang.
+    kandidaat_x = np.arange(breedte)[None, :]
+    e_h, x_h = np.nonzero((kandidaat_x > kol_bocht[:, None])
+                          & (kandidaat_x < kol_ins[:, None]))
     y_h = rij_kist[e_h]
 
     return (
@@ -185,8 +193,8 @@ def _keten(rij_drill, rij_kist, hoogte, kol_erts=KOL_ERTS, kol_kist=KOL_KIST):
                         env,        env]),
         np.concatenate([y_anker,    y_v,                    y_h,
                         rij_kist,   rij_kist]),
-        np.concatenate([np.full(n, kol_erts), np.full(len(y_v), kol_bocht), x_h,
-                        np.full(n, kol_ins), np.full(n, kol_kist)]),
+        np.concatenate([kol_erts,   kol_bocht[e_v],         x_h,
+                        kol_ins,    kol_kist]),
         np.concatenate([np.full(n, DRILL, np.int8),
                         np.full(len(y_v), BELT, np.int8),
                         np.full(len(x_h), BELT, np.int8),
@@ -195,6 +203,52 @@ def _keten(rij_drill, rij_kist, hoogte, kol_erts=KOL_ERTS, kol_kist=KOL_KIST):
         np.concatenate([np.full(n, OOST), d_v, np.full(len(x_h), OOST),
                         np.full(n, OOST), np.full(n, OOST)]),
     )
+
+
+def geldige_opzetten(hoogte=12, breedte=12, rijen=RIJEN_VARIABEL):
+    """Alle `(rij_drill, kol_erts, rij_kist, kol_kist)` die geometrisch passen.
+
+    Eén keer opgebouwd en daarna alleen nog uit getrokken. Dat is bewust:
+    uniform trekken uit een lijst van geldige opzetten is eenvoudiger te
+    begrijpen én te testen dan vier afhankelijke trekkingen achter elkaar,
+    waarbij de tweede moet weten wat de eerste opleverde.
+
+    De voorwaarden zijn de geometrie en niets anders:
+
+    - de 3x3-drill verankert op `(rij_drill - 1, kol_erts)` en moet volledig
+      op het bord passen
+    - het 2x2-ertsveld ligt op `(rij_drill .. +1, kol_erts .. +1)`
+    - de uitvoertegel van de drill is `kol_erts + 3`
+    - inserter op `kol_kist - 1`, kist op `kol_kist`
+    - er moet **minstens één belttegel** tussen de uitvoertegel en de inserter
+      passen -- anders raakt de drill de inserter direct en test de task iets
+      anders dan hij zegt
+
+    Met de kolommen los levert dit er 2 268 op tegen 81 toen alleen de rijen
+    varieerden (F20, DEC-20).
+    """
+    uit = []
+    for rd in rijen:
+        if rd - 1 < 0 or rd + 1 >= hoogte:          # drill 3x3 + erts 2x2
+            continue
+        for ke in range(0, breedte - 2):            # drill 3 kolommen breed
+            for rk in rijen:
+                if not (0 <= rk < hoogte):
+                    continue
+                for kk in range(ke + 5, breedte):   # >=1 belt tussen uit en ins
+                    uit.append((rd, ke, rk, kk))
+    return np.array(uit, np.int64)
+
+
+OPZETTEN = geldige_opzetten()
+
+# De vaste opzet als index, zodat `variabel=False` dezelfde weg loopt als de
+# rest in plaats van een aparte tak te zijn.
+VASTE_OPZET = np.array([[RIJ_VAST, KOL_ERTS, RIJ_VAST, KOL_KIST]], np.int64)
+
+# Alleen het ertsveld verspringt: de kist blijft waar hij was.
+OPZETTEN_ERTS = OPZETTEN[(OPZETTEN[:, 2] == RIJ_VAST)
+                         & (OPZETTEN[:, 3] == KOL_KIST)]
 
 
 def _plaats(sim, env, y, x, ent, dirs):
@@ -330,7 +384,8 @@ def _task(weglaten, aantal="een", variabel=False, extra=(), budget=6, **task_kw)
     - `weglaten`  welke entiteitstypes de agent zelf moet plaatsen
     - `aantal`    "een" (één willekeurige daarvan) of "alle"
     - `variabel`  False = alles op zijn vaste plek · "erts" = alleen het
-                  ertsveld verspringt · True = ertsveld én kist verspringen
+                  ertsveld verspringt · True = ertsveld én kist verspringen,
+                  **in rij én kolom** (DEC-20)
     - `extra`     types die er bovenop áltijd volledig ontbreken (voor de mix)
 
     **Het palette volgt hieruit**, het wordt niet apart ingesteld: wat de task
@@ -345,16 +400,21 @@ def _task(weglaten, aantal="een", variabel=False, extra=(), budget=6, **task_kw)
     """
     task_kw.setdefault("palette", frozenset(weglaten) | frozenset(extra))
     def prebuild(e):
-        n, H = e.sim.N, e.cfg.height
+        n, H, W = e.sim.N, e.cfg.height, e.cfg.width
         rng = e.sim.rng
 
-        rij_d = (rng.choice(RIJEN_VARIABEL, size=n) if variabel
-                 else np.full(n, RIJ_VAST))
-        rij_k = (rng.choice(RIJEN_VARIABEL, size=n) if variabel is True
-                 else np.full(n, RIJ_VAST))
+        # Trek een hele opzet in één keer uit de tabel met geldige combinaties.
+        # Per as apart trekken zou opzetten kunnen opleveren waar de keten niet
+        # in past -- de kist links van de drill, bijvoorbeeld.
+        tabel = (OPZETTEN if variabel is True
+                 else OPZETTEN_ERTS if variabel == "erts"
+                 else VASTE_OPZET)
+        keuze = tabel[rng.integers(0, len(tabel), size=n)]
+        rij_d, kol_e, rij_k, kol_k = (keuze[:, 0], keuze[:, 1],
+                                      keuze[:, 2], keuze[:, 3])
 
-        _zet_erts(e.sim, rij_d)
-        env, y, x, ent, d = _keten(rij_d, rij_k, H)
+        _zet_erts(e.sim, rij_d, kol_e)
+        env, y, x, ent, d = _keten(rij_d, rij_k, H, kol_e, kol_k, W)
 
         # -- wat laten we weg? --------------------------------------------
         kandidaat = np.isin(ent, list(weglaten))
@@ -376,6 +436,7 @@ def _task(weglaten, aantal="een", variabel=False, extra=(), budget=6, **task_kw)
         (e.doel_y, e.doel_x, e.doel_ent, e.doel_dir,
          e.doel_geldig) = _groepeer(n, env, y, x, ent, d)
         e.rij_drill, e.rij_kist = rij_d, rij_k
+        e.kol_erts, e.kol_kist = kol_e, kol_k
 
     return Task(prebuild, budget=budget, doelplan=True, target_item=ORE, **task_kw)
 
@@ -385,6 +446,82 @@ def _task_factory(**opties):
         return _task(cfg=cfg or Config(height=12, width=12,
                                         ore_patch=ORE_PATCH), **opties, **kw)
     return maak
+
+
+# --------------------------------------------------- belt of inserter (B.014)
+
+# De drie soorten gaten, met wat er werkt. Gemeten 2026-08-07, en de task is
+# zinloos zodra dit niet meer klopt -- er staat een test op.
+GAT_RECHT, GAT_BOCHT, GAT_KIST = 0, 1, 2
+GAT_NAAM = {GAT_RECHT: "recht stuk", GAT_BOCHT: "de bocht",
+            GAT_KIST: "naast de kist"}
+
+# Alleen opzetten met een echte bocht: ligt de kist op de rij van de drill,
+# dan is er geen hoek en bestaat de categorie GAT_BOCHT niet.
+OPZETTEN_BOCHT = OPZETTEN[OPZETTEN[:, 0] != OPZETTEN[:, 2]]
+
+
+def b014(cfg=None, budget=6, **kw):
+    """B.014 -- belt of inserter? De bocht en de kist verraden het.
+
+    De agent krijgt **beide** stukken in zijn palette en één ontbrekend stuk.
+    Wat daar werkt hangt af van wáár het gat ligt (gemeten, zie de test):
+
+    | gat            | belt | inserter |
+    |----------------|------|----------|
+    | recht stuk     | ja   | ja       |
+    | de bocht       | ja   | **nee**  |
+    | naast de kist  | **nee** | ja    |
+
+    Een inserter verplaatst 180 graden -- oost<>west of noord<>zuid -- van
+    belt naar belt of van belt naar kist. Hij kan dus geen hoek om, en een
+    belt kan geen kist vullen.
+
+    De drie soorten komen even vaak voor, en `e.gat_soort` bewaart per wereld
+    welke het is. **De uitkomst van deze task is drie getallen, geen één:**
+    scoort hij hoog op recht + bocht maar nul naast de kist, dan legt hij
+    overal een belt; andersom overal een inserter. Alleen alle drie hoog
+    betekent dat hij de cel leest.
+    """
+    kw.setdefault("palette", {BELT, INSERTER})
+
+    def prebuild(e):
+        n, H, W = e.sim.N, e.cfg.height, e.cfg.width
+        rng = e.sim.rng
+
+        keuze = OPZETTEN_BOCHT[rng.integers(0, len(OPZETTEN_BOCHT), size=n)]
+        rij_d, kol_e, rij_k, kol_k = (keuze[:, 0], keuze[:, 1],
+                                      keuze[:, 2], keuze[:, 3])
+        _zet_erts(e.sim, rij_d, kol_e)
+        env, y, x, ent, d = _keten(rij_d, rij_k, H, kol_e, kol_k, W)
+
+        # -- de drie soorten posities in de keten --------------------------
+        kol_bocht = kol_e + DRILL_W
+        is_bocht = ((ent == BELT) & (y == rij_k[env]) & (x == kol_bocht[env]))
+        is_kist = ent == INSERTER            # de cel die de kist bedient
+        is_recht = (ent == BELT) & ~is_bocht
+
+        # -- per wereld een soort, en daarbinnen een cel -------------------
+        soort = rng.integers(0, 3, size=n)
+        kandidaat = (((soort[env] == GAT_RECHT) & is_recht)
+                     | ((soort[env] == GAT_BOCHT) & is_bocht)
+                     | ((soort[env] == GAT_KIST) & is_kist))
+        sleutel = np.where(kandidaat, rng.random(len(ent)), np.inf)
+        best = np.full(n, np.inf)
+        np.minimum.at(best, env, sleutel)
+        weg = kandidaat & (sleutel == best[env])
+
+        _plaats(e.sim, env[~weg], y[~weg], x[~weg], ent[~weg], d[~weg])
+
+        (e.doel_y, e.doel_x, e.doel_ent, e.doel_dir,
+         e.doel_geldig) = _groepeer(n, env, y, x, ent, d)
+        e.rij_drill, e.rij_kist = rij_d, rij_k
+        e.kol_erts, e.kol_kist = kol_e, kol_k
+        e.gat_soort = soort
+
+    return Task(prebuild, budget=budget, doelplan=True, target_item=ORE,
+                cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
+                **kw)
 
 
 # Wat elke task vraagt en waarom: docs/CURRICULUM.md.
@@ -408,12 +545,23 @@ TASKS = {
     "B.001": b001, "B.002": b002, "B.003": b003, "B.004": b004,
     "B.005": b005, "B.006": b006, "B.007": b007, "B.008": b008,
     "B.009": b009, "B.010": b010, "B.011": b011, "B.012": b012,
-    "B.013": b013,
+    "B.013": b013, "B.014": b014,
 }
 
 # De volgorde waarin getraind wordt. Elke task voegt precies één ding toe
 # ten opzichte van de vorige; loopt er een mis, dan is toewijsbaar welke.
-CURRICULUM = [f"B.{i:03d}" for i in range(1, 14)]
+#
+# B.004, B.006 en B.010 staan er NIET in (DEC-19): die hebben elk exact één
+# wereld (F20), dus drie seeds meten daar alleen de netwerkinitialisatie en
+# een policy kan er niets anders leren dan een coördinaat. Hun component
+# wordt gedekt door de variabele tegenhanger -- B.005, B.007 en B.011.
+# Ze blijven wel in TASKS staan: er hangen metingen aan (F13, F15, F18) en
+# die moeten reproduceerbaar blijven.
+CURRICULUM = ["B.001", "B.002", "B.003", "B.005", "B.007",
+              "B.008", "B.009", "B.011", "B.012", "B.013", "B.014"]
+
+# Buiten de ladder gehouden, met de reden in DEC-19.
+VAST_EN_VERVALLEN = ["B.004", "B.006", "B.010"]
 
 
 def make(name, cfg=None, **kw):

@@ -92,6 +92,111 @@ entiteiten in `sim.py`, ertsveld naar 3×3, en SC1 opnieuw meten.
 
 ## BESLISSINGEN
 
+### DEC-20 · 2026-08-07 · De kolommen variëren mee: 81 → 2 268 opzetten
+
+**Beslissing (Koen):** bij een variabele opzet verspringen niet alleen de
+**rijen** van drill en kist, maar ook hun **kolommen**. Het ertsveld kan op
+kolom 0–6 staan in plaats van altijd 1, de kist op 5–11 in plaats van altijd
+10.
+
+**Rationale:**
+- Koen: *"ik denk dat er veel meer variatie in de seeds moet komen, ze zijn
+  quasi elke keer hetzelfde."* Gemeten in [F20](../docs/FINDINGS.md) en hij
+  had gelijk: de "variabele" tasks hadden **81** werelden, omdat alleen de
+  rijen varieerden. Een netwerk met 19,96 M parameters leert die tabel uit
+  het hoofd; dan toont een hoge score generalisatie noch zoekgedrag.
+- Twee constanten (`KOL_ERTS`, `KOL_KIST`) waren de enige reden dat de ruimte
+  zo klein was. De keten hield zijn vorm al — drill → belt → bocht → belt →
+  inserter → kist — dus het doelplan blijft eenduidig en `ScriptedAgent`
+  hoefde niet te veranderen.
+
+**Uitvoering.** Alle geldige combinaties staan in één tabel (`OPZETTEN`,
+opgebouwd door `geldige_opzetten()`), en een task trekt daar uniform uit. Per
+as apart trekken zou opzetten opleveren waar de keten niet in past — de kist
+links van de drill bijvoorbeeld. `_keten()` bouwt het horizontale stuk nu met
+een masker in plaats van `np.tile`, want met variabele kolommen is dat stuk
+niet in elke wereld even lang.
+
+**Gemeten effect** ([F21](../docs/FINDINGS.md)):
+
+| Task | Werelden vóór | Werelden na |
+|---|---|---|
+| B.003, B.013 | 645 | **10 603+** |
+| B.005, B.007, B.009, B.011 | 81 | **2 268** |
+| B.008 | 9 | **54** |
+
+**Wat níét verandert:** B.001, B.002 en B.012 houden hun vaste opzet — die
+staan op een andere as (B.001 is de instap, B.002 varieert de gatpositie).
+
+**Gevolg:**
+- De floors van B.003, B.005, B.007, B.008, B.009, B.011 en B.013 uit F18
+  vervallen en zijn opnieuw gemeten
+- Twee tests in `test_env.py` namen aan dat het erts op kolom 1 ligt; die
+  toetsen nu tegen `env.kol_erts`. De wereld is veranderd, niet de
+  implementatie stuk
+
+### DEC-19 · 2026-08-07 · Tasks met één wereld horen niet in de ladder
+
+**Beslissing (Koen):** B.004, B.006 en B.010 gaan uit `CURRICULUM`. Ze blijven
+in `TASKS` staan, want er hangen metingen aan (F13, F15, F18) die
+reproduceerbaar moeten blijven.
+
+**Rationale:**
+- Gemeten in [F20](../docs/FINDINGS.md): deze drie hebben **exact één
+  wereld**. Alle envs in een batch zijn identiek en een reset levert niets
+  nieuws. Koens formulering: *"dat is 3× dezelfde seed, daar leren we niets
+  mee."* Drie seeds meten daar alleen de netwerkinitialisatie.
+- Een policy kan er per definitie niets anders leren dan één coördinaat —
+  dezelfde val als [F11](../docs/FINDINGS.md), een niveau hoger.
+- Er verdwijnt geen component uit de ladder: B.004 → B.005 (alle belts),
+  B.006 → B.007 (inserter), B.010 → B.011 (chest). De variabele tegenhanger
+  test hetzelfde onderdeel en is strikt informatiever.
+- **B.001 blijft** met zijn ene wereld. Dat is bewust: het is de enige plek
+  waar de random vloer signaal geeft, dus het startpunt van de hele ladder.
+  Wat B.001 aantoont is dat de leerlus werkt, niet dat er iets generaliseert.
+
+**Gevolg:**
+- Ladder: B.001 → B.002 → B.003 → B.005 → B.007 → B.008 → B.009 → B.011 →
+  B.012 → B.013 (tien in plaats van dertien)
+- **SC2 gaat naar B.013 of B.005**, niet naar B.004. Die twee hebben vloer nul
+  én echte variatie; B.004 zou "de agent kan één layout bouwen" bewijzen
+- `seed_streams()` in `baselines.py` pint de random-stroom sinds nu op
+  `sorted(TASKS)` in plaats van op `CURRICULUM` — anders had het inkorten van
+  de ladder stilletjes elke floor van F18 op een andere stroom gezet
+
+### DEC-18 · 2026-08-07 · Geen koude runs meer na B.001; transfer bewijs je met bereikbaarheid
+
+**Beslissing (Koen):** na B.001 wordt elke task **warm gestart** vanaf de
+vorige. We trainen geen from-scratch controlegroep meer naast elke warme run.
+**SC2 is daarop herschreven**: transfer is bewezen zodra de warme ketting een
+task haalt waar de random vloer exact nul is.
+
+**Rationale:**
+- Op B.004, B.005, B.012 en B.013 is de vloer **exact nul** over 20 480
+  potjes ([F18](../docs/FINDINGS.md)). Geen reward-variatie betekent geen
+  gradient; een koude run daar is geen zwakkere leerling maar een
+  wiskundige onmogelijkheid. Een controlegroep die per definitie nul scoort
+  meet niets.
+- Precies dáár moet transfer werken. De koude vergelijking kan alleen op de
+  makkelijke tasks (B.002, B.003), en daar is de uitkomst het minst
+  interessant — die zijn zelfstandig leerbaar.
+- Aankomen op een nul-vloer-task is een **sterker** bewijs dan een
+  snelheidsverschil: het is niet "sneller" maar "anders onmogelijk".
+- Het scheelt de helft van de rekentijd, maar dat is de bijvangst, niet de
+  reden.
+
+**Wat we ermee opgeven, expliciet:** we kunnen niet meer zeggen *hoeveel*
+warm start scheelt op een task die ook koud leerbaar is. Als dat getal ooit
+nodig blijkt (bijvoorbeeld om te kiezen tussen twee warm-start-strategieën),
+is het één extra run op B.002 — niet een structurele werkwijze.
+
+**Gevolg:**
+- SC2 en SC4 in [`CLAUDE.md`](../CLAUDE.md) herschreven
+- E.002 zoals oorspronkelijk bedoeld (warm versus cold op B.003) vervalt;
+  de E-lijn blijft bestaan voor metingen die geen geheugen schrijven
+- De ladder wordt één doorlopende ketting: B.001 → B.002 → B.003 → …, elke
+  stap met `--init` naar de runmap van de vorige
+
 ### DEC-17 · 2026-08-07 · Entiteiten krijgen hun echte groottes
 
 **Beslissing:** drill 3×3, assembler 3×3, furnace 2×2; belt, inserter en

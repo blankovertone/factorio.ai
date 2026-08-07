@@ -14,7 +14,7 @@ import pytest
 
 from factosim.sim import Config, BELT, CHEST, DRILL, INSERTER
 from factosim.env import FactoEnv, EERSTE_PLAATSING, KLAAR, NOOP
-from factosim.tasks import CURRICULUM, ORE_PATCH, TASKS
+from factosim.tasks import ORE_PATCH, TASKS
 from factosim.agents import ScriptedAgent
 
 
@@ -74,7 +74,7 @@ def test_palette_volgt_uit_de_task(task, verwacht):
 
 # ---------------------------------------------- de invariant die er echt toe doet
 
-@pytest.mark.parametrize("task", CURRICULUM)
+@pytest.mark.parametrize("task", sorted(TASKS))
 def test_palette_bevat_alles_wat_de_task_vraagt(task):
     """De scripted agent haalt per definitie het plafond. Kiest hij ook maar
     één actie die het masker tegenhoudt, dan is de task met dit palette
@@ -93,7 +93,7 @@ def test_palette_bevat_alles_wat_de_task_vraagt(task):
         obs, _, _, _ = env.step(acties)
 
 
-@pytest.mark.parametrize("task", CURRICULUM)
+@pytest.mark.parametrize("task", sorted(TASKS))
 def test_scripted_haalt_het_plafond_met_palette(task):
     """Sluitstuk op de vorige test: niet alleen toegestaan, maar ook nog
     steeds werkend. Een masker dat de richting eruit sloopt zou de vorige

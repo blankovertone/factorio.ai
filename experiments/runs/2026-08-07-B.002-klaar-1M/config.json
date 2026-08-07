@@ -1,0 +1,239 @@
+{
+  "task": "B.002",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "n_envs": 512,
+  "total_steps": 1000000,
+  "device": "cuda",
+  "git_hash": "40fd88f491e6272b14e0f90be557ac6a347094fc+dirty",
+  "smoke": false,
+  "env_config": {
+    "n_envs": 512,
+    "height": 12,
+    "width": 12,
+    "belt_period": 8,
+    "inserter_ticks": 18,
+    "drill_ticks": 30,
+    "furnace_ticks": 48,
+    "assembler_ticks": 15,
+    "machine_out_cap": 8,
+    "machine_in_cap": 8,
+    "furnace_recipe": [
+      1,
+      1,
+      2
+    ],
+    "assembler_recipe": [
+      2,
+      2,
+      3
+    ],
+    "seed": 0,
+    "ore_patch": [
+      7,
+      1,
+      2,
+      2
+    ]
+  },
+  "env_params": {
+    "build_steps": 6,
+    "ticks_per_step": 40,
+    "settle_ticks": 600,
+    "first_item_bonus": 5.0,
+    "illegal_penalty": 0.05,
+    "klaar_bonus": 3.0,
+    "palette": {
+      "types": [
+        "belt"
+      ],
+      "build_actions": 576,
+      "n_actions": 2162
+    }
+  },
+  "baselines": {
+    "random": {
+      "frac_nonzero": 0.013671875,
+      "mean_produced": 0.355224609375
+    },
+    "scripted": {
+      "frac_nonzero": 1.0,
+      "mean_produced": 26.0
+    }
+  },
+  "runs": [
+    {
+      "seed": 0,
+      "config": {
+        "total_steps": 1000000,
+        "num_steps": 0,
+        "lr": 0.00025,
+        "anneal_lr": true,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "update_epochs": 4,
+        "num_minibatches": 4,
+        "clip_coef": 0.2,
+        "ent_coef": 0.01,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "norm_adv": true,
+        "target_kl": 0.0,
+        "channels": [
+          32,
+          64
+        ],
+        "policy_seed": 0
+      },
+      "final_eval": {
+        "sampled": {
+          "frac_nonzero": 0.806640625,
+          "mean_produced": 20.97265625
+        },
+        "greedy": {
+          "frac_nonzero": 0.800048828125,
+          "mean_produced": 20.80126953125
+        }
+      },
+      "init": {
+        "pad": "\\\\192.168.0.175\\home\\sim_telemetry_data\\factosim\\checkpoints\\2026-08-07-B.001-klaar-400k\\seed0\\checkpoint.pt",
+        "task": "B.001",
+        "seed": 0
+      },
+      "last_iteration": {
+        "iteration": 325,
+        "global_step": 998400,
+        "mean_reward": 26.545021057128906,
+        "frac_nonzero": 0.794921875,
+        "entropy": 3.1246440410614014,
+        "illegal_rate": 0.09450171821305842,
+        "klaar_rate": 0.810546875,
+        "klaar_beurt": 2.0,
+        "policy_loss": -0.0003449221549089998,
+        "value_loss": 0.012412773445248604,
+        "approx_kl": 2.6548902951617492e-06,
+        "clipfrac": 0.0,
+        "explained_var": 0.9997802255350646,
+        "lr": 7.692307692307721e-07,
+        "early_stop_kl": 0
+      }
+    },
+    {
+      "seed": 1,
+      "config": {
+        "total_steps": 1000000,
+        "num_steps": 0,
+        "lr": 0.00025,
+        "anneal_lr": true,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "update_epochs": 4,
+        "num_minibatches": 4,
+        "clip_coef": 0.2,
+        "ent_coef": 0.01,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "norm_adv": true,
+        "target_kl": 0.0,
+        "channels": [
+          32,
+          64
+        ],
+        "policy_seed": 1
+      },
+      "final_eval": {
+        "sampled": {
+          "frac_nonzero": 0.998779296875,
+          "mean_produced": 25.96826171875
+        },
+        "greedy": {
+          "frac_nonzero": 1.0,
+          "mean_produced": 26.0
+        }
+      },
+      "init": {
+        "pad": "\\\\192.168.0.175\\home\\sim_telemetry_data\\factosim\\checkpoints\\2026-08-07-B.001-klaar-400k\\seed1\\checkpoint.pt",
+        "task": "B.001",
+        "seed": 1
+      },
+      "last_iteration": {
+        "iteration": 325,
+        "global_step": 998400,
+        "mean_reward": 33.38994598388672,
+        "frac_nonzero": 1.0,
+        "entropy": 2.56707763671875,
+        "illegal_rate": 0.09621465773809523,
+        "klaar_rate": 1.0,
+        "klaar_beurt": 2.015625,
+        "policy_loss": -0.0006893724203109741,
+        "value_loss": 0.02066124603152275,
+        "approx_kl": 1.5193596482276917e-05,
+        "clipfrac": 0.0,
+        "explained_var": 0.9976982959783791,
+        "lr": 7.692307692307721e-07,
+        "early_stop_kl": 0
+      }
+    },
+    {
+      "seed": 2,
+      "config": {
+        "total_steps": 1000000,
+        "num_steps": 0,
+        "lr": 0.00025,
+        "anneal_lr": true,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "update_epochs": 4,
+        "num_minibatches": 4,
+        "clip_coef": 0.2,
+        "ent_coef": 0.01,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "norm_adv": true,
+        "target_kl": 0.0,
+        "channels": [
+          32,
+          64
+        ],
+        "policy_seed": 2
+      },
+      "final_eval": {
+        "sampled": {
+          "frac_nonzero": 0.99951171875,
+          "mean_produced": 25.9873046875
+        },
+        "greedy": {
+          "frac_nonzero": 1.0,
+          "mean_produced": 26.0
+        }
+      },
+      "init": {
+        "pad": "\\\\192.168.0.175\\home\\sim_telemetry_data\\factosim\\checkpoints\\2026-08-07-B.001-klaar-400k\\seed2\\checkpoint.pt",
+        "task": "B.001",
+        "seed": 2
+      },
+      "last_iteration": {
+        "iteration": 325,
+        "global_step": 998400,
+        "mean_reward": 33.37812805175781,
+        "frac_nonzero": 1.0,
+        "entropy": 2.4149880409240723,
+        "illegal_rate": 0.1130642361111111,
+        "klaar_rate": 0.994140625,
+        "klaar_beurt": 2.011787819253438,
+        "policy_loss": -0.0020541641861200333,
+        "value_loss": 0.010477638803422451,
+        "approx_kl": 5.3155701607465744e-05,
+        "clipfrac": 0.0,
+        "explained_var": 0.9958818670881122,
+        "lr": 7.692307692307721e-07,
+        "early_stop_kl": 0
+      }
+    }
+  ],
+  "frac_nonzero_mean": 0.9349772135416666,
+  "frac_nonzero_std": 0.09074816464383005
+}

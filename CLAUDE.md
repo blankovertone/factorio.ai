@@ -74,14 +74,21 @@ startpositie naar een eindpositie te komen? Niets meer.
 - Publieke release met game-assets (sprites zijn auteursrechtelijk)
 
 ### Success criteria
-- [ ] SC1 — PPO leert t1 (gat in de belt dichten) betrouwbaar boven de
-      random baseline van 0,31%
-- [ ] SC2 — Transfer werkt: policy van t1 leert t2 sneller dan from scratch
+- [ ] SC1 — PPO leert B.001 (gat in de belt dichten) betrouwbaar boven de
+      random vloer, over minstens 3 seeds. Vloer en plafond: `docs/FINDINGS.md`
+- [ ] SC2 — **Transfer werkt: de warme ketting bereikt een task waar de
+      random vloer exact nul is.** Dat is B.004, B.005, B.012 of B.013 —
+      daar leert een policy from scratch per definitie niets (geen
+      reward-variatie, geen gradient), dus aankomen ís het bewijs
 - [ ] SC3 — Een geleerde layout exporteert naar een blueprint die in het
       echte spel daadwerkelijk items produceert
-- [ ] SC4 — t4 (leeg grid) wordt opgelost door een policy die t1–t3 heeft
-      doorlopen
+- [ ] SC4 — De hele ladder B.001 → B.013 doorlopen met één doorgegeven policy
 - [ ] SC5 — **Een raket gelanceerd in Factorio 1.1 door de agent**
+
+> **SC2 was:** *"policy van t1 leert t2 sneller dan from scratch"* — een
+> snelheidsvergelijking met een koude run. Vervangen op 2026-08-07
+> (DEC-18): op de tasks waar transfer moet werken kán geen koude
+> controlegroep bestaan, dus die vergelijking meet niets waar het ertoe doet.
 
 ---
 

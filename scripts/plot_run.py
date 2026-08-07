@@ -47,6 +47,10 @@ PANELS = [
      "↑ boven 0, richting 1"),
     ("value_loss", "value_loss", "hoe ver de criticus ernaast zit",
      "↓ lager is beter"),
+    ("klaar_rate", "klaar_rate", "aandeel werelden dat zegt klaar te zijn",
+     "hoort mee te lopen met frac_nonzero"),
+    ("klaar_beurt", "klaar_beurt", "in wélke beurt hij dat zegt",
+     "↓ tot de laatste nodige zet, niet eerder"),
 ]
 
 
@@ -147,17 +151,41 @@ def draw_baselines(ax, cfg, xmax, thr):
                     ha="left", va="bottom", fontsize=7, color=BASE_COLOR)
 
 
+def heeft_data(col, seeds):
+    """Bestaat de kolom én staat er iets in?
+
+    Twee gevallen die allebei geen paneel verdienen: een run van vóór de
+    klaar-bonus mist de kolom, en een run waarin geen enkele wereld `klaar`
+    zegt heeft een `klaar_beurt` die volledig nan is. Een leeg vak in de
+    plaat leest als een meting die mislukt is, en dat is iets anders dan
+    gedrag dat niet voorkwam.
+    """
+    for _, m in seeds:
+        v = m.get(col)
+        if v is not None and len(v) and not np.all(np.isnan(v)):
+            return True
+    return False
+
+
 def plot(run_dir: Path, out_path: Path):
     seeds, cfg = load_run(run_dir)
     if not seeds:
         sys.exit(f"geen seed*/metrics.csv gevonden in {run_dir}")
 
-    fig, axes = plt.subplots(2, 3, figsize=(15, 8.5), constrained_layout=True)
+    # Twee vaste rijen, breedte volgt het aantal panelen. Zo houdt een oude
+    # run zijn vertrouwde 2x3 en groeit een run mét klaar-kolommen naar 2x4.
+    panelen = [p for p in PANELS if heeft_data(p[0], seeds)]
+    ncols = int(np.ceil(len(panelen) / 2))
+    fig, axes = plt.subplots(2, ncols, figsize=(5 * ncols, 8.5),
+                             constrained_layout=True)
+    for leeg in axes.flat[len(panelen):]:
+        leeg.set_visible(False)
+
     xmax = max(float(m["global_step"][-1]) for _, m in seeds)
     thr = learn_threshold(cfg)
     learned = [learn_step(m, thr) for _, m in seeds]
 
-    for idx, (ax, (col, title, sub, richting)) in enumerate(zip(axes.flat, PANELS)):
+    for idx, (ax, (col, title, sub, richting)) in enumerate(zip(axes.flat, panelen)):
         for i, (name, m) in enumerate(seeds):
             if col not in m:
                 continue
@@ -203,7 +231,9 @@ def plot(run_dir: Path, out_path: Path):
         for side in ("left", "bottom"):
             ax.spines[side].set_color(GRID_COLOR)
         ax.tick_params(labelsize=8, color=GRID_COLOR, labelcolor="#4a4a4a")
-        if idx >= 3:                     # alleen onder de onderste rij
+        # Alleen waar niets ónder het paneel staat -- dat is de onderste rij,
+        # plus een paneel in de bovenste rij boven een leeggelaten vak.
+        if idx + ncols >= len(panelen):
             ax.set_xlabel("env-steps", fontsize=8, color="#6b6b6b")
 
     # Eén legenda, rechtsboven naast de kop -- identiteit mag nooit alleen

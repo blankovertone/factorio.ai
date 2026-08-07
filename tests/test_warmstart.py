@@ -123,9 +123,58 @@ def test_train_begint_bij_de_meegegeven_gewichten():
 
     cfg = PPOConfig(total_steps=8 * env.build_steps, update_epochs=1,
                     num_minibatches=1, policy_seed=123)
-    net, _ = train(env, cfg, device="cpu", init_state=bron.state_dict())
+    net, _, _ = train(env, cfg, device="cpu", init_state=bron.state_dict())
 
     na = net.state_dict()["actor.bias"]
     # niet identiek (er is getraind), maar wel in de buurt na één update --
     # een vers netwerk zou hier ver vandaan liggen
     assert torch.allclose(voor, na, atol=0.5)
+
+
+# ----------------------------------------------------- vervolg op dezelfde task
+
+def test_resume_zet_de_lr_voort_in_plaats_van_terug():
+    """**De reden dat --resume bestaat.** `anneal_lr` schaalt op
+    `total_steps`; zonder de step-teller springt de learning rate bij elk
+    vervolg terug naar het begin, en dan is 10k + 90k een ander schema dan
+    één run van 100k. Dat schema stuurde op 2026-08-07 vier keer de
+    conclusie (F24)."""
+    from factosim.train.ppo import PPOConfig, train
+
+    env = make_env(n_envs=4)
+    cfg = PPOConfig(total_steps=env.sim.N * env.build_steps * 4, policy_seed=0)
+
+    lrs_doorlopend = []
+    train(env, cfg, device="cpu",
+          on_iteration=lambda m: lrs_doorlopend.append(m["lr"]))
+
+    # hetzelfde traject, maar opgeknipt: eerst de helft, dan het vervolg
+    helft = cfg.total_steps // 2
+    lrs_deel1, lrs_deel2 = [], []
+    kort = PPOConfig(total_steps=helft, policy_seed=0)
+    _, _, eind = train(env, kort, device="cpu",
+                       on_iteration=lambda m: lrs_deel1.append(m["lr"]))
+    train(env, cfg, device="cpu", opt_state=eind["optimizer"],
+          start_step=eind["steps_done"],
+          on_iteration=lambda m: lrs_deel2.append(m["lr"]))
+
+    assert eind["steps_done"] == helft
+    # het vervolg pakt de lr op waar deel 1 stopte, en gaat niet terug omhoog
+    assert lrs_deel2[0] < lrs_deel1[0]
+    assert np.isclose(lrs_deel2[0], lrs_doorlopend[len(lrs_deel1)], rtol=1e-6)
+
+
+def test_resume_neemt_de_optimizer_mee():
+    """Adam's momenten horen bij hetzelfde probleem. Bij `--init` (andere
+    task) gooien we ze bewust weg; bij een vervolg zou dat verlies zijn."""
+    from factosim.train.ppo import PPOConfig, train
+
+    env = make_env(n_envs=4)
+    cfg = PPOConfig(total_steps=env.sim.N * env.build_steps * 2, policy_seed=0)
+    _, _, eind = train(env, cfg, device="cpu")
+
+    assert "optimizer" in eind and eind["optimizer"]["state"], "leeg momentum"
+    # exp_avg is Adam's lopende gradiëntgemiddelde; niet-nul betekent dat er
+    # daadwerkelijk historie in zit om mee te nemen
+    eerste = next(iter(eind["optimizer"]["state"].values()))
+    assert float(eerste["exp_avg"].abs().sum()) > 0

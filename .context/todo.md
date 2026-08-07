@@ -124,13 +124,88 @@ trainingsrun.
 
 ---
 
-## 🚨 PRIORITEIT 1 — wat er uit het palette volgt
+## 🚨 PRIORITEIT 1 — twee dingen vóór de volgende trede
 
-- [ ] **B.001 opnieuw meten op v3 mét palette, 3 seeds.** De smoke run legt nu
-      een belt in plaats van een inserter (F18.1), maar één seed is geen
-      resultaat. Dit is het nieuwe SC1-cijfer
-- [ ] **Daarna B.002**, warm gestart vanaf B.001 — leert hij zoeken of
-      onthoudt hij weer een coördinaat (F11, F17.2)?
+- [ ] **`torch.use_deterministic_algorithms(True)`** + `cudnn.benchmark=False`
+      + `CUBLAS_WORKSPACE_CONFIG`, en meten wat het aan snelheid kost — één
+      run van 50k met en zonder volstaat.
+      **Dit wordt urgenter bij B.003, niet minder.** Op B.002 kon "0,716 vs
+      0,785" weggezet worden als één gatpositie, want die metriek kent zes
+      waarden. B.003 heeft 10 603 werelden, dus daar is `frac_nonzero` een
+      echte continue fractie en heeft GPU-ruis vrij spel (F26, F29)
+- [x] **`--resume`** — een verkennende run van 10k is geen weggegooid werk
+      meer: gewichten, optimizer-state en step-teller reizen mee, en de
+      lr-annealing loopt door. `--total-steps` is dan het totaal
+- [ ] **Beslissen over de klaar-bonus.** Het bewijs ligt er: kost geen
+      eindkwaliteit (14/15 posities met én zonder, F30), levert een gedrag op
+      dat perfect met succes correleert (F28), en `klaar_beurt` staat op het
+      theoretisch minimum. Aannemen betekent een DEC + `klaar_bonus=3.0` als
+      default in `env.py` — en dan zijn alle metingen van vóór die DEC
+      gemeten op een andere reward
+- [ ] **Runs bewaren, niet weggooien.** Alle runs van 2026-08-07 zijn
+      verwijderd toen we opnieuw begonnen; de cijfers staan in FINDINGS maar
+      de checkpoints en curves niet. Overweeg een bewaarregel
+
+### De ladder trainen
+
+**De werkwijze staat vast (DEC-18): één doorlopende ketting, elke task warm
+gestart vanaf de vorige. Geen koude controlegroepen meer.**
+
+```powershell
+python scripts/train.py --task B.001 --seeds 0 1 2 --total-steps 200000
+python scripts/train.py --task B.002 --seeds 0 1 2 --total-steps 300000 --init experiments/runs/<B.001-runmap>
+```
+
+De ladder telt tien tasks (DEC-19): B.001 → B.002 → B.003 → B.005 → B.007 →
+B.008 → B.009 → B.011 → B.012 → B.013.
+
+- [x] **B.001, 3 seeds** — ✅ `frac_nonzero` **1,000 ± 0,000** tegen een vloer
+      van 1,03 % (F19). SC1 staat weer, nu op v3 mét palette.
+      Runmap `2026-08-07-B.001-v3-palette`
+- [x] **B.002, warm vanaf B.001** — ❌ **0,670 ± 0,092**, hypothese (≥0,95)
+      verworpen. De warm start draagt over (start op 0,17–0,21), maar de
+      policy leert **antwoorden per positie**, geen zoekgedrag: 3, 3 en 4 van
+      de 5 gatposities, en 0,000 op de rest (F22)
+
+- [x] **B.002 met 1M steps** — ✅ **0,930 ± 0,091**; seeds 0 en 1 kennen alle
+      vijf posities, seed 2 mist er één (F24). Het lag aan het budget, niet
+      aan de architectuur: mijn F22-conclusie was voorbarig
+
+### 🚨 Runs zijn niet reproduceerbaar (F26) — dit raakt elke vergelijking
+
+Twee runs met **identieke** task, seed, budget, warm start én reward gaven
+`frac_nonzero` 0,9883 en 0,6230. Torch is op CUDA standaard niet-deterministisch;
+die verschillen stapelen zich over honderden iteraties op tot een ander leerpad.
+
+- [ ] `torch.use_deterministic_algorithms(True)` + `CUBLAS_WORKSPACE_CONFIG`
+      in `train.py`, en **meten wat het aan snelheid kost**
+- [ ] Zolang dat er niet is: geen conclusie trekken uit een verschil dat
+      kleiner is dan de spreiding tussen runs. Metingen met een groot binair
+      effect (`klaar_rate` 0 → niet-0) blijven wél bruikbaar
+- [ ] Overweeg meer dan 3 seeds zodra een vergelijking subtiel wordt
+
+### Wat F24 verandert voor elke volgende run
+
+- **300k is te krap** voor een task met variatie. F14's "~100k is genoeg"
+  gold voor B.001 met één wereld en generaliseert niet
+- **`anneal_lr` schaalt op `total_steps`**, dus een te krap budget is niet
+  alleen te weinig tijd maar ook een te snel uitdovende learning rate. De
+  policy zat rond 150k in een lokaal optimum (entropie 0,75, `illegal_rate`
+  0,85) en klom er daarna uit
+- **`illegal_rate` is opgelost**: 0,036 aan het eind. Dat sluit F10, F17.3 en
+  F18.1 af — het was geen te lage boete maar te weinig budget
+- Een **gefactoriseerde of convolutionele head** blijft aantrekkelijk, maar
+  als efficiëntiewinst en niet als voorwaarde. Pas overwegen als een task op
+  budget vastloopt
+
+- [ ] **B.003, warm vanaf B.002 (1M-run), minstens 1M steps** — 10 603
+      werelden, dus hier kan geen tabel meer in. Dít is de test op zoekgedrag.
+      Eerst Koens oordeel over de task (thema C)
+- [ ] **B.014** staat klaar en is zelfstandig leerbaar (vloer 0,835 %, F23).
+      Kan onafhankelijk van de ladder — de uitkomst is drie getallen, te meten
+      met `scripts/b014_per_soort.py`
+- [ ] **B.013 is het doelwit van SC2**: vloer nul én 10 603 werelden, dus
+      aankomen bewijst transfer. Niet B.004 — die heeft één wereld (F20)
 - [ ] `illegal_rate` blijft 0,34–0,43: de policy herhaalt zijn zet in plaats
       van `klaar` te zeggen. Het palette doet daar niets aan (F18.1). Dat is
       een reward-experiment (E.xxx), geen actieruimte-vraag

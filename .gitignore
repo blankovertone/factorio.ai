@@ -10,15 +10,19 @@ __pycache__/
 .venv*/
 venv/
 
-# Trainingsartefacten — groot, en reproduceerbaar uit config.json
-experiments/runs/
-experiments/traces/
+# Trainingsartefacten. De GEWICHTEN zijn groot en staan op de share
+# (scripts/train.py:CKPT_SHARE); de administratie eromheen is een paar kB en
+# hoort juist wél mee te reizen -- dat was de hele bedoeling van Q12/DEC-16.
+# `experiments/runs/` stond hier tot 2026-08-07 en dat maakte elke run
+# onvindbaar op de andere machine, ook nadat de checkpoints al verhuisd waren.
 *.pt
 *.ckpt
 *.pth
-runs/
 tensorboard/
 wandb/
+
+# Traces zijn HTML + JSON en lopen op tot tientallen MB per task.
+experiments/traces/
 
 # Spel-data: auteursrechtelijk beschermd (Wube). Prima voor eigen gebruik,
 # nooit in de geschiedenis -- dan hoeft die niet herschreven te worden als

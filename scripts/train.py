@@ -50,9 +50,10 @@ def git_hash():
         return "onbekend"
 
 
-def build_env(task, n_envs, seed):
+def build_env(task, n_envs, seed, klaar_bonus=0.0):
     return make(task, Config(n_envs=n_envs, height=12, width=12,
-                             ore_patch=ORE_PATCH, seed=seed))
+                             ore_patch=ORE_PATCH, seed=seed),
+                klaar_bonus=klaar_bonus)
 
 
 def _palette_info(env):
@@ -130,15 +131,57 @@ def laad_init(pad, seed):
                            "seed": ckpt.get("seed")}
 
 
+def laad_resume(pad, seed, task):
+    """Alles wat een vervolg nodig heeft: gewichten, optimizer, step-teller.
+
+    Weigert een checkpoint van een andere task. Een vervolg deelt zijn
+    optimizer-momenten met wat ervoor kwam, en die horen bij één probleem --
+    van een andere task overnemen is precies wat `laad_init` bewust niet doet.
+    """
+    p = Path(pad)
+    wijzer = p / f"seed{seed}" / "checkpoint.txt"
+    kandidaat = p / f"seed{seed}" / "checkpoint.pt"
+    if wijzer.exists():
+        kandidaat = Path(wijzer.read_text(encoding="utf-8").strip())
+    if not kandidaat.exists():
+        raise SystemExit(f"--resume {p}: geen checkpoint voor seed {seed}")
+
+    ckpt = torch.load(kandidaat, map_location="cpu", weights_only=False)
+    if ckpt.get("task") != task:
+        raise SystemExit(
+            f"--resume: dat checkpoint is van {ckpt.get('task')}, niet van "
+            f"{task}. Voor een andere task gebruik je --init (dan begint de "
+            f"optimizer bewust schoon).")
+    if "optimizer" not in ckpt:
+        raise SystemExit(
+            f"--resume: {kandidaat} is van vóór 2026-08-07 en bevat geen "
+            f"optimizer-state. Gebruik --init, of train opnieuw.")
+    gedaan = int(ckpt.get("steps_done", 0))
+    return (ckpt["model"], ckpt["optimizer"], gedaan,
+            {"pad": str(kandidaat), "task": ckpt.get("task"),
+             "seed": ckpt.get("seed"), "steps_done": gedaan})
+
+
 def run_one(args, seed, out_dir, device):
-    env = build_env(args.task, args.n_envs, seed)
+    env = build_env(args.task, args.n_envs, seed, args.klaar_bonus)
     cfg = PPOConfig(total_steps=args.total_steps, num_steps=args.num_steps,
                     lr=args.lr, ent_coef=args.ent_coef, gamma=args.gamma,
                     num_minibatches=args.num_minibatches,
                     update_epochs=args.update_epochs, policy_seed=seed)
 
     init_state, init_info = (None, None)
-    if args.init:
+    opt_state, start_step = None, 0
+    if args.resume:
+        init_state, opt_state, start_step, init_info = laad_resume(
+            args.resume, seed, args.task)
+        print(f"[seed {seed}] vervolg vanaf {init_info['pad']} "
+              f"({start_step:,} van {args.total_steps:,} steps gedaan)")
+        if start_step >= args.total_steps:
+            raise SystemExit(
+                f"--total-steps ({args.total_steps:,}) is niet meer dan er al "
+                f"gedaan is ({start_step:,}). Geef het TOTAAL, niet het "
+                f"resterende deel.")
+    elif args.init:
         init_state, init_info = laad_init(args.init, seed)
         print(f"[seed {seed}] warm start vanaf {init_info['pad']} "
               f"(task {init_info['task']}, seed {init_info['seed']})")
@@ -165,22 +208,28 @@ def run_one(args, seed, out_dir, device):
                   f"reward {m['mean_reward']:7.3f}  "
                   f"entropy {m['entropy']:5.2f}  "
                   f"illegal {m['illegal_rate']:.3f}  "
+                  f"klaar {m['klaar_rate']:.3f}@{m['klaar_beurt']:.1f}  "
                   f"{sps:,.0f} steps/s")
 
     print(f"[seed {seed}] trainen op {args.task}, {args.total_steps:,} env-steps")
-    net, history = train(env, cfg, device=device, on_iteration=log,
-                         init_state=init_state)
+    net, history, eind = train(env, cfg, device=device, on_iteration=log,
+                               init_state=init_state, opt_state=opt_state,
+                               start_step=start_step)
     fh.close()
 
     ckpt_pad = ckpt_dir / "checkpoint.pt"
     torch.save({"model": net.state_dict(), "ppo_config": config_dict(cfg),
-                "task": args.task, "seed": seed, "init": init_info},
+                "task": args.task, "seed": seed, "init": init_info,
+                # Voor `--resume`: zonder deze twee begint een vervolg met een
+                # koude optimizer en een lr die terugspringt naar het begin.
+                "optimizer": eind["optimizer"],
+                "steps_done": eind["steps_done"]},
                ckpt_pad)
     # De administratie wijst naar de gewichten, zodat een run op de andere
     # machine te volgen is ook al staat het bestand daar niet.
     (seed_dir / "checkpoint.txt").write_text(str(ckpt_pad), encoding="utf-8")
 
-    eval_env = build_env(args.task, args.n_envs, seed + 10_000)
+    eval_env = build_env(args.task, args.n_envs, seed + 10_000, args.klaar_bonus)
     final = {"sampled": evaluate(eval_env, net, args.eval_episodes, device),
              "greedy": evaluate(eval_env, net, args.eval_episodes, device,
                                 greedy=True)}
@@ -218,8 +267,19 @@ def main():
                         f"ze zijn groot, maar wel bereikbaar vanaf beide "
                         f"machines. Geef een lokale map mee als je buiten het "
                         f"netwerk zit")
+    p.add_argument("--klaar-bonus", type=float, default=0.0, metavar="X",
+                   help="bonus voor wie zegt dat hij klaar is, hoger naarmate "
+                        "hij het vroeger doet en alleen als er geproduceerd is. "
+                        "0 = uit (default). Dit verandert de reward, dus het is "
+                        "een experiment met een baseline -- geen instelling")
     p.add_argument("--name", default=None,
                    help="mapnaam; default is datum-tijd-task")
+    p.add_argument("--resume", default=None, metavar="MAP",
+                   help="ga verder met een eerdere run op DEZELFDE task: "
+                        "gewichten, optimizer-state en de step-teller komen "
+                        "mee, en de lr-annealing loopt door. `--total-steps` "
+                        "is dan het TOTAAL over alle delen. Zo is 10k + "
+                        "vervolg naar 100k gelijk aan een run van 100k")
     p.add_argument("--init", default=None, metavar="PAD",
                    help="warm start: checkpoint.pt, of een runmap waarin "
                         "seed<n>/checkpoint.pt staat. Zonder dit begint elke "
@@ -281,6 +341,7 @@ def main():
                        "settle_ticks": build_env(args.task, args.n_envs, 0).settle_ticks,
                        "first_item_bonus": build_env(args.task, args.n_envs, 0).first_item_bonus,
                        "illegal_penalty": build_env(args.task, args.n_envs, 0).illegal_penalty,
+                       "klaar_bonus": args.klaar_bonus,
                        # Zonder dit is achteraf niet te zien over hoeveel
                        # acties deze run gesampeld heeft -- en dan is de
                        # vloer waar hij tegen afgezet is niet meer te plaatsen.

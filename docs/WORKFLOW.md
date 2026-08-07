@@ -48,7 +48,7 @@ genereren en de publieke key in GitHub → Settings → SSH keys zetten.
 |---|---|---|
 | `.venv` (x64) | ❌ **uitsluiten** | architectuur-specifieke binaries; breekt de andere machine. Met torch+CUDA is dit 2,9 GB |
 | `.venv-werk` (ARM64) | ❌ **uitsluiten** | idem |
-| `experiments/runs/` | ❌ **uitsluiten** | checkpoints en tensorboard-logs, al snel GB's |
+| `experiments/runs/` | ❌ **uitsluiten van OneDrive**, wél in git | de gewichten staan op de share; wat hier ligt is een paar kB administratie en reist via git |
 | `__pycache__/` (overal) | ⚠️ optioneel | onschadelijk (bytecode is architectuur-onafhankelijk) maar wordt constant herschreven → sync-ruis |
 | `.pytest_cache/` | ⚠️ optioneel | idem, klein |
 | `.git/` | ✅ **laten syncen** | zie hieronder — dit is hoe je commits de thuis-PC bereiken |
@@ -293,6 +293,26 @@ overschreef een tweede run van dezelfde task op dezelfde dag de checkpoints
 van de eerste, terwijl de README bleef staan: nieuwe cijfers onder een oude
 conclusie. `train.py` weigert nu ook te schrijven in een bestaande niet-lege
 runmap.
+
+### Een run verlengen in plaats van overdoen
+
+Je weet vooraf zelden hoeveel steps een task nodig heeft. `--resume` maakt
+een korte verkennende run daarom niet weggegooid werk:
+
+```powershell
+python scripts/train.py --task B.003 --total-steps 100000                    # kijken
+python scripts/train.py --task B.003 --total-steps 500000 --resume <runmap>  # doorgaan
+```
+
+**`--total-steps` is bij een vervolg het TOTAAL**, niet het resterende deel.
+Dat is geen kwestie van smaak: `anneal_lr` schaalt op `total_steps`, en zo
+krijgt 100k + vervolg naar 500k precies het lr-schema van één run van 500k.
+Zonder die afspraak springt de learning rate bij elk vervolg terug omhoog —
+en dat schema stuurde op 2026-08-07 vier keer de conclusie (F24).
+
+Wat er meereist: gewichten, **optimizer-state** (Adam's momenten horen bij
+hetzelfde probleem) en de step-teller. Een vervolg op een *andere* task is
+`--init`, en daar begint de optimizer bewust wél schoon.
 
 **Warm start** volgt de wijzer vanzelf:
 

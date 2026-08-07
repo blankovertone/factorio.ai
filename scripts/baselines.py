@@ -72,11 +72,21 @@ def measure_task(naam, kiem, n_envs=512, episodes=12, seed=0, palette=True):
 def seed_streams(taken, seed):
     """Eén onafhankelijke stroom per task, op naam vastgepind.
 
-    Op positie in de LADDER, niet op positie in `taken` -- anders verandert
-    de stroom zodra je een deelverzameling meet.
+    Vastgepind op `sorted(TASKS)` -- **alle** tasks die bestaan, niet op de
+    ladder en niet op `taken`. Twee redenen, allebei een keer misgegaan:
+
+    - op positie in `taken` verandert de stroom zodra je een deelverzameling
+      meet, en dan hangt het cijfer af van hoe je het commando aanroept
+    - op positie in `CURRICULUM` verandert hij zodra er een task uit de
+      ladder gaat. Toen B.004/B.006/B.010 eruit gingen (DEC-19) zou elke
+      floor van F18 stilletjes een andere stroom hebben gekregen
+
+    `sorted(TASKS)` verandert alleen als er een task bijkomt met een naam die
+    ertussen sorteert -- en dan is het ook echt een andere ladder.
     """
-    alle = np.random.SeedSequence(seed).spawn(len(CURRICULUM))
-    per_naam = dict(zip(CURRICULUM, alle))
+    namen = sorted(TASKS)
+    alle = np.random.SeedSequence(seed).spawn(len(namen))
+    per_naam = dict(zip(namen, alle))
     return [per_naam[t] for t in taken]
 
 

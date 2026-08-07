@@ -129,8 +129,11 @@ def _init(layer, std):
 
 
 def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
-          init_state=None):
-    """Draai PPO en geef de metriek per iteratie terug.
+          init_state=None, opt_state=None, start_step=0):
+    """Draai PPO en geef `(net, history, eindstand)` terug.
+
+    `eindstand` bevat wat een **vervolg** nodig heeft: de optimizer-state en
+    hoeveel env-steps er in totaal gedaan zijn. Zie `start_step` hieronder.
 
     `on_iteration(metrics: dict)` wordt na elke update aangeroepen -- daar
     hangt scripts/train.py zijn csv- en tensorboard-logging aan.
@@ -152,12 +155,14 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
     T = cfg.num_steps or env.build_steps
     batch = N * T
     minibatch = batch // cfg.num_minibatches
-    n_iters = max(1, cfg.total_steps // batch)
+    n_iters = max(1, (cfg.total_steps - start_step) // batch)
 
     net = ActorCritic(env.n_channels, env.n_actions, H, W, cfg.channels).to(device)
     if init_state is not None:
         laad_warm_start(net, init_state)
     opt = optim.Adam(net.parameters(), lr=cfg.lr, eps=1e-5)
+    if opt_state is not None:
+        opt.load_state_dict(opt_state)
 
     # Hetzelfde masker in de rollout én in de update. Zou de update ongemaskerd
     # rekenen, dan slaat de log_prob-ratio nergens op: de noemer komt dan uit
@@ -173,14 +178,18 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
 
     next_obs = torch.from_numpy(env.reset()).to(device)
     next_done = torch.zeros(N, device=device)
-    global_step = 0
+    global_step = start_step
     history = []
 
     for it in range(1, n_iters + 1):
         if cfg.anneal_lr:
-            opt.param_groups[0]["lr"] = cfg.lr * (1.0 - (it - 1.0) / n_iters)
+            # Op de TOTALE looptijd, niet op dit deel -- anders springt de lr
+            # bij elk vervolg terug omhoog.
+            gedaan = global_step / max(1, cfg.total_steps)
+            opt.param_groups[0]["lr"] = cfg.lr * max(0.0, 1.0 - gedaan)
 
         illegal_sum, ep_returns, ep_nonzero = 0.0, [], []
+        ep_klaar, ep_klaar_beurt = [], []
         ep_running = torch.zeros(N, device=device)
 
         # ---------------------------------------------------------- rollout
@@ -193,7 +202,11 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
 
             obs, reward, dones, info = env.step(a.cpu().numpy())
             global_step += N
-            illegal_sum += float(info["illegal"].mean())
+            # Alleen over de werelden die nog mochten plaatsen: anders daalt
+            # illegal_rate doordat de policy stopt in plaats van doordat hij
+            # beter plaatst (gemeten 2026-08-07).
+            actief = int(info["mocht_plaatsen"].sum())
+            illegal_sum += (float(info["illegal"].sum()) / actief) if actief else 0.0
             rew_buf[t] = torch.as_tensor(reward, device=device)
             ep_running += rew_buf[t]
 
@@ -201,6 +214,12 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
             if done:
                 ep_returns.append(float(ep_running.mean()))
                 ep_nonzero.append(float((info["produced"] > 0).mean()))
+                # Zegt hij dat hij klaar is, en hoe vroeg? Zonder deze twee
+                # meet een klaar-bonus-experiment zijn eigen doel niet.
+                zei = info["klaar_beurt"] > 0
+                ep_klaar.append(float(zei.mean()))
+                if zei.any():
+                    ep_klaar_beurt.append(float(info["klaar_beurt"][zei].mean()))
                 ep_running.zero_()
                 obs = env.reset()
             next_obs = torch.from_numpy(obs).to(device)
@@ -282,6 +301,9 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
             "frac_nonzero": float(np.mean(ep_nonzero)) if ep_nonzero else float("nan"),
             "entropy": float(entropy.detach()),
             "illegal_rate": illegal_sum / T,
+            "klaar_rate": float(np.mean(ep_klaar)) if ep_klaar else float("nan"),
+            "klaar_beurt": (float(np.mean(ep_klaar_beurt)) if ep_klaar_beurt
+                            else float("nan")),
             "policy_loss": float(pg_loss.detach()),
             "value_loss": float(v_loss.detach()),
             "approx_kl": float(approx_kl),
@@ -295,7 +317,8 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
         if on_iteration is not None:
             on_iteration(metrics)
 
-    return net, history
+    return net, history, {"optimizer": opt.state_dict(),
+                          "steps_done": global_step}
 
 
 def evaluate(env, agent_or_net, episodes=4, device="cuda", greedy=False):

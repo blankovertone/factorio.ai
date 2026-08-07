@@ -202,6 +202,18 @@ Waarom het er is: [`CURRICULUM.md`](CURRICULUM.md) §Het palette en F17.1/F18 in
   scoort — dit is het signaal dat "je hebt een werkende keten" beloont, los
   van hoeveel hij produceert
 - −`illegal_penalty` (default 0,05) voor een geweigerde plaatsing
+- +`klaar_bonus` (**default 0 = uit**) aan het eind van de episode, voor wie
+  `klaar` heeft gezegd: `klaar_bonus × (build_steps − beurt) / (build_steps −
+  1)`, en **alleen als er geproduceerd is**
+
+Die laatste bestaat omdat `klaar` anders een **gedomineerde actie** is: nul
+opbrengst, net als een nutteloze plaatsing, maar hij sluit alle latere zetten
+uit. Gemeten koos geen enkele policy hem ooit (F24). De voorwaarde "er is
+geproduceerd" is geen detail maar wat het ongevaarlijk maakt — zonder die
+voorwaarde is meteen stoppen op een task met een lage vloer lucratiever dan
+proberen, en dan sterft de exploratie. Staat default uit omdat alle metingen
+tot en met F24 zonder zijn gedaan; aanzetten is een experiment met baseline,
+geen instelling.
 
 Een episode is `build_steps` bouwstappen van elk `ticks_per_step` ticks,
 gevolgd door `settle_ticks` ticks laten lopen zodat een keten die pas op het

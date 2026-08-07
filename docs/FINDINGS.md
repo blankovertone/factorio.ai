@@ -838,6 +838,567 @@ F17.3 ongewijzigd. Dat is een reward-vraagstuk, geen actieruimte-vraagstuk.
 
 ---
 
+## F19 — SC1 gehaald op v3: B.001 met palette, 3 seeds
+
+**2026-08-07** · `python scripts/train.py --task B.001 --seeds 0 1 2
+--total-steps 200000` · 512 envs, RTX 5080 ·
+`experiments/runs/2026-08-07-B.001-v3-palette/`
+
+| | |
+|---|---|
+| `frac_nonzero` (greedy, 3 seeds) | **1,0000 ± 0,0000** |
+| Random vloer (binnen het palette) | 0,0103 |
+| Scripted plafond | 1,0000 |
+| Leermoment | ~30k env-steps |
+| Convergentie | ~60k env-steps |
+
+**Betekenis.** SC1 staat weer, nu op de multi-tile-wereld en mét palette. Het
+oude SC1-cijfer (F5.1) was op v2 gemeten en telde niet meer als
+vergelijkingspunt.
+
+**F14 bevestigd:** ~100k env-steps is genoeg voor een één-zet-task. Alle drie
+de seeds zitten vóór 100k op 1,000; de resterende 100k verandert niets. De
+500k uit de eerdere runs was een factor 5 te ruim.
+
+**`illegal_rate` blijft 0,21–0,27** en zakt niet. Ongewijzigd beeld sinds F10:
+de policy herhaalt zijn zet nadat de belt ligt in plaats van `klaar` te
+zeggen. Onschadelijk hier, want de reward-aftrek weegt niet op tegen 26 erts,
+maar het is geen gedrag dat je meeneemt naar een task met een krap budget.
+
+**Wat dit níét zegt.** B.001 heeft **één** wereld (F20). Dit cijfer bewijst
+dat de leerlus werkt op de nieuwe wereld — niet dat er iets generaliseerbaars
+geleerd is. Dat was al bekend uit F11 en is precies waarom B.002 bestaat.
+
+---
+
+## F20 — De wereldruimte van de ladder is klein en volledig telbaar
+
+**2026-08-07** · 2048 envs × 12 resets = 24 576 trekkingen per task,
+vingerafdruk over `ent` + `dirn` + `ore`. In de laatste ronde kwam er bij
+**geen enkele task** nog een nieuwe wereld bij: dit zijn geen schattingen maar
+de volledige ruimte.
+
+| Werelden | Tasks | Juiste zetten |
+|---|---|---|
+| **1** | B.001, B.004, B.006, B.010 | 1 · 5 · 1 · 1 |
+| **5** | B.002, B.012 | 1 · 2 |
+| **9** | B.008 | 1 |
+| **81** | B.005, B.007, B.009, B.011 | 5–13 · 1 · 1 · 1 |
+| **645** | B.003, B.013 | 1 · 2 |
+
+**De oorzaak is één ontwerpkeuze: de kolommen liggen vast.** Het ertsveld
+staat altijd op kolom 1, de kist altijd op kolom 10; alleen de rijen variëren
+(`RIJEN_VARIABEL`, 9 waarden). Daarmee is 9 × 9 = 81 de bovengrens voor elke
+task die "variabele opzet" heet, en 645 voor de twee die daarbovenop ook nog
+een wisselende ontbrekende belt hebben.
+
+**Betekenis.** Een netwerk met 19,96 M parameters (F19-checkpoint) kan 81
+werelden uit het hoofd leren. "Variabele opzet" toont dus niet aan dat een
+policy zoekt — het toont hoogstens aan dat hij 81 antwoorden kan onthouden.
+Dat is dezelfde val als F11, één niveau hoger.
+
+**Vier tasks hebben letterlijk één wereld.** Daar meten drie seeds alleen de
+netwerkinitialisatie. B.004, B.006 en B.010 zijn daarom uit de ladder gehaald
+(DEC-19); B.001 blijft, want dat is bewust de instap — de enige plek waar de
+random vloer signaal geeft.
+
+---
+
+## F21 — Kolommen los: 28× meer werelden, en de vloer blijft staan
+
+**2026-08-07** · `python scripts/baselines.py --episodes 40` · 512 envs × 40
+episodes = 20 480 potjes per regel, seed 0 · na [DEC-20](../.context/decisions.md)
+
+Ertsveld en kist verspringen sinds nu ook in **kolom**, niet alleen in rij.
+Wereldruimte per task, exact geteld met de methode van F20:
+
+| Task | Werelden vóór | Werelden na | Vloer vóór (F18) | Vloer na |
+|---|---|---|---|---|
+| B.003 | 645 | **10 603+** | 1,226 % | **1,621 %** |
+| **B.005** | 81 | **2 268** | **0 %** | **0,415 %** |
+| B.007 | 81 | 2 268 | 0,791 % | 0,815 % |
+| B.008 | 9 | 54 | 1,963 % | 2,007 % |
+| B.009 | 81 | 2 268 | 1,802 % | 1,748 % |
+| B.011 | 81 | 2 268 | 3,657 % | 3,867 % |
+| B.013 | 645 | 10 603+ | 0,010 % (2) | 0,015 % (3) |
+| B.001 · B.002 · B.012 | 1 · 5 · 5 | ongewijzigd | — | identiek aan F18 |
+
+**Betekenis 1 — variatie kost geen leerbaarheid.** B.007, B.008, B.009 en
+B.011 hebben 28× zoveel werelden en een vloer die binnen de ruis gelijk
+blijft. Dat is geen toeval maar meetkunde: de vloer is de kans dat random in
+zes beurten de juiste cel én richting raakt, en dat is per wereld 1 op 576
+ongeacht hoevéél werelden er bestaan. Memoriseren wordt dus onmogelijk zonder
+dat starten moeilijker wordt.
+
+**Betekenis 2 — B.005 is losgekomen van exact nul.** Met vaste kolommen was de
+keten altijd even lang: erts op 1, kist op 10, dus vijf belttegels. Nu kan de
+kist op `kol_erts + 5` staan en is er **één** belttegel nodig. B.005 vraagt
+alle belts, dus dat is het verschil tussen kansloos en 0,415 %. **Eén task
+minder die van warm start afhangt**; binnen de ladder blijven alleen B.012
+(1 van 20 480) en B.013 (3 van 20 480) praktisch nul.
+
+**Onverklaard:** B.003 ging van 1,226 % naar 1,621 %, terwijl het aantal
+juiste zetten (één) niet veranderde. Hypothese, niet gemeten: bij een korte
+keten heeft het erts minder tegels te reizen en haalt het vaker de kist
+binnen de episode. Te toetsen door de vloer uit te splitsen naar ketenlengte.
+Zelfde richting als de B.008-sprong die sinds F15 open staat.
+
+---
+
+## F22 — B.002 warm gestart: 0,67, en het is een lookup-tabel
+
+**2026-08-07** · `python scripts/train.py --task B.002 --seeds 0 1 2
+--total-steps 300000 --init <B.001-runmap>` ·
+`experiments/runs/2026-08-07-B.002-warm/`
+
+| | |
+|---|---|
+| `frac_nonzero` (3 seeds) | **0,6699 ± 0,0923** |
+| Random vloer | 0,0137 |
+| Scripted plafond | 1,0000 |
+| Hypothese vooraf | ≥ 0,95 — **verworpen** |
+
+**De warm start draagt over.** Bij de eerste iteratie staat `frac_nonzero` al
+op 0,17–0,21, precies de 16,4 % die F17.2 mat voor de ongetrainde overdracht.
+De B.001-policy begint dus niet van nul.
+
+### Uitgesplitst per gatpositie
+
+B.002 trekt het gat uit vijf posities. Score per positie, greedy, 512 envs ×
+8 episodes:
+
+| Gat op x | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|
+| 4 | **0,000** | 1,000 | 1,000 |
+| 5 | 1,000 | 1,000 | 1,000 |
+| 6 | 1,000 | **0,000** | **0,000** |
+| 7 | **0,000** | **0,000** | 1,000 |
+| 8 | 1,000 | 1,000 | 1,000 |
+| | 3 van 5 | 3 van 5 | 4 van 5 |
+
+Die 3/5, 3/5 en 4/5 zijn exact de 0,611 / 0,598 / 0,800 uit de trainingsrun —
+twee onafhankelijke metingen die hetzelfde zeggen.
+
+**Betekenis. De policy zoekt niet; hij kent antwoorden.** Waar hij een positie
+niet geleerd heeft, scoort hij 0,000 — onder de random vloer, dus hij plaatst
+consequent fout in plaats van te gokken. x = 5 lukt bij alle drie: dat is de
+positie waarop B.001 getraind is, en die overleeft de overdracht.
+
+> Bij greedy evaluatie op één vaste gatpositie zijn alle 512 werelden
+> identiek, dus 0,000 of 1,000 is deels een artefact van die opzet. De
+> overeenkomst met de trainingsscores — die wél over gemengde werelden lopen —
+> is het eigenlijke bewijs.
+
+> ⚠️ **De conclusie die hier stond — "dit is geen hyperparameter-probleem,
+> het is de architectuur" — is door [F24](#f24--hetzelfde-met-1m-steps-twee-van-de-drie-seeds-halen-het-plafond)
+> weerlegd.** Met 1M steps in plaats van 300k halen twee van de drie seeds
+> alsnog alle vijf posities. Het conclusiegedeelte blijft hier staan omdat de
+> redenering zelf klopt (een FC-head deelt niets tussen posities) — alleen
+> het gevolg dat ik eraan verbond niet: hij is inefficiënt, niet onmachtig.
+
+De actor-head is één FC-laag van 9216 → 2162 en leert per positie een apart
+pad; niets in de architectuur deelt "een gat op x hoort bij de actie op x"
+over posities heen. Dat maakt de **gefactoriseerde of volledig
+convolutionele head** uit [`ARCHITECTURE.md`](ARCHITECTURE.md) §Actie
+aantrekkelijk — maar als efficiëntiewinst, niet als voorwaarde.
+
+**Bijvangst:** `illegal_rate` klimt tijdens deze run naar 0,54–0,71, hoger dan
+in elke eerdere run. Past bij het beeld: op een positie die hij niet kent,
+herhaalt hij een zet die geweigerd wordt.
+
+---
+
+## F23 — B.014: wat werkt waar, en de vloer per gatsoort
+
+**2026-08-07** · handmatig gebouwde L-keten, 1200 ticks, elk van de drie
+posities × 8 mogelijkheden (belt en inserter × 4 richtingen)
+
+Koens ontwerpvraag: snapt de agent het verschil tussen een belt en een
+inserter? Dat is alleen te meten als beide stukken **soms wel en soms niet**
+werken. Wat waar werkt:
+
+| Ontbrekende positie | beste belt | beste inserter |
+|---|---|---|
+| recht stuk op de belt | 38 erts (oost) | 38 erts (oost) |
+| **de bocht** | 38 erts (oost) | **0 — werkt niet** |
+| **naast de kist** | **0 — werkt niet** | 38 erts (oost) |
+
+Een inserter verplaatst 180° — oost↔west of noord↔zuid — van belt naar belt
+of van belt naar kist. Hij kan geen hoek om; een belt kan geen kist vullen.
+In de bocht is er dus precies **één** goed antwoord uit acht, op een recht
+stuk zijn er **twee**.
+
+**Vastgelegd in `tests/test_env.py`.** Verandert dit ooit stilletjes, dan is
+B.014 zinloos in plaats van moeilijk — en dat merk je anders pas na een
+trainingsrun.
+
+### Vloer en plafond per gatsoort
+
+`python scripts/b014_per_soort.py` · 512 envs × 8 episodes, seed 10 000
+
+| | recht stuk | de bocht | naast de kist |
+|---|---|---|---|
+| random (vloer) | **0,012** | 0,005 | 0,006 |
+| scripted (plafond) | 1,000 | 1,000 | 1,000 |
+
+Over alle soorten samen is de vloer 0,835 % (`baselines.py --episodes 40`,
+20 480 potjes) — ruim boven nul, dus B.014 is zelfstandig leerbaar en heeft
+geen warm start nodig.
+
+**Het rechte stuk is twee keer zo makkelijk voor random** als de andere twee,
+precies omdat er twee goede antwoorden zijn. Wie B.014 met één getal
+samenvat, verbergt dat — en verbergt daarmee ook een policy die overal
+hetzelfde stuk neerlegt. Daarom splitst `b014_per_soort.py` uit.
+
+---
+
+## F24 — Hetzelfde met 1M steps: twee van de drie seeds halen het plafond
+
+**2026-08-07** · zelfde run als F22, alleen `--total-steps 1000000` in plaats
+van `300000`. Eén variabele · `experiments/runs/2026-08-07-B.002-warm-1M/`
+
+| Seed | 300k (F22) | 1M | posities gekend |
+|---|---|---|---|
+| 0 | 0,611 | **1,000** | 5 van 5 |
+| 1 | 0,598 | **1,000** | 5 van 5 |
+| 2 | 0,800 | 0,801 | 4 van 5 (mist x = 6) |
+| **gemiddeld** | 0,670 ± 0,092 | **0,930 ± 0,091** | |
+
+**Betekenis. De conclusie van F22 was voorbarig.** De FC-head kán het leren;
+hij had meer budget nodig. Wat er bij 300k als een architectuurgrens uitzag,
+was een run die te vroeg werd afgekapt.
+
+**Het is niet alleen looptijd.** Kijk naar het verloop van seed 0:
+
+| iteratie | steps | `frac_nonzero` | entropie | `illegal_rate` |
+|---|---|---|---|---|
+| 50 | 154k | 0,629 | **0,75** | **0,854** |
+| 100 | 307k | 0,998 | 1,84 | 0,647 |
+| 200 | 614k | 1,000 | 3,67 | 0,081 |
+| 300 | 922k | 1,000 | 3,93 | **0,036** |
+
+Rond 150k klapt de entropie bijna dicht (0,75) en piekt `illegal_rate` op
+0,85: de policy zit vast in een lokaal optimum en herhaalt één zet. Daarna
+klimt hij eruit — de entropie loopt terug op naar 3,9 en de illegale zetten
+zakken naar 0,036. **`anneal_lr` schaalt op `total_steps`**, dus bij een
+budget van 300k was de learning rate al bijna nul op het moment dat hij in
+dat dal zat. Meer steps gaf hem niet alleen tijd maar ook de leersnelheid om
+eruit te komen.
+
+**`illegal_rate` is voor het eerst opgelost.** 0,036 aan het eind, tegen
+0,21–0,27 in F19 en 0,54–0,71 in F22. De klaar-actie wordt dus wél geleerd —
+met genoeg budget. Dat sluit F10, F17.3 en F18.1 af: het was geen te lage
+boete en geen ontbrekende actie, maar te weinig tijd.
+
+**Wat het níét zegt.** B.002 heeft vijf werelden; vijf antwoorden leren is
+nog steeds geen zoekgedrag. De open vraag verschuift naar B.003 met zijn
+10 603 werelden — daar kan geen tabel meer in. Dát is de test, en die staat
+klaar.
+
+**Praktisch gevolg voor elke volgende run:** 300k is te krap voor een task
+met variatie. F14's "~100k is genoeg" gold voor B.001 met één wereld en
+generaliseert niet.
+
+---
+
+## F25 — E.002: een bonus op een onbereikbare actie leert niets
+
+**2026-08-07** · `train.py --task B.002 --klaar-bonus 3.0 --init <B.001>` ·
+1M steps, 3 seeds, warm gestart · afgebroken na seed 2 · negatief resultaat
+
+`klaar_rate` bleef **exact 0,0000** over alle seeds en alle 325 iteraties. De
+bonus is geen enkele keer uitbetaald.
+
+**De oorzaak is niet de hoogte van de bonus maar de bereikbaarheid van de
+actie.** Kans die de policy aan `KLAAR` geeft, gemeten op de eerste beurt:
+
+| Policy | P(KLAAR) |
+|---|---|
+| uniform over 580 toegestane acties | 1,7 × 10⁻³ |
+| **B.001 — de warm start** | **2,8 × 10⁻¹⁰** |
+| B.002 zonder bonus (1M) | 1,8 × 10⁻⁸ |
+| E.002 mét bonus (1M) | 2,8 × 10⁻⁹ |
+
+Over ~1M beurt-samples per seed is het verwachte aantal keren dat `KLAAR`
+überhaupt geprobeerd wordt **0,0003** — eens in de drieduizend runs. PPO
+versterkt alleen wat het sampelt, dus met een bonus van 30 in plaats van 3
+was er exact hetzelfde gebeurd.
+
+**Waarom die logit zo diep zakt.** Tijdens B.001 leverde `KLAAR` nooit iets
+op, en elke keer dat een andere actie beloond werd, drukte dat hem verder weg.
+Na 200k steps neemt de warm start dat oordeel mee.
+
+**Het palette-masker beschermt ongebruikte acties juist.** Een gemaskeerde
+actie krijgt geen gradient en houdt zijn initialisatie; `KLAAR` is nooit
+gemaskeerd — hij mag altijd — en wordt daarom actief vermorzeld. De acties
+die we bewust weglaten blijven bruikbaar, de actie die altijd mocht maar nooit
+loonde is kapot.
+
+**Gevolg voor het ontwerp:** een nieuwe beloning op een bestaande actie moet
+gepaard gaan met het herstel van de bereikbaarheid van die actie — óf de
+beloning moet vanaf de eerste task bestaan, zodat de logit nooit wegzakt. Dat
+laatste is de route die we nemen (E.003).
+
+---
+
+## F26 — Twee identieke runs verschillen 0,99 tegen 0,62
+
+**2026-08-07** · dezelfde task, seed, budget, warm start én reward — de
+`klaar_bonus` van E.002 is nooit uitbetaald, dus beide runs kregen exact
+dezelfde beloningen
+
+| seed | run A (F24) | run B (E.002) |
+|---|---|---|
+| 0 | 1,0000 | 1,0000 |
+| **1** | **0,9883** | **0,6230** |
+
+Iteratie 1 is nog tot vier decimalen identiek (0,1719 in beide, `mean_reward`
+5,203); de paden lopen daarna uiteen. Oorzaak: **torch is op CUDA standaard
+niet-deterministisch** — cuDNN kiest algoritmes per aanroep en atomics in de
+backward pass tellen in wisselende volgorde op. Die verschillen stapelen zich
+over honderden iteraties op tot een ander leerpad.
+
+**Betekenis — dit raakt elke vergelijking die we doen.** De spreiding *binnen*
+één seed is even groot als de spreiding *tussen* seeds. Een verschil als F22
+(0,670) versus F24 (0,930) is met deze ruis niet hard toe te schrijven aan de
+wijziging die ertussen zat; het kan deels ruis zijn.
+
+Wat daaruit volgt, en nog niet gedaan is:
+
+1. `torch.use_deterministic_algorithms(True)` plus `CUBLAS_WORKSPACE_CONFIG`,
+   zodat een run bit-reproduceerbaar wordt. Kost snelheid — hoeveel is niet
+   gemeten
+2. Zolang dat er niet is: **meer seeds** en de spreiding rapporteren, en geen
+   conclusie trekken uit een verschil dat kleiner is dan de spreiding
+3. Metingen mét een groot, binair effect (zoals `klaar_rate` 0 → niet-0)
+   blijven wél betrouwbaar; die gaan niet verloren in deze ruis
+
+---
+
+## F27 — De klaar-bonus werkt, en 400k maakt hem betrouwbaar
+
+**2026-08-07** · `train.py --task B.001 --klaar-bonus 3.0` · 3 seeds, 512
+envs · `experiments/runs/2026-08-07-B.001-klaar-400k/`
+
+Aanleiding: gemeten dat de policy zijn zes beurten altijd volmaakt en na de
+juiste zet nog vijf beurten belts door het veld strooit. `KLAAR` is namelijk
+een **gedomineerde actie** — nul opbrengst, net als een nutteloze plaatsing,
+maar hij sluit alle latere zetten uit. De bonus maakt hem lonend:
+
+    klaar_bonus × (build_steps − beurt) / (build_steps − 1) × [er is geproduceerd]
+
+| Budget | seeds die `klaar` leren | `klaar_beurt` | `frac_nonzero` |
+|---|---|---|---|
+| 200k (E.003) | **2 van 3** | 2,41 / — / 2,14 | 0,997 ± 0,003 |
+| **400k** | **3 van 3** | **2,01 / 2,01 / 2,00** | **0,998 ± 0,001** |
+
+**2,00 is het theoretisch minimum**: bouwen in beurt 1, klaar in beurt 2 —
+eerder kan niet, want in de beurt waarin hij klaar zegt plaatst hij niets
+meer. `mean_reward` 33,40 = 31 basis + 2,4 bonus (3,0 × ⅘), op de komma.
+
+**Waarom 200k niet genoeg was.** Het verloop van seed 0 laat een vallei zien:
+
+| iteratie | `frac_nonzero` | `klaar_rate` |
+|---|---|---|
+| 1 | 0,01 | 0,012 |
+| 10 | 0,54 | 0,002 |
+| **20** | **1,00** | **0,000** |
+| 30 | 1,00 | 0,332 |
+| 60 | 1,00 | 1,000 |
+
+`KLAAR` wordt aanvankelijk toevallig geprobeerd, **verdwijnt volledig** rond
+iteratie 20 terwijl de policy leert bouwen — want zolang er niets
+geproduceerd wordt betaalt de bonus niets — en wordt **herontdekt** zodra de
+productie staat. Bij 200k had seed 1 na die vallei te weinig kans over; bij
+400k halen alle drie het.
+
+**De hoofdtaak lijdt er niet onder** (0,998 tegen 1,000 zonder bonus, F19) en
+`illegal_rate` zakt naar 0,000–0,083 — gemeten met de **nieuwe noemer**
+(alleen werelden die nog mochten plaatsen), dus dat is een echte verbetering
+en geen boekhoudeffect.
+
+---
+
+## F28 — De klaar-kennis draagt over, en de policy weet wanneer hij goed zit
+
+**2026-08-07** · `train.py --task B.002 --total-steps 500000 --klaar-bonus 3.0
+--init <B.001-400k>` · `experiments/runs/2026-08-07-B.002-klaar-500k/`
+
+### De warm start draagt een gedrag over, niet alleen een score
+
+Bij **iteratie 1**, vóór enige training op B.002:
+
+| seed | `frac_nonzero` | `klaar_rate` | `klaar_beurt` |
+|---|---|---|---|
+| 0 | 0,164 | **0,996** | 2,04 |
+| 1 | 0,203 | **0,994** | 2,00 |
+| 2 | 0,186 | **0,996** | 1,98 |
+
+Waar [F25](#f25--e002-een-bonus-op-een-onbereikbare-actie-leert-niets) liet
+zien dat een warm start een actie kan *vermorzelen*, blijkt hier dat een
+gelérd gedrag volledig meereist — inclusief de timing. Dat is sterker bewijs
+voor transfer dan `frac_nonzero`, want het is een specifiek gedrag.
+
+### Hij zegt klaar precies als het klopt
+
+Eindpolicy, 512 werelden × 8 episodes, greedy:
+
+| seed | scoort & klaar | scoort, géén klaar | faalt & klaar | faalt, géén klaar |
+|---|---|---|---|---|
+| 0 | 0,613 | **0,000** | **0,000** | 0,387 |
+| 1 | 0,806 | **0,000** | **0,000** | 0,194 |
+| 2 | 0,782 | **0,000** | **0,000** | 0,218 |
+
+Perfecte scheiding in beide richtingen, bij alle drie de seeds. De vrees dat
+de bonus tot voorbarig stoppen verleidt is daarmee weerlegd.
+
+Waarschijnlijk is dit niet een aparte "controleer of het af is"-vaardigheid
+maar dezelfde herkenning van twee kanten: waar hij de situatie kent plaatst
+hij goed én durft hij te stoppen. Bruikbaar is het hoe dan ook:
+**`klaar_rate` is daarmee een gratis kwaliteitsmeter** — ligt hij op
+`frac_nonzero`, dan weet de policy wanneer hij goed zit.
+
+### Maar het leren wordt er wél door geblokkeerd
+
+Verloop, alle drie de seeds hetzelfde patroon (voorstel van Koen, hier
+geverifieerd):
+
+| fase | seed 0 | seed 1 | seed 2 |
+|---|---|---|---|
+| **overerven** — `klaar` ~0,99, `frac_nonzero` vastgepind op ~0,20 | tot 122k | tot 122k | tot 122k |
+| **afleren** — `klaar_rate` stort in | 0,25 @ 307k | 0,09 @ 307k | 0,09 @ 245k |
+| **leren** — `frac_nonzero` springt | 0,60 @ 307k | 0,79 @ 368k | 0,81 @ 245k |
+| **opnieuw stoppen** | 0,58 | 0,54 | 0,78 |
+
+`frac_nonzero` komt pas los **nadat** de klaar-rate is ingestort. Het
+mechanisme ligt voor de hand: wie in beurt 2 stopt doet één plaatsing per
+episode in plaats van zes, kan zijn fout niet corrigeren, en ziet dus nooit
+dat een andere cel wél werkt. Die afleerfase kost ongeveer **de helft van het
+budget**.
+
+### Waarom een proportionele bonus dat niet oplost
+
+Voorstel (E.004): `klaar_bonus × factor × min(1, geproduceerd / 26)` in plaats
+van een drempel, zodat te vroeg stoppen automatisch duur wordt. Gemeten wat
+het gat vullen oplevert per beurt waarin je het vult:
+
+| `settle_ticks` | beurt 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| 600 (default) | 26,0 | 26,0 | 26,0 | 26,0 | 26,0 | 26,0 |
+| 60 | 9,0 | 9,0 | 9,0 | 9,0 | 7,4 | 5,4 |
+| 0 | 6,0 | 6,0 | 6,0 | 6,0 | 4,2 | 1,9 |
+
+Verkeerde cel: **0,0**, en de verdeling over alle werelden is `[0]` of 26 —
+er zit niets tussen. Op deze taak is `min(1, geproduceerd/26)` dus **exact
+identiek** aan `(geproduceerd > 0)`; de wijziging zou dezelfde getallen
+opleveren. De aanlooptijd van de keten domineert, niet de resterende tijd:
+zelfs zonder settle-ticks zijn beurt 1 tot 4 niet te onderscheiden.
+
+**De diagnose klopt, de remedie grijpt niet aan.** Wat wél nodig is, is de
+controlerun: dezelfde task, hetzelfde budget, dezelfde warm start, alleen de
+bonus uit — zie F29.
+
+---
+
+## F29 — De controlerun, en waarom `frac_nonzero` op B.002 een telling is
+
+**2026-08-07** · twee runs, identiek op één ding na: `--klaar-bonus 3.0` aan
+of uit. Beide B.002, 500k, 3 seeds, warm vanaf `B.001-klaar-400k`.
+
+| | seed 0 | seed 1 | seed 2 | gemiddeld |
+|---|---|---|---|---|
+| met bonus | 0,598 | 0,773 | 0,777 | 0,716 |
+| **controle** | 0,598 | 0,980 | 0,777 | **0,785** |
+
+### De metriek is discreet — dat verandert hoe je álles hier leest
+
+Seeds 0 en 2 eindigen **exact gelijk** in beide runs. Uitgesplitst per
+gatpositie (`scripts/b002_per_gat.py`) blijkt waarom: elke positie scoort
+**0,000 of 1,000**, nooit iets ertussen.
+
+| Waarde | Betekenis |
+|---|---|
+| 0,598 | 3 van de 5 posities gekend |
+| 0,777 | 4 van de 5 |
+| 0,980 | 5 van de 5 |
+
+`frac_nonzero` op B.002 heeft dus **zes mogelijke uitkomsten**, en één positie
+is 0,2. Het verschil van 0,716 tegen 0,785 is *één positie in één seed* — geen
+effect van de bonus.
+
+**Dit verklaart F26 achteraf.** Die "0,99 versus 0,62 bij identieke config"
+was 5-van-5 tegen 3-van-5: twee posities, niet een subtiele afwijking. Met
+drie seeds meet je effectief drie gehele getallen tussen 0 en 5.
+
+**Praktisch:** rapporteer B.002 per positie, niet als gemiddelde. Een score
+met twee decimalen suggereert precisie die er niet is.
+
+### Wat de bonus wél en niet doet
+
+Consistent patroon, maar klein — het moment waarop het leren losspringt:
+
+| | met bonus | controle |
+|---|---|---|
+| seed 0 | 279k | 276k |
+| seed 1 | 304k | **221k** |
+| seed 2 | 172k | **120k** |
+
+Twee van de drie seeds leren 50–85k steps eerder zónder bonus, wat past bij
+de afleerfase uit [F28](#f28--de-klaar-kennis-draagt-over-en-de-policy-weet-wanneer-hij-goed-zit).
+Met een metriek die in stappen van 0,2 beweegt is dat niet hard te maken.
+
+Het duidelijkste verschil is categorisch: **zonder bonus verdwijnt het
+klaar-gedrag volledig** (`klaar_rate` 0,000 / 0,006 / 0,002). Precies wat je
+van een gedomineerde actie verwacht.
+
+**Conclusie.** De bonus kost mogelijk wat leersnelheid; het scoreverschil
+verdwijnt in de korreligheid van de meting. Wat hij oplevert is wel hard: een
+gedrag dat perfect met succes correleert (F28), waarmee `klaar_rate` een
+gratis kwaliteitsmeter wordt en het strooien verdwijnt.
+
+---
+
+## F30 — Bij vol budget kost de klaar-bonus niets, en het gedrag herstelt volledig
+
+**2026-08-07** · `train.py --task B.002 --total-steps 1000000 --klaar-bonus
+3.0 --init <B.001-klaar-400k>` · `experiments/runs/2026-08-07-B.002-klaar-1M/`
+
+| Budget | posities gekend | `klaar_rate` | `klaar_beurt` |
+|---|---|---|---|
+| 500k met bonus | 11/15 | 0,58 / 0,54 / 0,78 | 2,35 / 2,81 / 2,09 |
+| 500k controle | 12/15 | 0,00 / 0,01 / 0,00 | — |
+| **1M met bonus** | **14/15** | **0,81 / 1,00 / 0,99** | **2,00 / 2,02 / 2,01** |
+| 1M zonder bonus (F24) | 14/15 | n.v.t. | n.v.t. |
+
+**De bonus kost geen eindkwaliteit.** Veertien van de vijftien posities, met
+én zonder. De afleerfase uit F28 is een tijdelijke dip: bij 500k zichtbaar
+(één positie, binnen de ruis), bij 1M verdwenen.
+
+**`klaar_beurt` staat op het theoretisch minimum** — 2,00 / 2,02 / 2,01,
+gelijk aan B.001. Bouwen in beurt 1, stoppen in beurt 2.
+
+### De klaar-rij is een exacte kopie van de score-rij
+
+Per gatpositie (`scripts/b002_per_gat.py`):
+
+| | x=4 | x=5 | x=6 | x=7 | x=8 |
+|---|---|---|---|---|---|
+| seed 0 — score | **0,000** | 1,000 | 1,000 | 1,000 | 1,000 |
+| seed 0 — zegt klaar | **0,000** | 1,000 | 1,000 | 1,000 | 1,000 |
+| seed 1 en 2 — score | 1,000 | 1,000 | 1,000 | 1,000 | 1,000 |
+| seed 1 en 2 — zegt klaar | 1,000 | 1,000 | 1,000 | 1,000 | 1,000 |
+
+Vijftien cellen, vijftien keer dezelfde waarde. Seed 0 kent x = 4 niet **en
+zwijgt daar als enige**. Dat bevestigt F28 op positieniveau: de policy weet
+per situatie of zijn oplossing werkt.
+
+**Praktisch gevolg.** `klaar_rate` is daarmee een bruikbare
+kwaliteitsindicator tijdens een run: wijkt hij af van `frac_nonzero`, dan is
+er iets aan de hand — te vroeg stoppen (klaar hoger) of onzekerheid over een
+werkende oplossing (klaar lager).
+
+---
+
 ## Meetregels
 
 - Elke meting hier is reproduceerbaar met het commando dat erbij staat.

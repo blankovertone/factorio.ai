@@ -378,9 +378,10 @@ def test_b008_laat_het_ertsveld_meeverspringen():
     env = _task("B.008", n=512)
     env.reset()
     assert len(np.unique(env.rij_drill)) > 1
+    assert len(np.unique(env.kol_erts)) > 1, "sinds DEC-20 verspringt ook de kolom"
     # en het erts ligt waar de drill hoort te komen
     rij = np.arange(env.sim.N)
-    assert env.sim.ore[rij, env.rij_drill, 1].all()
+    assert env.sim.ore[rij, env.rij_drill, env.kol_erts].all()
 
 
 def test_b008_de_keten_beweegt_mee_met_het_ertsveld():
@@ -404,7 +405,7 @@ def test_b008_de_keten_beweegt_mee_met_het_ertsveld():
     # doel_y is het ANKER van de 3x3-drill; zijn uitvoertegel ligt een rij
     # lager, en dat is de rij waar de keten begint.
     assert (env.doel_y[rij, k] == env.rij_drill - DRILL_H // 2).all()
-    assert env.sim.ore[rij, env.rij_drill, 1].all()
+    assert env.sim.ore[rij, env.rij_drill, env.kol_erts].all()
 
 
 def test_b008_houdt_de_kist_op_zijn_plek():
@@ -503,3 +504,178 @@ def test_t1_is_oplosbaar_op_elke_gatpositie(gap):
     for _ in range(env.build_steps - 1):
         _, _, _, info = env.step(np.zeros(env.sim.N, int))
     assert (info["produced"] > 0).all()
+
+
+# ------------------------------------------------- B.014: belt of inserter?
+
+def _b014(n=512):
+    env = TASKS["B.014"](Config(n_envs=n, height=12, width=12,
+                                ore_patch=ORE_PATCH, seed=0))
+    env.reset()
+    return env
+
+
+def test_b014_geeft_belt_en_inserter_in_het_palette():
+    """Zonder allebei is er niets te kiezen en meet de task niets."""
+    assert _b014(n=4).palette == frozenset({BELT, INSERTER})
+
+
+def test_b014_alle_drie_de_gatsoorten_komen_voor():
+    """De uitkomst wordt per soort uitgesplitst; ontbreekt er een, dan is de
+    helft van de meting stil weg."""
+    env = _b014()
+    aantallen = np.bincount(env.gat_soort, minlength=3)
+    assert (aantallen > 100).all(), f"scheve verdeling: {aantallen}"
+
+
+def test_b014_het_gat_ligt_waar_de_soort_zegt():
+    """De administratie moet kloppen met het bord, anders splitst de meting
+    straks op een label dat nergens naar verwijst."""
+    from factosim.tasks import (DRILL_W, GAT_BOCHT, GAT_KIST, GAT_RECHT)
+    env = _b014()
+    n = np.arange(env.sim.N)
+    kol_bocht = env.kol_erts + DRILL_W
+
+    # de bocht: de cel op de kistrij, op de kolom waar de drill heen duwt
+    b = env.gat_soort == GAT_BOCHT
+    assert (env.sim.ent[n[b], env.rij_kist[b], kol_bocht[b]] == 0).all()
+
+    # naast de kist: de inserterpositie, één links van de kist
+    k = env.gat_soort == GAT_KIST
+    assert (env.sim.ent[n[k], env.rij_kist[k], env.kol_kist[k] - 1] == 0).all()
+
+    # recht stuk: dan staan bocht én inserter er juist wél
+    r = env.gat_soort == GAT_RECHT
+    assert (env.sim.ent[n[r], env.rij_kist[r], kol_bocht[r]] == BELT).all()
+    assert (env.sim.ent[n[r], env.rij_kist[r], env.kol_kist[r] - 1] == INSERTER).all()
+
+
+def test_b014_er_ontbreekt_precies_een_stuk():
+    env = _b014()
+    n = np.arange(env.sim.N)[:, None]
+    staat = env.sim.ent[n, env.doel_y, env.doel_x]
+    todo = ((staat != env.doel_ent) & env.doel_geldig).sum(axis=1)
+    assert (todo == 1).all(), f"aantal ontbrekende stukken: {np.unique(todo)}"
+
+
+@pytest.mark.parametrize("soort,fout_stuk", [("bocht", INSERTER),
+                                             ("kist", BELT)])
+def test_b014_het_verkeerde_stuk_levert_niets_op(soort, fout_stuk):
+    """**De aanname waar deze task op rust** (gemeten 2026-08-07): een
+    inserter kan geen hoek om -- hij verplaatst 180 graden -- en een belt kan
+    geen kist vullen. Klopt dit niet meer, dan is B.014 zinloos in plaats van
+    moeilijk, en dat wil je weten vóór een trainingsrun en niet erna."""
+    from factosim.tasks import DRILL_W, GAT_BOCHT, GAT_KIST
+    env = _b014()
+    n = np.arange(env.sim.N)
+    doel = GAT_BOCHT if soort == "bocht" else GAT_KIST
+    kies = env.gat_soort == doel
+    kol = (env.kol_erts + DRILL_W) if soort == "bocht" else env.kol_kist - 1
+
+    acties = np.zeros(env.sim.N, np.int64)
+    acties[kies] = env.encode(env.rij_kist[kies], kol[kies],
+                              np.full(kies.sum(), fout_stuk), 1)
+    _, _, _, info = env.step(acties)
+    assert not info["illegal"][kies].any(), "de plaatsing zelf hoort legaal te zijn"
+    for _ in range(env.build_steps - 1):
+        _, _, _, info = env.step(np.zeros(env.sim.N, np.int64))
+    assert not (info["produced"][kies] > 0).any(), (
+        f"een {fout_stuk} op de {soort}-positie levert erts op; "
+        f"dan onderscheidt B.014 de twee stukken niet")
+
+
+# ------------------------------------------------------- de klaar-bonus
+
+def _klaar_env(bonus, gap=B001_GAT, n=2):
+    return TASKS["B.001"](Config(n_envs=n, height=12, width=12,
+                                 ore_patch=ORE_PATCH), gap=gap,
+                          klaar_bonus=bonus)
+
+
+def _speel(env, klaar_in_beurt=None):
+    """Vul het gat in beurt 1 en zeg eventueel in beurt `klaar_in_beurt` klaar."""
+    env.reset()
+    vul = int(env.encode(RIJ_VAST, B001_GAT, BELT, 1))
+    beloning = np.zeros(env.sim.N, np.float32)
+    for beurt in range(1, env.build_steps + 1):
+        if beurt == 1:
+            a = np.full(env.sim.N, vul)
+        elif beurt == klaar_in_beurt:
+            a = np.full(env.sim.N, KLAAR)
+        else:
+            a = np.zeros(env.sim.N, np.int64)      # niets doen
+        _, r, _, info = env.step(a)
+        beloning += r
+    return beloning, info
+
+
+def test_klaar_bonus_staat_default_uit():
+    """Elke run van vóór 2026-08-07 is zonder bonus gemeten; de default mag
+    die metingen niet met terugwerkende kracht veranderen."""
+    zonder, _ = _speel(_klaar_env(0.0), klaar_in_beurt=2)
+    nooit, _ = _speel(_klaar_env(0.0), klaar_in_beurt=None)
+    assert np.allclose(zonder, nooit)
+
+
+def test_klaar_bonus_is_hoger_naarmate_hij_vroeger_stopt():
+    """Koens eis: eerder klaar zeggen hoort meer waard te zijn dan vijf
+    beurten rommel rondzetten."""
+    vroeg, _ = _speel(_klaar_env(3.0), klaar_in_beurt=2)
+    laat, _ = _speel(_klaar_env(3.0), klaar_in_beurt=5)
+    nooit, _ = _speel(_klaar_env(3.0), klaar_in_beurt=None)
+    assert (vroeg > laat).all() and (laat > nooit).all()
+
+    # de exacte uitbetaling: bonus * (build_steps - beurt) / (build_steps - 1)
+    env = _klaar_env(3.0)
+    assert np.allclose(vroeg - nooit, 3.0 * (env.build_steps - 2)
+                       / (env.build_steps - 1), atol=1e-4)
+
+
+def test_klaar_in_de_laatste_beurt_levert_niets_op():
+    """Anders is het gratis geld voor gedrag dat niets verandert."""
+    laatste, _ = _speel(_klaar_env(3.0), klaar_in_beurt=6)
+    nooit, _ = _speel(_klaar_env(3.0), klaar_in_beurt=None)
+    assert np.allclose(laatste, nooit)
+
+
+def test_geen_bonus_zonder_productie():
+    """**De voorwaarde die dit ongevaarlijk maakt.** Zonder deze test is de
+    bonus een vluchtroute: op een task met een vloer van 1 % levert gokken
+    ~0,3 punt op, en een onvoorwaardelijke bonus van 2,4 zou dan
+    aantrekkelijker zijn dan proberen -- de agent leert meteen klaar zeggen
+    en raakt de task nooit meer aan."""
+    env = _klaar_env(3.0)
+    env.reset()
+    beloning = np.zeros(env.sim.N, np.float32)
+    for beurt in range(1, env.build_steps + 1):
+        a = np.full(env.sim.N, KLAAR if beurt == 1 else NOOP)
+        _, r, _, info = env.step(a)
+        beloning += r
+    assert not (info["produced"] > 0).any(), "het gat hoort nog open te staan"
+    assert np.allclose(beloning, 0.0), "klaar zeggen zonder resultaat is 0 waard"
+
+
+def test_klaar_beurt_wordt_bijgehouden():
+    """De metriek waar het experiment op stuurt; zonder dit meet een
+    klaar-bonus-run zijn eigen doel niet."""
+    _, info = _speel(_klaar_env(3.0), klaar_in_beurt=3)
+    assert (info["klaar_beurt"] == 3).all()
+    _, info = _speel(_klaar_env(3.0), klaar_in_beurt=None)
+    assert (info["klaar_beurt"] == 0).all()
+
+
+def test_na_klaar_kan_hij_niets_meer_fout_doen():
+    """Klaar zeggen schakelt élke verdere zet uit, ook illegale. Dat is de
+    bedoeling (N16), maar het maakt `illegal_rate` wel afhankelijk van
+    `klaar_rate` -- vandaar `mocht_plaatsen` als noemer."""
+    env = _klaar_env(0.0, n=4)
+    env.reset()
+    illegaal = int(env.encode(RIJ_VAST, 1, BELT, 1))     # de drill staat daar
+
+    _, _, _, info = env.step(np.full(4, illegaal))
+    assert info["illegal"].all() and info["mocht_plaatsen"].all()
+
+    env.step(np.full(4, KLAAR))
+    _, r, _, info = env.step(np.full(4, illegaal))
+    assert not info["illegal"].any(), "na klaar hoort een zet genegeerd te worden"
+    assert not info["mocht_plaatsen"].any(), "en die wereld telt niet meer mee"

@@ -6,7 +6,7 @@ import pytest
 
 from factosim.agents import ScriptedAgent
 from factosim.sim import Config
-from factosim.tasks import CURRICULUM, ORE_PATCH, make
+from factosim.tasks import ORE_PATCH, TASKS, make
 
 
 def _run(name, n_envs=8, seed=0):
@@ -20,7 +20,7 @@ def _run(name, n_envs=8, seed=0):
     return env, info
 
 
-@pytest.mark.parametrize("name", CURRICULUM)
+@pytest.mark.parametrize("name", sorted(TASKS))
 def test_scripted_lost_elke_curriculum_task_op(name):
     _, info = _run(name)
     assert (info["produced"] > 0).all(), (
@@ -28,7 +28,7 @@ def test_scripted_lost_elke_curriculum_task_op(name):
         f"{(info['produced'] > 0).mean():.1%}")
 
 
-@pytest.mark.parametrize("name", CURRICULUM)
+@pytest.mark.parametrize("name", sorted(TASKS))
 def test_scripted_plaatst_niets_illegaals(name):
     """Een illegale plaatsing betekent dat het plan botst met wat de task al
     had voorgebouwd -- dan klopt de bovengrens niet meer."""
@@ -47,7 +47,7 @@ def test_scripted_past_binnen_het_bouwbudget():
 
     Bij een variabele ketenlengte is dat niet uit het hoofd na te rekenen —
     daarom de max over de werelden en niet één voorbeeld."""
-    for name in CURRICULUM:
+    for name in sorted(TASKS):
         env = make(name, Config(n_envs=64, height=12, width=12,
                                 ore_patch=ORE_PATCH, seed=0))
         agent = ScriptedAgent(env)
