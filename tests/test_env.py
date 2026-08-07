@@ -139,9 +139,9 @@ def test_obs_vorm_en_kanaalaantal():
     obs = env.reset()
     assert obs.shape == (env.sim.N, env.n_channels, 9, 11)
     assert obs.dtype == np.float32
-    # +1 t.o.v. v1: het beurtnummer (N16)
-    assert env.n_channels == N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 1
-    assert env.n_channels == 18
+    # +2 t.o.v. v1: beurtnummer (N16) en uitvoertegel (S44)
+    assert env.n_channels == N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 2
+    assert env.n_channels == 19
 
 
 def test_obs_bevat_het_beurtnummer():
@@ -150,12 +150,32 @@ def test_obs_bevat_het_beurtnummer():
     afmaken (N16)."""
     env = make_env(build_steps=4)
     obs = env.reset()
-    beurt = env.n_channels - 1
+    beurt = env.n_channels - 2
     assert obs[:, beurt].max() == 0.0
 
     env.step(np.zeros(env.sim.N, int))
     obs = env.observe()
     assert obs[:, beurt].min() == obs[:, beurt].max() == pytest.approx(0.25)
+
+
+def test_obs_wijst_aan_waar_de_drill_zijn_erts_neerlegt():
+    """S44: de uitvoertegel volgt uit anker + richting + grootte + de
+    zijde-middenformule. Die rekensom hoeft de agent niet zelf te doen."""
+    from factosim.sim import DRILL
+    env = FactoEnv(Config(n_envs=1, height=12, width=12, ore_patch=(2, 1, 2, 2)))
+    env.reset()
+    env.sim.place([0], [1], [1], [DRILL], [1])   # 3x3 rijen 1-3, oost
+    obs = env.observe()
+    kanaal = obs[0, env.n_channels - 1]
+
+    assert kanaal[2, 4] == 1.0, "midden van de oostzijde"
+    assert kanaal.sum() == 1.0, "precies één tegel, niet de hele zijde"
+
+
+def test_uitvoerkanaal_is_leeg_zonder_drill():
+    env = FactoEnv(Config(n_envs=2, height=8, width=8, ore_patch=(1, 1, 2, 2)))
+    env.reset()
+    assert env.observe()[:, env.n_channels - 1].sum() == 0.0
 
 
 def test_obs_geeft_geen_richting_aan_een_furnace():

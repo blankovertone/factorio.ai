@@ -654,6 +654,113 @@ een factor 5 in elke vergelijking. Aanname, niet gemeten over meerdere seeds.
 
 ---
 
+## F15 — Entiteiten met echte groottes: de ladder blijft staan
+
+**2026-08-07** · `python scripts/baselines.py` · 512 envs x 12 episodes,
+seed 0, formaat v3 (multi-tile)
+
+Na SPEC-MULTITILE: drill 3x3, furnace 2x2, assembler 3x3, de rest 1x1. Alle
+eerdere floors zijn daarmee vervallen; dit zijn de nieuwe.
+
+| Trede | Budget | Floor | Was (1x1) |
+|---|---|---|---|
+| B.001 | 6 | 0,472 % | 0,472 % |
+| B.002 | 6 | 0,570 % | 0,456 % |
+| B.003 | 6 | 0,472 % | 0,570 % |
+| B.004 | 12 | **0 %** | 0 % |
+| B.005 | 24 | **0 %** | 0 % |
+| B.006 | 6 | 0,342 % | 0,260 % |
+| B.007 | 6 | 0,244 % | 0,277 % |
+| B.008 | 6 | **0,732 %** | 0,521 % |
+| B.009 | 6 | 0,553 % | 0,505 % |
+| B.010 | 6 | 0,244 % | 0,309 % |
+| B.011 | 6 | 0,212 % | 0,244 % |
+| B.012 | 8 | 0,033 % | 0,016 % |
+| B.013 | 8 | **0 %** | 0 % |
+
+**Betekenis.** De klif uit F13 blijft staan: vier tredes hebben een floor van
+exact nul en zijn zonder warm start onleerbaar. De overige schuiven wat heen
+en weer binnen de ruis.
+
+**Onverklaard:** B.008 ging omhoog van 0,52 % naar 0,73 %. Een 3x3-drill
+heeft 12 legale ankerposities op het 2x2-ertsveld; het vermoeden is dat meer
+daarvan toevallig een werkende uitvoertegel opleveren dan bij 1x1. Niet
+uitgezocht -- dat hoort bij thema C voordat dit als baseline gebruikt wordt.
+
+**Meetopzet gewijzigd.** Elke trede krijgt sinds vandaag een eigen
+random-stroom (`SeedSequence.spawn`), vastgepind op zijn positie in de
+ladder. Daarvoor deelden alle tredes er één en hing het resultaat af van de
+volgorde waarin gemeten werd. Serieel en parallel geven nu identieke cijfers;
+gecontroleerd.
+
+---
+
+## F16 — Parallelisme: 5,8x op de laddermeting
+
+**2026-08-07** · `python scripts/baselines.py [--jobs 1]` · laptop, ARM64,
+12 cores, 13 tredes x 6144 potjes
+
+| | Wandtijd |
+|---|---|
+| Serieel (1 proces) | 501,9 s |
+| Parallel (12 processen) | **87,3 s** |
+
+**5,8x**, met identieke cijfers. Niet 12x omdat de wandtijd nu bepaald wordt
+door de traagste trede alleen: B.005 heeft 24 bouwbeurten en loopt het
+langst door. Meer cores helpen daar niet meer aan -- de winst zit in het
+aantal tredes, niet in het aantal cores.
+
+---
+
+## F17 — Smoke run op de nieuwe wereld: B.001 wordt opgelost, maar gememoriseerd
+
+**2026-08-07** · `python scripts/train.py --smoke --task B.001` · 1 seed,
+50k env-steps, 256 envs, CPU (ARM64-laptop) · commit `141434a+dirty`
+
+> Smoke run: **één seed, geen leerclaim.** Wat hieronder staat is een
+> waarneming over deze ene run, geen resultaat over de trede.
+
+`frac_nonzero` 0,996, tegen een floor van 0,0044 en een plafond van 1,000.
+Leermoment rond 8k env-steps. Entropy zakt van 7,66 (= ln 2162, dus de
+actieruimte klopt) naar 2,93.
+
+### F17.1 — De policy lost B.001 op met een inserter, niet met een belt
+
+Zet in beurt 1 een **inserter op (7,5)** neer. Die pakt van de belt op (7,4)
+en zet neer op (7,6): hij overbrugt het gat in plaats van het te dichten.
+Levert 27 erts, tegen 26 van de scripted agent.
+
+Net als bij F5.2 is `ScriptedAgent` dus niet de enige oplossing. En het
+betekent dat B.001 niet leert wat we dachten dat hij leerde -- de aanleiding
+voor het palet-voorstel in `.context/todo.md` §PRIORITEIT 0.
+
+### F17.2 — Op B.002 is het puur geheugen
+
+Dezelfde policy losgelaten op B.002, waar het gat per wereld verspringt:
+
+| | |
+|---|---|
+| Gescoord | **84 van 512 = 16,4 %** |
+| Verwacht bij altijd één vaste plek spelen | 20,0 % (het gat komt uit 5 posities) |
+
+In een mislukte wereld (gat op (7,8)) speelt hij zes beurten lang dezelfde
+zet -- inserter op (7,5) -- die vijf keer geweigerd wordt.
+
+Dat is **F11 gereproduceerd op de nieuwe wereld**, nu met het mechanisme
+zichtbaar in plaats van alleen het getal.
+
+### F17.3 — De illegal_rate-hypothese uit F10 is bevestigd
+
+`illegal_rate` klimt naar 0,58. F10 opperde dat dit geen te lage boete is
+maar een agent die zijn ene zet herhaalt; de trace laat precies dat zien.
+De klaar-actie bestaat sinds vandaag, maar in 50k stappen heeft hij niet
+geleerd hem te gebruiken.
+
+`explained_var` zakt naar -20 a -45 en herstelt niet binnen 50k. Bij F5.3 was
+dat een transient die over 500k wel herstelde; hier onbekend.
+
+---
+
 ## Meetregels
 
 - Elke meting hier is reproduceerbaar met het commando dat erbij staat.
@@ -664,4 +771,4 @@ een factor 5 in elke vergelijking. Aanname, niet gemeten over meerdere seeds.
 
 ---
 
-*Last Updated: 2026-08-06*
+*Last Updated: 2026-08-07*

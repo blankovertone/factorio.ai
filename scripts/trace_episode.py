@@ -71,6 +71,40 @@ def maak_agent(naam, env, checkpoint, seed):
     return ScriptedAgent(env), "scripted"
 
 
+def kies_wereld(env, agent, kies, rng):
+    """Speel alle werelden één keer en kies er één uit om te tonen.
+
+    Zonder dit zie je altijd wereld 0, en die is meestal representatief voor
+    niets. Juist een **mislukte** wereld is diagnostisch waardevol: bij
+    `frac_nonzero = 0,99` zitten de leerzame gevallen in die laatste procent,
+    en die vind je nooit door de eerste de beste episode te bekijken.
+
+    De env wordt hierna opnieuw ge-reset, dus dit is een verkenning en geen
+    meting. Belangrijk: dezelfde `seed` levert dezelfde werelden, dus de
+    trace die erna volgt hoort bij de wereld die hier gekozen is.
+    """
+    obs = env.reset()
+    if hasattr(agent, "reset"):
+        agent.reset()
+    for _ in range(env.build_steps):
+        obs, _, _, info = env.step(np.asarray(agent.act(obs)))
+
+    scoorde = info["produced"] > 0
+    if kies == "gelukt":
+        kandidaten = np.nonzero(scoorde)[0]
+    elif kies == "mislukt":
+        kandidaten = np.nonzero(~scoorde)[0]
+    else:
+        kandidaten = np.arange(env.sim.N)
+
+    aantal, n = int(scoorde.sum()), env.sim.N
+    samenvatting = (f"{aantal}/{n} werelden scoorden "
+                    f"({aantal / n:.1%}); gezocht: {kies}")
+    if not len(kandidaten):
+        return None, samenvatting + " -- geen enkele gevonden"
+    return int(rng.choice(kandidaten)), samenvatting
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -79,18 +113,41 @@ def main():
     p.add_argument("--checkpoint", default=None,
                    help="pad naar checkpoint.pt; overrulet --agent")
     p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--n-envs", type=int, default=1,
+                   help="hoeveel werelden spelen om uit te kiezen; alleen "
+                        "zinvol samen met --kies")
+    p.add_argument("--kies", default=None,
+                   choices=["mislukt", "gelukt", "willekeurig"],
+                   help="welke wereld je wil zien. 'mislukt' is de nuttigste: "
+                        "daar zie je wát er misging in plaats van dat het lukte")
     p.add_argument("--out", default="experiments/traces")
     p.add_argument("--alle-stappen", action="store_true",
                    help="elke bouwstap in ASCII, niet alleen begin en eind")
     p.add_argument("--geen-html", action="store_true")
     args = p.parse_args()
 
-    cfg = Config(n_envs=1, height=12, width=12, ore_patch=ORE_PATCH,
+    n_envs = max(args.n_envs, 1)
+    if args.kies and n_envs == 1:
+        n_envs = 256          # kiezen uit één wereld is geen kiezen
+
+    cfg = Config(n_envs=n_envs, height=12, width=12, ore_patch=ORE_PATCH,
                  seed=args.seed)
     env = TASKS[args.task](cfg=cfg)
     agent, agent_naam = maak_agent(args.agent, env, args.checkpoint, args.seed)
 
-    tr = episode_trace(env, agent, n=0, taak=args.task, agent_naam=agent_naam)
+    wereld, samenvatting = 0, None
+    if args.kies:
+        wereld, samenvatting = kies_wereld(
+            env, agent, args.kies, np.random.default_rng(args.seed))
+        print(samenvatting)
+        if wereld is None:
+            raise SystemExit(
+                f"Geen wereld die '{args.kies}' is. Probeer een andere "
+                f"--seed, meer --n-envs, of --kies willekeurig.")
+        print(f"getoond: wereld {wereld} van {n_envs}\n")
+
+    tr = episode_trace(env, agent, n=wereld, taak=args.task,
+                       agent_naam=agent_naam)
 
     # ------------------------------------------------------------- terminal
     print(f"taak {args.task}   agent {agent_naam}   seed {args.seed}")
@@ -130,6 +187,8 @@ def main():
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     stam = f"{args.task}-{agent_naam.split()[0]}-seed{args.seed}"
+    if args.kies:
+        stam += f"-{args.kies}{wereld}"
 
     (out / f"{stam}.json").write_text(
         json.dumps(tr, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -142,33 +201,31 @@ def main():
 
 
 def _herspeel_en_toon(args, agent, tr):
-    """Elke bouwstap als schaakbord. Aparte doorloop omdat de trace de
-    ruwe arrays bewaart en `render_grid` een levende sim wil."""
-    cfg = Config(n_envs=1, height=12, width=12, ore_patch=ORE_PATCH,
-                 seed=args.seed)
-    env = TASKS[args.task](cfg=cfg)
-    obs = env.reset()
-    if hasattr(agent, "reset"):
-        agent.reset()
-    for i in range(env.build_steps):
-        acties = np.asarray(agent.act(obs))
-        obs, _, _, _ = env.step(acties)
-        s = tr["stappen"][i + 1]
-        print(render_grid(env.sim, 0, kop=f"NA STAP {i + 1}: {s['label']}"))
+    """Elke bouwstap als schaakbord, rechtstreeks uit de trace.
+
+    Herspeelde vroeger de episode in een verse env. Dat gaf bij een taak met
+    variatie een ANDERE wereld dan die in de trace stond -- twee plaatjes die
+    elk op zichzelf klopten maar niet bij elkaar hoorden.
+    """
+    for s in tr["stappen"][1:]:
+        print(_bord_uit_trace(tr, s["stap"], f"NA STAP {s['stap']}: {s['label']}"))
         print()
 
 
-def _eindbord(tr):
-    """Het eindresultaat uit de trace zelf, zodat dit gegarandeerd hetzelfde
-    is als wat de HTML toont."""
-    s = tr["stappen"][-1]
-    regels = [f"EINDRESULTAAT (tick {s['tick']}, na nadraaien)"]
+def _bord_uit_trace(tr, stap, kop):
+    """Eén momentopname uit de trace als schaakbord.
+
+    Bewust uit de TRACE en niet uit een levende sim: zo tonen terminal en
+    HTML gegarandeerd dezelfde wereld.
+    """
+    s = tr["stappen"][stap]
+    regels = [kop]
     regels.append("     " + " ".join(f"{x:>3d}" for x in range(tr["breedte"])))
 
     ent_code = [".", "D", "b", "i", "F", "A", "C"]
     dir_code = ["^", ">", "v", "<"]
     item_code = [".", "o", "p", "g"]
-    richtbaar, machine = {1, 2, 3, 4, 5}, {1, 4, 5}
+    richtbaar, machine = {1, 2, 3}, {1, 4, 5}
 
     for y in range(tr["hoogte"]):
         cellen = []
@@ -190,8 +247,14 @@ def _eindbord(tr):
 
     kist = ", ".join(f"{k}={v}" for k, v in s["kist"].items()) or "leeg"
     regels.append("")
-    regels.append(f"kist: {kist}")
+    regels.append(f"tick {s['tick']}   kist: {kist}")
     return "\n".join(regels)
+
+
+def _eindbord(tr):
+    return _bord_uit_trace(tr, len(tr["stappen"]) - 1,
+                           f"EINDRESULTAAT (tick {tr['stappen'][-1]['tick']}, "
+                           f"na nadraaien)")
 
 
 if __name__ == "__main__":

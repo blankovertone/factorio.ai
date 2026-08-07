@@ -245,3 +245,41 @@ terug. Daarom is één push per sessie het minimum — niet minder.
 ---
 
 *Last Updated: 2026-08-05*
+
+---
+
+## Waar een trainingsresultaat landt
+
+Een run schrijft op **twee plekken**, en dat is bewust (Q12):
+
+| Wat | Waar | Reist mee? |
+|---|---|---|
+| `config.json`, `metrics.csv`, `README.md`, `checkpoint.txt` | `experiments/runs/<datum-tijd-trede>/` | **ja** — klein, gecommit, staat op beide machines |
+| `checkpoint.pt` (de gewichten, ~76 MB) | `%LOCALAPPDATA%/factosim/checkpoints/<zelfde naam>/` | **nee** — blijft lokaal |
+
+De administratie wijst naar de gewichten via `seed<n>/checkpoint.txt`, dus
+een run is op de andere machine te volgen ook al staat het gewichtsbestand
+daar niet.
+
+**Waarom gescheiden.** Eerst stond alles in `experiments/runs/`, en die map
+is uitgesloten van de OneDrive-sync én gitignored. Daardoor bestond een
+resultaat op precies één machine en in geen enkele backup — ook de
+administratie, terwijl die maar een paar kB is. Nu reist het verhaal mee en
+blijven alleen de gewichten achter.
+
+**Gewichten kwijt is niet erg.** `config.json` bevat de seed, alle
+hyperparameters en de commit-hash, dus hertrainen kan altijd. Het kost
+rekentijd, geen kennis. Wel eerlijk: bit-identiek is het niet — torch is op
+de GPU standaard niet deterministisch.
+
+**De mapnaam bevat de tijd** (`2026-08-07-1432-B.001`). Zonder dat
+overschreef een tweede run van dezelfde trede op dezelfde dag de checkpoints
+van de eerste, terwijl de README bleef staan: nieuwe cijfers onder een oude
+conclusie. `train.py` weigert nu ook te schrijven in een bestaande niet-lege
+runmap.
+
+**Warm start** volgt de wijzer vanzelf:
+
+```powershell
+python scripts/train.py --task B.002 --init experiments/runs/2026-08-07-1432-B.001
+```

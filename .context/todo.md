@@ -40,7 +40,71 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
 
 ---
 
-## 🚨 PRIORITEIT 0 — morgen (sessie 6)
+## 🚨 PRIORITEIT 0 — eerst dit (voorstel van Koen, 2026-08-07)
+
+### Het palet: geef de agent per trede alleen de stukken die hij nodig heeft
+
+**Het idee.** B.001 geeft alleen belts. De agent kán dan geen inserter
+plaatsen, en moet de opzet dus met belts laten werken. Latere tredes geven
+belt én inserter en laten hem zelf kiezen.
+
+**De aanleiding is gemeten, niet bedacht.** De smoke run van 2026-08-07 loste
+B.001 op met een **inserter** op (7,5) in plaats van een belt: die pakt van
+de belt ervoor en zet neer op de belt erna, en overbrugt zo het gat. Werkt
+prima -- 27 erts tegen 26 van de scripted agent -- maar het betekent dat
+B.001 niet leert wat we dachten dat hij leerde.
+
+**Mechaniek: action masking, geen kleinere actieruimte.** De policy houdt
+zijn 2162 logits; wat niet in het palet zit gaat op `-inf` vóór het sampelen.
+Zo blijft de netwerkvorm gelijk over alle tredes en blijft warm start werken.
+Een andere actieruimte per trede zou elke overgang een migratie maken.
+
+**Wat het oplevert** (B.001 met palet `{belt}`):
+
+| | Nu | Met palet |
+|---|---|---|
+| Acties per beurt | 2162 | **578** |
+| Kans de juiste te raken | 1 op 2161 | **1 op 577** |
+
+3,7x kleiner, en dat werkt direct door in de random floor -- de grootheid die
+volgens F13 bepaalt of een trede leerbaar is.
+
+**Wat het NIET oplevert.** De meerzet-tredes worden er niet door gered:
+B.004 vraagt ~6 juiste zetten, en 578 in plaats van 2162 maakt die kans nog
+steeds astronomisch klein. B.004, B.005, B.012 en B.013 blijven warm start
+nodig hebben.
+
+**Wat het kost.**
+- Alle floors opnieuw meten; `RandomAgent` moet het masker ook respecteren,
+  anders vergelijk je met een andere vloer
+- Je verliest een ontdekkingskanaal: die inserter-brug is geldig Factorio en
+  creatiever dan het script. Vroeg sturen, later loslaten -- dat is de ruil
+  die Koen voorstelt en die lijkt juist, maar het is een ruil
+
+**Voorgestelde opzet:** het palet volgt uit de trede zelf -- wat de trede
+weglaat, mag de agent plaatsen. B.001 laat een belt weg -> `{belt}`. B.012
+laat belt en inserter weg -> `{belt, inserter}`. Verbreden wordt dan een
+expliciete keuze en daarmee een echte as van moeilijkheid.
+
+**Invariant die erbij hoort, als test:** het palet moet alles bevatten wat de
+trede vraagt. Anders bouw je een onoplosbare trede en merk je dat pas na een
+trainingsrun.
+
+**Stappen**
+- [ ] **Eerst meten, dan bouwen.** `random_actions` het masker laten
+      respecteren en de floor over de hele ladder opnieuw draaien. Half uur
+      werk, en het geeft harde cijfers: hoeveel gaat de floor per trede
+      omhoog, en komt er iets van de vier nul-tredes los
+- [ ] Palet per trede in `tasks.py`, afgeleid uit `weglaten`
+- [ ] Masker in `env.py` (`actie_masker()`), toegepast in `ppo.py` vóór de
+      `Categorical`, en in `RandomAgent`
+- [ ] Test: palet bevat alles wat de trede vraagt
+- [ ] Test: een gemaskeerde actie wordt nooit gekozen
+- [ ] F13 opnieuw meten en vastleggen
+
+---
+
+## 🚨 PRIORITEIT 0b — morgen (sessie 6)
 
 Vier thema's, door Koen benoemd aan het eind van sessie 5. **A en B maken
 het werk sneller en zichtbaar, C en D zijn het eigenlijke doel** — pas als de
@@ -53,13 +117,14 @@ tredes kloppen, mag er een geheugen op gebouwd worden.
 | **C** | De 13 tredes op realisme controleren | ze zijn gebouwd vóór de goedkeuring — dat moet eerst recht |
 | **D** | Geheugen opbouwen met de B-testen | warm start + trainen; dit is het einddoel van fase 1–2 |
 
-### A — Parallelisme
-- [ ] **Tredes in aparte processen.** F14: de sim draait op 0,8 van 20 cores
-      en de GPU op nul bij elke baseline. Dat is verwacht (numpy is hier
-      single-threaded; zonder netwerk is er geen GPU-werk), maar 13 tredes
-      tegelijk maakt de laddermeting 28,6 min → ~3 min
-- [ ] Raakt `sim.py` niet en verandert geen resultaat — dezelfde meting,
-      alleen naast elkaar. Grootste tijdwinst, kleinste risico
+### A — Parallelisme ✅ 2026-08-07
+- [x] **Tredes in aparte processen.** `baselines.py --jobs`. Gemeten op de
+      laptop: 501,9 s serieel → 87,3 s op 12 processen (**5,8×**). Niet 12×
+      omdat de wandtijd nu bepaald wordt door de traagste trede alleen
+- [x] Daarbij een stille fout gevonden: alle tredes deelden één random-stroom,
+      dus het resultaat hing af van de meetvolgorde. Nu een eigen stroom per
+      trede, vastgepind op zijn positie in de ladder — serieel en parallel
+      geven identieke cijfers
 - [ ] **Niet** `n_envs` verhogen om cores te vullen: F2 en F14 laten zien dat
       de doorvoer vlak is en n=4096 zelfs trager is per tick dan n=512
 - [ ] Daarna pas overwegen: `settle_ticks` 600→100 (F7: 3,4×, maar de
@@ -98,11 +163,12 @@ tredes kloppen, mag er een geheugen op gebouwd worden.
       B.008/B.009? Moet de plaatketen (furnace) er nu al bij?
 
 ### D — Geheugen opbouwen
-- [ ] **Warm start** — `--init <checkpoint>` in `train.py`; `ppo.train()` een
-      `init_state` meegeven. Nu maakt `ppo.py:105` altijd een vers netwerk,
-      dus elke run begint met een leeg geheugen
-- [ ] Test: een geladen policy geeft op stap 0 dezelfde greedy acties als de
-      opgeslagen policy
+- [x] **Warm start** — `--init <pad>` in `train.py`, `init_state` in
+      `ppo.train()`, `laad_warm_start()` met een leesbare fout bij een
+      vormverschil. De optimizer begint bewust schoon: Adam's momenten horen
+      bij de vorige taak
+- [x] Test: een geladen policy geeft **identieke logits** als de opgeslagen
+      policy. 6 tests, gedraaid en groen (torch staat nu ook in `.venv-werk`)
 - [ ] Alle 13 tredes delen dezelfde netwerkvorm (2162 acties, 18 kanalen),
       dus dit is één `load_state_dict` — geen migratie zoals v1→v2
 - [ ] **Eerste training: B.002.** Die bepaalt of B.001's resultaat betekenis
@@ -113,6 +179,21 @@ tredes kloppen, mag er een geheugen op gebouwd worden.
       onbereikbaar: daar is de random vloer exact nul (F13)
 - [ ] ~100k env-steps lijkt genoeg voor de één-zet-tredes in plaats van 500k
       (F14, één seed — toetsen)
+
+### Afgerond op 2026-08-07
+- [x] **Q12 opgelost** — administratie en gewichten staan nu apart.
+      `experiments/runs/` (klein, gecommit, reist mee) versus
+      `%LOCALAPPDATA%/factosim/checkpoints/` (groot, lokaal). Een
+      `checkpoint.txt` in de runmap wijst naar de gewichten
+- [x] **Timestamp in de runmapnaam** (`2026-08-07-1432-B.001`), plus:
+      `train.py` weigert te schrijven in een bestaande niet-lege runmap
+- [x] **E-lijn vastgelegd** in `docs/CURRICULUM.md` §Naamgeving, met de
+      werkregel van Koen: **B schrijft geheugen, E leest alleen.** E.001 is
+      met terugwerkende kracht de Q9-meting (`q9_gap.py`, uitkomst F11)
+- [x] **S44** — uitvoertegel als 19e observatiekanaal. De agent hoeft anker +
+      richting + grootte + de zijde-middenformule niet zelf af te leiden
+- [x] **torch in `.venv-werk`** (2.13.0+cpu, native ARM64), zodat de
+      trainingscode ook op de laptop te draaien is
 
 ### E — Kleine opruiming, kan tussendoor
 - [ ] **E-lijn invoeren**: `E.001` = de Q9-meting (`scripts/q9_gap.py`),

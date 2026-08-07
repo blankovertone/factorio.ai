@@ -26,6 +26,29 @@ vastleggen en bij elke wijziging uit de pas gaan lopen.
 In code is dat `TASKS["B.001"]` (de sleutel die je intypt) met functienaam
 `b001`.
 
+### Twee lijnen: B bouwt geheugen op, E kijkt ernaar
+
+| | Wat het is | Doet het met het geheugen |
+|---|---|---|
+| **`B.xxx`** | een **trede** van de ladder | **schrijft** — traint en levert een checkpoint op |
+| **`E.xxx`** | een **experiment** op wat er al ligt | **leest alleen** — raakt nooit een checkpoint aan |
+
+Dat onderscheid is geen administratie maar een werkregel. Een experiment dat
+onderweg het geheugen bijwerkt, meet zichzelf: je weet daarna niet meer of
+het verschil van de vraag kwam of van de meting. Een E-script laadt dus een
+checkpoint, evalueert, en schrijft **niets** terug.
+
+Praktisch: een E-script draait via `evaluate()` en nooit via `train()`, en
+schrijft alleen naar `experiments/` — nooit naar de checkpoint-map.
+
+| | Wat | Script | Stand |
+|---|---|---|---|
+| **E.001** | Coördinaat of concept? Het gat van B.001 verschuiven en kijken of de policy meegaat | `scripts/q9_gap.py` | ✅ gedaan — uitkomst **F11**, en negatief: de policy had (7,5) gememoriseerd |
+| **E.002** | Transfer: B.003 vanaf B.002 versus from scratch, zelfde seeds | nog te schrijven | ⏳ dit is **SC2** en is nooit gemeten |
+
+E.001 was al uitgevoerd voordat de nummering bestond; hij krijgt zijn nummer
+met terugwerkende kracht. Een nummer ligt vast zodra er een meting aan hangt.
+
 ---
 
 ## Stand van de ladder

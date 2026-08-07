@@ -16,6 +16,7 @@ OneDrive-sync (docs/WORKFLOW.md), dus checkpoints gaan niet de cloud in.
 import argparse
 import csv
 import json
+import os
 import subprocess
 import sys
 import time
@@ -63,6 +64,24 @@ def baselines(task, n_envs, seed, device, episodes=8):
     return {"random": rnd, "scripted": scr}
 
 
+def default_ckpt_root():
+    """Waar de gewichten standaard landen: buiten OneDrive én buiten git.
+
+    Een checkpoint is ~76 MB en er zijn er drie per run. Die horen niet in de
+    cloud te synchroniseren en al helemaal niet in de geschiedenis. De
+    administratie eromheen -- `config.json`, `metrics.csv`, de README -- is
+    een paar kB en reist juist wél mee, zodat een resultaat op de andere
+    machine terug te vinden is (Q12).
+
+    Kwijtraken van gewichten kost rekentijd, geen kennis: `config.json`
+    bevat de seed, de hyperparameters en de commit-hash. Bit-identiek
+    reproduceren doet het niet -- op de GPU is torch standaard niet
+    deterministisch -- maar hertrainen kan altijd.
+    """
+    basis = os.environ.get("LOCALAPPDATA") or Path.home() / ".cache"
+    return Path(basis) / "factosim" / "checkpoints"
+
+
 def laad_init(pad, seed):
     """Startgewichten voor een warm start.
 
@@ -74,9 +93,16 @@ def laad_init(pad, seed):
     if p.is_dir():
         kandidaat = p / f"seed{seed}" / "checkpoint.pt"
         if not kandidaat.exists():
+            # Wijst hij naar de ADMINISTRATIE van een run, dan staat daar een
+            # `checkpoint.txt` met het pad naar de gewichten (die elders staan).
+            wijzer = p / f"seed{seed}" / "checkpoint.txt"
+            if wijzer.exists():
+                kandidaat = Path(wijzer.read_text(encoding="utf-8").strip())
+        if not kandidaat.exists():
             raise SystemExit(
-                f"--init {p} is een map maar {kandidaat} bestaat niet. "
-                f"Wijs naar een checkpoint of naar een runmap met seed{seed}/.")
+                f"--init {p}: geen seed{seed}/checkpoint.pt en geen "
+                f"checkpoint.txt die ernaar wijst. Geef het pad naar de "
+                f"gewichten, of de runmap waar dat in staat.")
         p = kandidaat
     if not p.exists():
         raise SystemExit(f"--init: {p} bestaat niet")
@@ -101,6 +127,8 @@ def run_one(args, seed, out_dir, device):
 
     seed_dir = out_dir / f"seed{seed}"
     seed_dir.mkdir(parents=True, exist_ok=True)
+    ckpt_dir = args.ckpt_dir / f"seed{seed}"
+    ckpt_dir.mkdir(parents=True, exist_ok=True)
     csv_path = seed_dir / "metrics.csv"
     fh = csv_path.open("w", newline="", encoding="utf-8")
     writer, t0 = None, time.perf_counter()
@@ -126,9 +154,13 @@ def run_one(args, seed, out_dir, device):
                          init_state=init_state)
     fh.close()
 
+    ckpt_pad = ckpt_dir / "checkpoint.pt"
     torch.save({"model": net.state_dict(), "ppo_config": config_dict(cfg),
                 "task": args.task, "seed": seed, "init": init_info},
-               seed_dir / "checkpoint.pt")
+               ckpt_pad)
+    # De administratie wijst naar de gewichten, zodat een run op de andere
+    # machine te volgen is ook al staat het bestand daar niet.
+    (seed_dir / "checkpoint.txt").write_text(str(ckpt_pad), encoding="utf-8")
 
     eval_env = build_env(args.task, args.n_envs, seed + 10_000)
     final = {"sampled": evaluate(eval_env, net, args.eval_episodes, device),
@@ -160,8 +192,14 @@ def main():
     p.add_argument("--eval-episodes", type=int, default=8)
     p.add_argument("--log-every", type=int, default=10)
     p.add_argument("--out", default=str(ROOT / "experiments" / "runs"),
-                   help="default staat buiten de OneDrive-sync")
-    p.add_argument("--name", default=None, help="mapnaam; default is datum+taak")
+                   help="administratie: config.json, metrics.csv, README. "
+                        "Klein en gecommit, dus die reist mee")
+    p.add_argument("--ckpt-out", default=None, metavar="MAP",
+                   help="waar de gewichten landen. Default: "
+                        "%LOCALAPPDATA%/factosim/checkpoints -- buiten "
+                        "OneDrive en buiten git, want ze zijn groot")
+    p.add_argument("--name", default=None,
+                   help="mapnaam; default is datum-tijd-trede")
     p.add_argument("--init", default=None, metavar="PAD",
                    help="warm start: checkpoint.pt, of een runmap waarin "
                         "seed<n>/checkpoint.pt staat. Zonder dit begint elke "
@@ -175,14 +213,25 @@ def main():
         args.total_steps, args.seeds = 50_000, [0]
         args.n_envs, args.eval_episodes, args.log_every = 256, 2, 1
 
-    name = args.name or f"{time.strftime('%Y-%m-%d')}-{args.task}" + \
+    # Mét tijd in de naam. Zonder overschreef een tweede run van dezelfde
+    # trede op dezelfde dag de checkpoints van de eerste, terwijl de README
+    # bleef staan -- nieuwe cijfers onder een oude conclusie.
+    name = args.name or f"{time.strftime('%Y-%m-%d-%H%M')}-{args.task}" + \
                         ("-smoke" if args.smoke else "")
     out_dir = Path(args.out) / name
+    if out_dir.exists() and any(out_dir.iterdir()):
+        raise SystemExit(
+            f"{out_dir} bestaat al en is niet leeg. Geef --name een andere "
+            f"waarde; een run mag nooit stilletjes over een andere heen.")
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    args.ckpt_dir = Path(args.ckpt_out or default_ckpt_root()) / name
+    args.ckpt_dir.mkdir(parents=True, exist_ok=True)
 
     print(f"device   {args.device}"
           + (f" ({torch.cuda.get_device_name(0)})" if args.device == "cuda" else ""))
-    print(f"out      {out_dir}")
+    print(f"out      {out_dir}          (administratie, reist mee)")
+    print(f"gewichten {args.ckpt_dir}   (groot, blijft lokaal)")
     print("baselines meten...")
     base = baselines(args.task, args.n_envs, args.seeds[0], args.device)
     print(f"  random   frac_nonzero {base['random']['frac_nonzero']:.4f}")

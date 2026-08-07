@@ -66,10 +66,14 @@ class FactoEnv:
         self._n_gericht = self.HW * N_GERICHT * 4
         self._n_ongericht = self.HW * N_ONGERICHT
         self.n_actions = EERSTE_PLAATSING + self._n_gericht + self._n_ongericht
-        # +1 kanaal voor het beurtnummer: de agent moet weten hoeveel beurten
-        # hij nog heeft, anders is vroeg gedrag niet van laat te onderscheiden
-        # (docs/SPELREGELS.md N16).
-        self.n_channels = N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 1
+        # Twee kanalen boven de basis:
+        #  +1 beurtnummer -- anders is vroeg gedrag niet van laat te
+        #     onderscheiden (SPELREGELS.md N16)
+        #  +1 uitvoertegel -- waar een machine zijn product neerlegt. Dat
+        #     volgt uit anker + richting + grootte + de zijde-middenformule,
+        #     en die rekensom hoeft de agent niet zelf te ontdekken
+        #     (SPEC-MULTITILE S44)
+        self.n_channels = N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 1 + 1
 
     # ------------------------------------------------------------------
     def reset(self):
@@ -103,7 +107,30 @@ class FactoEnv:
         obs[:, c] = s.buf_in / self.cfg.machine_in_cap; c += 1
         obs[:, c] = s.buf_out / self.cfg.machine_out_cap; c += 1
         obs[:, c] = self.t / self.build_steps; c += 1
+
+        # Waar komt het product eruit? Alleen de drill duwt zelf (N9); een
+        # furnace of assembler wordt leeggehaald door een inserter en heeft
+        # dus geen enkele uitvoertegel.
+        obs[:, c] = self._uitvoerkanaal(); c += 1
         return obs
+
+    # ------------------------------------------------------------------
+    def _uitvoerkanaal(self):
+        """(N,H,W): 1 op de tegel waar een drill zijn erts neerlegt.
+
+        Zonder dit moet de agent anker + richting + grootte + de
+        zijde-middenformule zelf afleiden om te weten waar hij zijn belt moet
+        neerleggen. Dat is precies de rekensom die we hem niet willen laten
+        ontdekken (S44).
+        """
+        s = self.sim
+        vlak = np.zeros((s.N, s.HW), np.float32)
+        duwt = ((s.ent == DRILL) & s.is_anker()).reshape(s.N, -1)
+        duwt &= s.uit_ok.reshape(s.N, -1)
+        e, cel = np.nonzero(duwt)
+        if len(e):
+            vlak[e, s.uit[e, cel]] = 1.0
+        return vlak.reshape(s.N, s.H, s.W)
 
     # ------------------------------------------------------------------
     def encode(self, y, x, ent, d=0):
