@@ -10,7 +10,7 @@ Format per meting: wat, hoe gemeten, uitkomst, wat het betekent.
 > door de basisladder `B.001`, `B.002`, … Die metingen blijven hier staan:
 > ze zijn de reden voor de herstart, en ze zijn nog steeds waar over het
 > systeem zoals het toen was. `t1_gap` is inhoudelijk `B.001`; de andere
-> oude taken hebben geen tegenhanger in de nieuwe ladder.
+> oude tasks hebben geen tegenhanger in de nieuwe ladder.
 
 ---
 
@@ -79,7 +79,7 @@ hem in Rust of numba. Zie [DEC-03](../.context/decisions.md).
 **2026-08-06** · `python scripts/baselines.py` · 512 envs × 12 episodes,
 seed 0, 12×12 grid, formaat v2
 
-| taak | kans dat random scoort | gemiddeld | max | was (v1) |
+| task | kans dat random scoort | gemiddeld | max | was (v1) |
 |---|---|---|---|---|
 | `t1_gap` — één ontbrekende belt-tegel | **0,391 %** | 0,10 | 27 | 0,309 % |
 | `t2_belt` — hele belt zelf leggen | **0,000 %** | 0 | 0 | 0,016 % |
@@ -89,10 +89,10 @@ seed 0, 12×12 grid, formaat v2
 **t1 omhoog** omdat de actieruimte kromp van 3457 naar 2162: een
 willekeurige greep raakt de ene juiste belt-plaatsing 1,6× vaker.
 
-**t2 naar nul, en dat is echt.** Nagemeten met 40 960 potjes per taak
+**t2 naar nul, en dat is echt.** Nagemeten met 40 960 potjes per task
 (1024 envs × 40 episodes, seed 0):
 
-| taak | geslaagd | van | kans |
+| task | geslaagd | van | kans |
 |---|---|---|---|
 | `t1_gap` | 221 | 40 960 | **0,540 %** |
 | `t2_belt` | **0** | 40 960 | **0,000 %** |
@@ -108,7 +108,7 @@ op dreef.
 
 **Gevolg voor het curriculum:** warm start vanaf t1 is op t2 geen
 versnelling meer maar een **voorwaarde**. Dat scherpt DEC-01 aan: t1 is nu
-de enige taak in het hele curriculum waar random signaal geeft.
+de enige task in het hele curriculum waar random signaal geeft.
 
 De t1-cijfers 0,391 % (6144 potjes) en 0,540 % (40 960 potjes) zijn beide
 seed 0; het tweede is de betere schatting — 24 tegen 221 geslaagde potjes.
@@ -122,7 +122,7 @@ De 0,54 % op t1 is wél genoeg om uit te leren: bij 512 parallelle envs zie
 je gemiddeld ~2,8 scorende episodes per batch, dus elke batch heeft signaal.
 
 Daarmee ligt de volgorde vast: **t1 → t2 → t3 → t4**, elke keer met de
-policy van de vorige taak als startgewichten. Zie [DEC-01](../.context/decisions.md).
+policy van de vorige task als startgewichten. Zie [DEC-01](../.context/decisions.md).
 Sinds 2026-08-06 geldt dat voor t2 net zo hard als voor t3 en t4.
 
 Let op de `max`-kolom: 27 items op t1. Als random per ongeluk de juiste
@@ -136,7 +136,7 @@ de kans om er te komen, niet de reward-schaal daarna.
 **2026-08-05**, uitgebreid **2026-08-06** · `python -m pytest` · **86 tests**,
 allemaal groen (was 39, daarna 50)
 
-Verdeeld over `sim.py`, `env.py`, de curriculum-taken, de agents, de
+Verdeeld over `sim.py`, `env.py`, de curriculum-tasks, de agents, de
 vertaal- en traceerlaag, en de checkpoint-migratie. Drie daarvan zijn het
 vermelden waard omdat ze eerder aannames of fouten waren:
 
@@ -147,7 +147,7 @@ vermelden waard omdat ze eerder aannames of fouten waren:
   omdat het verschil precies de bug uit F9 is.
 - **t1 is aantoonbaar oplosbaar**: één belt op (7,5) plaatsen levert in
   alle envs productie op. Dat is de env-kant van F3 — als een agent t1
-  niet leert, ligt het niet aan de taak.
+  niet leert, ligt het niet aan de task.
 
 **Betekenis:** de simulator kan nu niet meer stil regresseren. Dat is de
 voorwaarde om trainingsresultaten überhaupt te kunnen vertrouwen.
@@ -156,7 +156,7 @@ voorwaarde om trainingsresultaten überhaupt te kunnen vertrouwen.
 
 ## F5 — Trainingsresultaten
 
-| run | taak | stappen | seeds | frac_nonzero | gem. items | vs baseline | map |
+| run | task | stappen | seeds | frac_nonzero | gem. items | vs baseline | map |
 |---|---|---|---|---|---|---|---|
 | 2026-08-05 | `t1_gap` | 500k | 0,1,2 | **1,000 ± 0,000** | 52,3 | random 0,0034 · scripted 1,000 / 26 | `2026-08-05-t1_gap` |
 | 2026-08-05 | `t1_gap` | 50k | 0 | 0,996 | 26,8 | smoke — geen claim | `…-t1_gap-smoke` |
@@ -167,7 +167,7 @@ voorwaarde om trainingsresultaten überhaupt te kunnen vertrouwen.
 `e9c1e06+dirty`
 
 Alle drie de seeds bereiken `frac_nonzero = 1,000` (greedy én sampled),
-tegen een random vloer van 0,341 %. Het leermoment — de env-step vanaf
+tegen een random vloer van 0,341 %. Het leermoment — de env-steps vanaf
 waar de curve blijvend boven de statistische drempel van 0,0112 zit — ligt
 bij alle drie rond **9k env-steps**; convergentie naar 1,000 rond 50k.
 Daarmee is **SC1 gehaald**.
@@ -211,10 +211,10 @@ policy scoort nul zodra het gat ergens anders zit.
 
 ## F6 — Trainen is haalbaar zonder herschrijving
 
-**2026-08-05** · random policy, volledige env-loop (obs + step + reset) ·
+**2026-08-05** · random policy, volledige env-loop (obs + task + reset) ·
 Snapdragon X Elite, laptop
 
-| taak | build_steps | ticks/episode | env-steps/s | 1M env-steps |
+| task | build_steps | ticks/episode | env-steps/s | 1M env-steps |
 |---|---|---|---|---|
 | `t1_gap` | 6 | 840 | ~510 | **~32 min** |
 | `t3_smelt` | 16 | 1240 | ~1100–1430 | **~12–15 min** |
@@ -223,8 +223,8 @@ Snapdragon X Elite, laptop
 laptop, en minder op de trainings-PC. Dat is werkbaar om fase 1 mee te
 doen — numba of Rust is nu niet nodig (DEC-08).
 
-Merk op dat t1 **trager** is per env-step dan t3, terwijl t1 de simpelere
-taak is. Dat komt door `settle_ticks`: bij 6 bouwstappen is 600 settle-ticks
+Merk op dat t1 **trager** is per env-steps dan t3, terwijl t1 de simpelere
+task is. Dat komt door `settle_ticks`: bij 6 bouwstappen is 600 settle-ticks
 71 % van alle gesimuleerde tijd. Zie F7.
 
 > ⚠️ Laptop-cijfers, en bovendien onder x64-emulatie gemeten (zie het
@@ -406,7 +406,7 @@ waar die nodig is.
 **2026-08-06** · `python scripts/q9_gap.py` · gemigreerde SC1-checkpoints
 (seeds 0/1/2), greedy, 512 envs × 8 episodes, eval-seed 10 000, RTX 5080
 
-Dezelfde taak, alleen het gat verschuift over de belt. De policy heeft nooit
+Dezelfde task, alleen het gat verschuift over de belt. De policy heeft nooit
 iets anders gezien dan x = 5.
 
 | gat | policy (greedy) | scripted | random |
@@ -420,7 +420,7 @@ iets anders gezien dan x = 5.
 
 Niet "minder goed" maar **exact nul, op alle drie de seeds** — onder de
 random vloer. Scripted haalt overal 1,000, dus elke gatpositie is even
-oplosbaar en de meting zegt iets over de policy, niet over de taak.
+oplosbaar en de meting zegt iets over de policy, niet over de task.
 
 De gekozen zetten (`env.describe()`, seed 0, greedy) laten zien waarom:
 
@@ -444,7 +444,7 @@ eigen gradient meer, dus warm start is daar de enige route. Zie
 
 **Wat dit resultaat niet zegt:** het meet een policy die getraind is op één
 vaste wereld. Het zegt niets over of PPO het concept *kan* leren met
-variatie in de taak — dat is een aparte meting die een nieuwe run vraagt.
+variatie in de task — dat is een aparte meting die een nieuwe run vraagt.
 
 > **Meetopstelling.** De eerste versie van `q9_gap.py` gaf scripted 0,0000
 > op álle posities: de `ScriptedAgent` kreeg een andere env-instantie dan
@@ -460,7 +460,7 @@ variatie in de taak — dat is een aparte meting die een nieuwe run vraagt.
 **2026-08-06** · 80 episodes × 512 envs = 40 960 potjes per regel, seed 0,
 zelfde `evaluate()` voor alle vier de regels
 
-| trede | agent | `frac_nonzero` | gem. erts |
+| task | agent | `frac_nonzero` | gem. erts |
 |---|---|---|---|
 | B.001 | random | 0,486 % | 0,13 |
 | B.001 | scripted | 1,000 | 26,00 |
@@ -505,7 +505,7 @@ moet potjes bijzetten, niet het getal overschrijven.
 Dat B.002 een vloer heeft, betekent niet dat PPO hem haalt. Random scoort
 door blind te plaatsen; leren vraagt dat de policy het gat in de observatie
 *ziet*. F11 laat zien dat de B.001-policy dat niet doet. Dit is de meting die
-zegt dat de taak eerlijk is, niet dat hij lukt.
+zegt dat de task eerlijk is, niet dat hij lukt.
 
 ---
 
@@ -514,7 +514,7 @@ zegt dat de taak eerlijk is, niet dat hij lukt.
 **2026-08-06** · 40 episodes × 512 envs = 20 480 potjes per regel, seed 0,
 zelfde `evaluate()` voor vloer en plafond
 
-| trede | zetten | beurten | scripted | erts | random |
+| task | zetten | beurten | scripted | erts | random |
 |---|---|---|---|---|---|
 | B.001 | 1 | 6 | 1,000 | 26,0 | 0,454 % |
 | B.002 | 1 | 6 | 1,000 | 26,0 | 0,488 % |
@@ -536,26 +536,26 @@ of vrijwel nul. Dat is geen geleidelijke afname maar een klif, en de oorzaak
 is meetkundig: de kans om per ongeluk te scoren is ruwweg de kans per zet tot
 de macht van het aantal zetten, en die kans is ~1/2162 per beurt.
 
-Gevolg: **negen van de dertien tredes zijn zelfstandig leerbaar, vier niet.**
+Gevolg: **negen van de dertien tasks zijn zelfstandig leerbaar, vier niet.**
 B.004, B.005, B.012 en B.013 hebben een gradient van exact nul — daar doet
 geen enkele hyperparameter, learning rate of looptijd iets. Warm start is
 daar geen versnelling maar de enige route (vergelijk DEC-01, vervallen, en
 DEC-15).
 
-Praktisch: de negen één-zet-tredes hebben elkaar niet nodig en kunnen in
+Praktisch: de negen één-zet-tasks hebben elkaar niet nodig en kunnen in
 willekeurige volgorde. De vier andere hangen volledig aan transfer — en dat
 is nog nooit gemeten (SC2). Werkt het niet, dan is een derde van de ladder
 onbereikbaar, en dat weet je na één experiment in plaats van na dertien.
 
-Het plafond staat overal op 1,000 zonder dat `ScriptedAgent` per trede
-aangepast hoefde te worden: die volgt het doelplan dat de trede zelf
+Het plafond staat overal op 1,000 zonder dat `ScriptedAgent` per task
+aangepast hoefde te worden: die volgt het doelplan dat de task zelf
 achterlaat, dus er is geen tweede kopie van de layout die kan afwijken.
 
 ### De plafondkolom ving een fout die verder onzichtbaar was
 
 Deze meting is twee keer gedraaid. De eerste keer gaf hij dit:
 
-| trede | scripted (1e run) | scripted (2e run) | wat varieert |
+| task | scripted (1e run) | scripted (2e run) | wat varieert |
 |---|---|---|---|
 | B.001, B.002 | 1,000 | 1,000 | niets · plek |
 | **B.003** | **0,027** | **1,000** | opzet + plek |
@@ -563,16 +563,16 @@ Deze meting is twee keer gedraaid. De eerste keer gaf hij dit:
 | **B.005** | **0,221** | **1,000** | opzet + plek |
 | **B.008** | **0,224** | **1,000** | opzet + plek |
 
-Exact de tredes met een variabele opzet stonden op een vals plafond, en exact
-de tredes met een vaste opzet niet. Oorzaak: `ScriptedAgent` bepaalde bij
-zijn constructie of een trede een doelplan-per-wereld heeft, maar dat plan
+Exact de tasks met een variabele opzet stonden op een vals plafond, en exact
+de tasks met een vaste opzet niet. Oorzaak: `ScriptedAgent` bepaalde bij
+zijn constructie of een task een doelplan-per-wereld heeft, maar dat plan
 ontstaat pas bij `reset()` — dus viel hij terug op het oude hardgecodeerde
 plan, dat bij een vaste opzet toevallig nog klopte. Gedrag dat afhing van de
 aanroepvolgorde; nu een expliciete vlag op de env.
 
 **Zonder de plafondkolom was dit niet opgevallen**: de vloer was normaal, de
 tests slaagden (die resetten toevallig eerst), en een lage score was
-verklaard als "die trede is nu eenmaal moeilijk". Dat is de tweede keer
+verklaard als "die task is nu eenmaal moeilijk". Dat is de tweede keer
 diezelfde dag dat het plafond een kapotte meetopstelling ving — zie ook F11.
 
 ---
@@ -587,11 +587,11 @@ numpy 2.5.1, torch 2.13.0+cu130
 | Commando | Wat het doet | Wandtijd |
 |---|---|---|
 | `scripts/demo.py` | sanity check | 0,2 s |
-| `scripts/trace_episode.py` | één episode van één trede | 0,2 s |
-| `scripts/traces_ladder.py` | 13 tredes × 3 seeds + index | 2,2 s |
+| `scripts/trace_episode.py` | één episode van één task | 0,2 s |
+| `scripts/traces_ladder.py` | 13 tasks × 3 seeds + index | 2,2 s |
 | `python -m pytest` | 154 invarianten | 10,5 s |
-| `scripts/baselines.py` | 13 tredes, 12 episodes random | 4,6 min |
-| laddermeting (F13) | 13 tredes × 40 episodes × vloer + plafond | **28,6 min** |
+| `scripts/baselines.py` | 13 tasks, 12 episodes random | 4,6 min |
+| laddermeting (F13) | 13 tasks × 40 episodes × vloer + plafond | **28,6 min** |
 | `train.py --seeds 0 1 2 --total-steps 500000` | drie seeds PPO | **~17 min** (afgeleid uit 1 677 steps/s) |
 
 De praktische regel die eruit volgt: **alles wat de sim veel episodes laat
@@ -626,7 +626,7 @@ taakbeheerder ~4 % CPU en 0 % GPU laat zien:
 
 Op volgorde van opbrengst per uur werk, geen van alle uitgevoerd:
 
-1. **Tredes parallel in aparte processen.** 19 cores staan stil; 13 tredes
+1. **Tasks parallel in aparte processen.** 19 cores staan stil; 13 tasks
    tegelijk maakt de laddermeting ~10× korter (28,6 min → ~3 min). Raakt
    `sim.py` niet en verandert geen enkel resultaat — het is dezelfde meting,
    alleen naast elkaar. Grootste win, kleinste risico.
@@ -644,12 +644,12 @@ doorvoer vlak is van 256 tot 4096 envs, en hierboven is n=4096 zelfs langzamer
 per tick dan n=512. Meer werelden geeft meer potjes per meting, geen hogere
 snelheid.
 
-### Bijvangst: 500k env-steps is overkill voor de één-zet-tredes
+### Bijvangst: 500k env-steps is overkill voor de één-zet-tasks
 
 De timingrun deed 60k env-steps op B.001 en kwam op `frac_nonzero` 0,996
 (sampled) / 1,000 (greedy). Dat past bij F5.1 — leermoment rond 9k, convergentie
-rond 50k. Voor tredes met één juiste zet is **~100k env-steps** waarschijnlijk
-genoeg; 500k reserveren voor de tredes die transfer nodig hebben. Dat scheelt
+rond 50k. Voor tasks met één juiste zet is **~100k env-steps** waarschijnlijk
+genoeg; 500k reserveren voor de tasks die transfer nodig hebben. Dat scheelt
 een factor 5 in elke vergelijking. Aanname, niet gemeten over meerdere seeds.
 
 ---
@@ -659,10 +659,10 @@ een factor 5 in elke vergelijking. Aanname, niet gemeten over meerdere seeds.
 **2026-08-07** · `python scripts/baselines.py` · 512 envs x 12 episodes,
 seed 0, formaat v3 (multi-tile)
 
-Na SPEC-MULTITILE: drill 3x3, furnace 2x2, assembler 3x3, de rest 1x1. Alle
+Na de multi-tile-wijziging (DEC-17): drill 3x3, furnace 2x2, assembler 3x3, de rest 1x1. Alle
 eerdere floors zijn daarmee vervallen; dit zijn de nieuwe.
 
-| Trede | Budget | Floor | Was (1x1) |
+| Task | Budget | Floor | Was (1x1) |
 |---|---|---|---|
 | B.001 | 6 | 0,472 % | 0,472 % |
 | B.002 | 6 | 0,570 % | 0,456 % |
@@ -678,18 +678,24 @@ eerdere floors zijn daarmee vervallen; dit zijn de nieuwe.
 | B.012 | 8 | 0,033 % | 0,016 % |
 | B.013 | 8 | **0 %** | 0 % |
 
-**Betekenis.** De klif uit F13 blijft staan: vier tredes hebben een floor van
+**Betekenis.** De klif uit F13 blijft staan: vier tasks hebben een floor van
 exact nul en zijn zonder warm start onleerbaar. De overige schuiven wat heen
 en weer binnen de ruis.
+
+> **Vervangen door [F18](#f18--het-palette-tilt-de-vloer-op-maar-redt-de-nul-tasks-niet)
+> als vergelijkingspunt.** Deze floors zijn gemeten over de volle
+> actieruimte; sinds 2026-08-07 trekt random binnen het palette van de task.
+> De cijfers hier blijven geldig als "vloer zonder palette" en zijn te
+> reproduceren met `--palette off`.
 
 **Onverklaard:** B.008 ging omhoog van 0,52 % naar 0,73 %. Een 3x3-drill
 heeft 12 legale ankerposities op het 2x2-ertsveld; het vermoeden is dat meer
 daarvan toevallig een werkende uitvoertegel opleveren dan bij 1x1. Niet
 uitgezocht -- dat hoort bij thema C voordat dit als baseline gebruikt wordt.
 
-**Meetopzet gewijzigd.** Elke trede krijgt sinds vandaag een eigen
+**Meetopzet gewijzigd.** Elke task krijgt sinds vandaag een eigen
 random-stroom (`SeedSequence.spawn`), vastgepind op zijn positie in de
-ladder. Daarvoor deelden alle tredes er één en hing het resultaat af van de
+ladder. Daarvoor deelden alle tasks er één en hing het resultaat af van de
 volgorde waarin gemeten werd. Serieel en parallel geven nu identieke cijfers;
 gecontroleerd.
 
@@ -698,7 +704,7 @@ gecontroleerd.
 ## F16 — Parallelisme: 5,8x op de laddermeting
 
 **2026-08-07** · `python scripts/baselines.py [--jobs 1]` · laptop, ARM64,
-12 cores, 13 tredes x 6144 potjes
+12 cores, 13 tasks x 6144 potjes
 
 | | Wandtijd |
 |---|---|
@@ -706,9 +712,9 @@ gecontroleerd.
 | Parallel (12 processen) | **87,3 s** |
 
 **5,8x**, met identieke cijfers. Niet 12x omdat de wandtijd nu bepaald wordt
-door de traagste trede alleen: B.005 heeft 24 bouwbeurten en loopt het
+door de traagste task alleen: B.005 heeft 24 bouwbeurten en loopt het
 langst door. Meer cores helpen daar niet meer aan -- de winst zit in het
-aantal tredes, niet in het aantal cores.
+aantal tasks, niet in het aantal cores.
 
 ---
 
@@ -718,7 +724,7 @@ aantal tredes, niet in het aantal cores.
 50k env-steps, 256 envs, CPU (ARM64-laptop) · commit `141434a+dirty`
 
 > Smoke run: **één seed, geen leerclaim.** Wat hieronder staat is een
-> waarneming over deze ene run, geen resultaat over de trede.
+> waarneming over deze ene run, geen resultaat over de task.
 
 `frac_nonzero` 0,996, tegen een floor van 0,0044 en een plafond van 1,000.
 Leermoment rond 8k env-steps. Entropy zakt van 7,66 (= ln 2162, dus de
@@ -732,7 +738,7 @@ Levert 27 erts, tegen 26 van de scripted agent.
 
 Net als bij F5.2 is `ScriptedAgent` dus niet de enige oplossing. En het
 betekent dat B.001 niet leert wat we dachten dat hij leerde -- de aanleiding
-voor het palet-voorstel in `.context/todo.md` §PRIORITEIT 0.
+voor het palette-voorstel in `.context/todo.md` §PRIORITEIT 0.
 
 ### F17.2 — Op B.002 is het puur geheugen
 
@@ -758,6 +764,77 @@ geleerd hem te gebruiken.
 
 `explained_var` zakt naar -20 a -45 en herstelt niet binnen 50k. Bij F5.3 was
 dat een transient die over 500k wel herstelde; hier onbekend.
+
+---
+
+## F18 — Het palette tilt de vloer op, maar redt de nul-tasks niet
+
+**2026-08-07** · `python scripts/baselines.py --palette both --episodes 40` ·
+512 envs × 40 episodes = **20 480 potjes per cel**, seed 0, trainings-PC
+(x64, 13 processen, 404 s)
+
+Elke task deelt sinds vandaag alleen de entiteitstypes uit die hij zelf
+weglaat (`CURRICULUM.md` §Het palette). Beide kolommen komen uit dezelfde
+random-stroom per task, dus het verschil komt van het palette en niet van een
+andere trekking.
+
+| Task | Bouwacties | Vloer zonder palette | Vloer met palette | Factor |
+|---|---|---|---|---|
+| B.001 | 2160 → 576 | 0,459 % | 0,854 % | 1,9× |
+| B.002 | 2160 → 576 | 0,547 % | 1,553 % | 2,8× |
+| B.003 | 2160 → 576 | 0,449 % | 1,226 % | 2,7× |
+| **B.004** | 2160 → 576 | **0 %** | **0 %** | — |
+| **B.005** | 2160 → 576 | **0 %** | **0 %** | — |
+| B.006 | 2160 → 576 | 0,283 % | 0,938 % | 3,3× |
+| B.007 | 2160 → 576 | 0,259 % | 0,791 % | 3,1× |
+| B.008 | 2160 → 576 | 0,581 % | 1,963 % | 3,4× |
+| B.009 | 2160 → 576 | 0,508 % | 1,802 % | 3,5× |
+| **B.010** | 2160 → **144** | 0,288 % | **3,696 %** | **12,8×** |
+| **B.011** | 2160 → **144** | 0,249 % | **3,657 %** | **14,7×** |
+| B.012 | 2160 → 1152 | 0,020 % (4) | 0,005 % (1) | ruis |
+| B.013 | 2160 → 1152 | 0,005 % (1) | 0,010 % (2) | ruis |
+
+**Betekenis — de klif van F13 staat er nog.** Alle negen één-zet-tasks gaan
+omhoog, factor 1,9 tot 14,7. De vier meerzet-tasks bewegen niet: B.004 en
+B.005 blijven exact nul, B.012 en B.013 blijven op 1 à 4 treffers van 20 480
+en dat is niet van nul te onderscheiden. **Warm start blijft dus de enige
+route naar die vier** — het palette is een hulpmiddel voor de tasks die al
+leerbaar waren, geen oplossing voor de tasks die het niet waren. Precies wat
+het voorstel in `todo.md` voorspelde.
+
+**De winst is niet evenredig met de krimp.** B.001 krimpt 3,75× (2160 → 576)
+maar zijn vloer stijgt maar 1,9×, terwijl B.006 en B.008 bij dezelfde krimp
+wél ~3,4× halen. Hypothese, niet gemeten: zonder palette had B.001 een tweede
+scorende zet — de inserter-brug van [F17.1](#f17--smoke-run-op-de-nieuwe-wereld-b001-wordt-opgelost-maar-gememoriseerd).
+Die valt met het palette weg, dus de teller krimpt mee. Te toetsen door de
+ongemaskeerde vloer op te splitsen naar het type dat scoorde.
+
+**B.010/B.011 springen eruit** omdat een kist ongericht is: 144 acties in
+plaats van 576. Dat is geen eigenschap van de task maar van het formaat
+(v2, richting weg bij ongerichte types).
+
+**Reproduceerbaarheid.** De kolom zonder palette reproduceert F15 binnen de
+ruis (B.001 0,459 % vs 0,472 %; F13 mat 0,454 %). `random_actions()` trekt
+zonder palette bit-identiek dezelfde stroom als vóór vandaag — vastgelegd in
+`tests/test_palette.py::test_random_zonder_palette_is_bit_identiek_aan_de_oude_vloer`.
+
+### F18.1 — Met het palette legt de policy een belt, geen inserter
+
+**2026-08-07** · `python scripts/train.py --smoke --task B.001` (1 seed, 50k
+env-steps, RTX 5080) + `scripts/trace_episode.py` op dat checkpoint
+
+> Smoke run: **één seed, geen leerclaim.**
+
+`frac_nonzero` 0,998 gesampeld, 1,000 greedy, tegen een gemaskeerde vloer van
+0,98 %. De trace laat zien wat er nu gebouwd wordt: **belt op (7,5) richting
+oost**, 26 erts — de zet die de task bedoelde, en gelijk aan de scripted
+referentie. Zonder palette was dat een inserter met 27 erts (F17.1).
+
+Entropie zakt van ~6,3 (= ln 578, dus het masker doet wat het moet) naar 2,9.
+
+**Wat het palette níét oplost:** `illegal_rate` blijft 0,34–0,43. De policy
+herhaalt zijn ene zet zodra de belt ligt, in plaats van `klaar` te zeggen —
+F17.3 ongewijzigd. Dat is een reward-vraagstuk, geen actieruimte-vraagstuk.
 
 ---
 

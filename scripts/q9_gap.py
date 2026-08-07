@@ -4,9 +4,9 @@ De vraag komt uit `docs/CURRICULUM.md` §Beperkingen: elke wereld in B.001 is
 identiek en het gat zit altijd op (7,5). Een policy die B.001 oplost kan dus
 net zo goed *"leg een belt op (7,5)"* hebben geleerd als *"zoek het gat"* —
 en een gememoriseerde coördinaat draagt nergens naartoe. Dat is de meest
-waarschijnlijke oorzaak als transfer naar een volgende trede straks tegenvalt.
+waarschijnlijke oorzaak als transfer naar een volgende task straks tegenvalt.
 
-**De meting.** Dezelfde taak, alleen het gat verschuift over de belt
+**De meting.** Dezelfde task, alleen het gat verschuift over de belt
 (x = 2..7). De policy is nooit iets anders dan x = 5 tegengekomen.
 
 - concept geleerd -> `frac_nonzero` blijft hoog op elke x

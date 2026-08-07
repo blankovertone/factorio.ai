@@ -1,6 +1,6 @@
 # Roadmap
 
-**Bron voor:** fasering en volgorde. Taken op dagniveau staan in
+**Bron voor:** fasering en volgorde. Tasks op dagniveau staan in
 [`.context/todo.md`](../.context/todo.md); die verwijst hiernaar.
 
 **Einddoel (DEC-06):** een neuraal netwerk dat Factorio 1.1 speelt en
@@ -37,7 +37,7 @@ benchmark, testsuite. Afgesloten met F1 t/m F4 in
 
 ---
 
-## Fase 1 — Eerste PPO op de eerste trede 🔄
+## Fase 1 — Eerste PPO op de eerste task 🔄
 
 **Doel:** één policy die B.001 aantoonbaar beter doet dan de random vloer.
 Dit is de vraag "leert het systeem überhaupt van startpositie naar
@@ -46,7 +46,7 @@ eindpositie" — niets meer.
 > **Bijgesteld 2026-08-06.** Gehaald op B.001 (F5.1), maar F11 liet zien dat
 > het een gememoriseerde coördinaat is: met het gat elders scoort dezelfde
 > policy nul. Fase 1 is daarmee pas echt af als **B.002** gehaald wordt — de
-> trede waar het gat per episode verspringt. Zie
+> task waar het gat per episode verspringt. Zie
 > [`CURRICULUM.md`](CURRICULUM.md).
 
 1. **Trainingsomgeving op de 5080-PC.** Repo clonen, torch met CUDA,
@@ -69,9 +69,9 @@ eindpositie" — niets meer.
 
 ## Fase 2 — Curriculum met transfer ⏳
 
-**Doel:** de basisladder aflopen, elke trede met warm start van de vorige.
+**Doel:** de basisladder aflopen, elke task met warm start van de vorige.
 Hier wordt de kernaanname van het hele project getoetst: **draagt geleerd
-gedrag over naar een moeilijkere taak?** Zo niet, dan werkt de route naar
+gedrag over naar een moeilijkere task?** Zo niet, dan werkt de route naar
 een raket via curriculum niet en moeten we die aanname vroeg vervangen.
 
 1. **Gefactoriseerde actie-head.** Aparte heads voor cel / type / richting
@@ -81,13 +81,13 @@ een raket via curriculum niet en moeten we die aanname vroeg vervangen.
    die ene `Linear` is 19,9M van de parameters.
 2. **Transfer-mechaniek.** Encoder los opslaan van de action-head, zodat
    een veranderende actieruimte de encoder niet ongeldig maakt.
-3. **Meten dát transfer werkt.** Een trede vanaf de vorige versus dezelfde
-   trede from scratch, zelfde seeds. Levert transfer niets op, dan is dat
+3. **Meten dát transfer werkt.** Een task vanaf de vorige versus dezelfde
+   task from scratch, zelfde seeds. Levert transfer niets op, dan is dat
    het belangrijkste resultaat van het project tot dan toe — en wil je het
    vroeg op de ladder weten, niet bovenaan.
-4. **Ladder-runner** die de tredes achter elkaar draait en per trede logt.
+4. **Ladder-runner** die de tasks achter elkaar draait en per task logt.
 
-Welke tredes er zijn: [`CURRICULUM.md`](CURRICULUM.md), niet hier.
+Welke tasks er zijn: [`CURRICULUM.md`](CURRICULUM.md), niet hier.
 
 **Succescriterium:** SC2 en SC4.
 
@@ -181,7 +181,7 @@ is v2 — pas relevant als de raket in 1.1 gelukt is.
 
 | Niet | Waarom |
 |---|---|
-| Direct trainen op de bovenste trede | reward is nul, gradient is nul — F3 |
+| Direct trainen op de bovenste task | reward is nul, gradient is nul — F3 |
 | Nu al Rust/numba | logica staat nog niet vast (DEC-03); doorvoer is nu geen knelpunt (DEC-08) |
 | Nu al echte constanten | verandert niets aan of het leert |
 | Nu al vision/pixels | de mod-route geeft dezelfde info voor een fractie van de kosten |

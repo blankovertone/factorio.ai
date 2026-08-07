@@ -11,14 +11,12 @@ Project-management bestanden staan in `.context/`:
 
 | Bestand | Wat |
 |---|---|
-| `.context/todo.md` | Actieve taken en prioriteiten |
-| `.context/session_handoff.md` | Context-overdracht tussen sessies |
-| `.context/JOURNAL.md` | Werklog per dag |
-| `.context/CHANGELOG.md` | Wijzigingslog |
-| `.context/decisions.md` | Beslissingen + rationale (DEC-xx) |
+| `.context/todo.md` | Wat er open staat, met de volgende actie bovenaan |
+| `.context/JOURNAL.md` | Werklog per sessie: wat er gedaan is, wat er gemeten is, waar het vastliep |
+| `.context/decisions.md` | Beslissingen + rationale (DEC-xx) en open vragen (Q-xx) |
 
-**Lees bij start van elke sessie:** dit bestand → `.context/session_handoff.md`
-→ `.context/todo.md`. Of draai `/session-start`.
+**Lees bij start van elke sessie:** dit bestand → `.context/todo.md` → de
+bovenste entry van `.context/JOURNAL.md`. Of draai `/session-start`.
 
 ---
 
@@ -58,8 +56,8 @@ startpositie naar een eindpositie te komen? Niets meer.
 - Gevectoriseerde mini-simulator (`factosim/sim.py`) — belts, drills,
   inserters, furnaces, assemblers, chests
 - Batched RL-environment (`factosim/env.py`) — obs / actie / reward
-- Curriculum t1 → t4 (`factosim/tasks.py`)
-- PPO-training op dat curriculum, met transfer tussen taken
+- Curriculum B.001 → B.013 (`factosim/tasks.py`)
+- PPO-training op dat curriculum, met transfer tussen tasks
 
 ### In scope (later, v1)
 - Blueprint-export en validatie tegen Factorio 1.1 (fase 3)
@@ -108,11 +106,11 @@ Factorio.AI/
 │   ├── commands/          <- /session-start, /session-end, /status, /bench, /experiment
 │   ├── rules/             <- werkafspraken (response-style, verification, ...)
 │   └── skills/            <- project-skills (factosim-dev, rl-experiment)
-├── .context/              <- todo, journal, changelog, decisions, handoff
+├── .context/              <- todo, journal, decisions
 ├── factosim/              <- de package
 │   ├── sim.py             <- simulator
 │   ├── env.py             <- RL-wrapper
-│   ├── tasks.py           <- curriculum t1..t4
+│   ├── tasks.py           <- curriculum B.001..B.013
 │   ├── render.py          <- ASCII-debug
 │   ├── bench.py           <- doorvoer + random baseline
 │   ├── agents/            <- policies (random, scripted, leerbaar)
@@ -184,7 +182,7 @@ single source of truth voor meetresultaten. Kort:
 ## OPEN VRAGEN
 
 Bijgehouden in [`.context/decisions.md`](.context/decisions.md) onder
-"Open vragen". Actuele blockers staan in `.context/session_handoff.md`.
+"Open vragen". Actuele blockers staan in `.context/todo.md`.
 
 ---
 

@@ -32,7 +32,7 @@ Twijfel je? Meet het met `bench.py` voor en na.
 - Reward-shaping is een experiment, geen implementatiedetail — verandering
   gaat via `.claude/commands/experiment.md`, met baseline.
 - Obs-kanalen toevoegen breekt bestaande checkpoints. Noteer het in de
-  changelog en in de experimentconfig.
+  journal en in de experimentconfig.
 
 ### Algemeen
 
@@ -43,6 +43,35 @@ Twijfel je? Meet het met `bench.py` voor en na.
 - Geen dependencies erbij zonder reden; numpy + torch is het doel, niet een
   framework-stack
 - Nieuwe runbare dingen in `scripts/`, herbruikbare logica in `factosim/`
+
+### Taal: wat vertaal je wel en niet
+
+**Zinsbouw Nederlands, begrippen Engels.** Een begrip heet in de tekst
+hetzelfde als in de code — anders staat er in een document een woord dat
+nergens in de codebase te vinden is, en verdwijnt het verband.
+
+| Begrip | Code | Was eerder in tekst |
+|---|---|---|
+| een leertaak van de ladder, `B.001` … | `TASKS`, `class Task`, `--task`, `_task()` | "trede" |
+| wat een task de agent laat plaatsen | `env.palette`, `--palette` | "palet" |
+| de afgeleide bool-array daarvan | `action_mask()` | "masker" |
+
+> **Niet "step" voor een leertaak.** Dat woord is in dit project al bezet:
+> `build_steps`, `env-steps`, `sim.step()`, `ticks_per_step`. Een zin als
+> "13 steps × 40 episodes" wordt dan dubbelzinnig.
+
+**Nooit vertalen**, ook niet in Nederlandse zinnen: belt, inserter, drill,
+chest, furnace, assembler, blueprint · policy, reward, rollout, entropy,
+checkpoint, warm start, smoke run, baseline, seed, action mask, logits.
+"Rookrun" en "beloningsvorming" bestaan niet — laat het staan zoals het in
+de literatuur en in het spel heet.
+
+Nog Nederlands in de code, aparte opruimronde (tekst volgt de code, dus die
+begrippen heten in de docs ook nog Nederlands): `_keten`/`ertsketen`/
+`plaatketen`, `doel_*` in `tasks.py`, `is_anker`/`anker`/`uit_ok` in
+`sim.py`, `beschrijf_*` in `explain.py`, en de hulpnamen in `scripts/`.
+Vloer en plafond hebben geen code-tegenhanger en blijven zoals ze zijn.
+Testfuncties blijven Nederlands — dat zijn zinnen, geen identifiers.
 
 ### Seeds & reproduceerbaarheid
 

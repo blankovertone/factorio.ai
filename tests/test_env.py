@@ -139,7 +139,7 @@ def test_obs_vorm_en_kanaalaantal():
     obs = env.reset()
     assert obs.shape == (env.sim.N, env.n_channels, 9, 11)
     assert obs.dtype == np.float32
-    # +2 t.o.v. v1: beurtnummer (N16) en uitvoertegel (S44)
+    # +2 t.o.v. v1: beurtnummer (N16) en uitvoertegel
     assert env.n_channels == N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 2
     assert env.n_channels == 19
 
@@ -159,7 +159,7 @@ def test_obs_bevat_het_beurtnummer():
 
 
 def test_obs_wijst_aan_waar_de_drill_zijn_erts_neerlegt():
-    """S44: de uitvoertegel volgt uit anker + richting + grootte + de
+    """de uitvoertegel volgt uit anker + richting + grootte + de
     zijde-middenformule. Die rekensom hoeft de agent niet zelf te doen."""
     from factosim.sim import DRILL
     env = FactoEnv(Config(n_envs=1, height=12, width=12, ore_patch=(2, 1, 2, 2)))
@@ -252,7 +252,7 @@ def test_episode_eindigt_na_build_steps():
 # ------------------------------------------------------------- taken
 
 @pytest.mark.parametrize("naam", list(TASKS))
-def test_taak_bouwt_op_en_is_stapbaar(naam):
+def test_task_bouwt_op_en_is_stapbaar(naam):
     env = TASKS[naam](Config(n_envs=8, height=12, width=12,
                              ore_patch=ORE_PATCH))
     obs = env.reset()
@@ -263,7 +263,7 @@ def test_taak_bouwt_op_en_is_stapbaar(naam):
 
 
 def test_t1_prebuild_laat_precies_een_gat():
-    """t1 is de enige taak waar random signaal geeft (F3). Als het gat
+    """t1 is de enige task waar random signaal geeft (F3). Als het gat
     dichtslaat of verschuift, verdwijnt dat signaal stilletjes."""
     env = TASKS["B.001"](Config(n_envs=2, height=12, width=12,
                                  ore_patch=ORE_PATCH))
@@ -275,7 +275,7 @@ def test_t1_prebuild_laat_precies_een_gat():
 
 
 def test_t1_wordt_opgelost_door_het_gat_te_dichten():
-    """De belangrijkste end-to-end check: is de taak überhaupt oplosbaar?
+    """De belangrijkste end-to-end check: is de task überhaupt oplosbaar?
     Zo niet, dan meet je met trainen niets."""
     env = TASKS["B.001"](Config(n_envs=2, height=12, width=12,
                                  ore_patch=ORE_PATCH))
@@ -294,7 +294,7 @@ def _b002(n=256, seed=0):
                                  ore_patch=ORE_PATCH, seed=seed))
 
 
-def _trede(naam, n=256, seed=0):
+def _task(naam, n=256, seed=0):
     return TASKS[naam](Config(n_envs=n, height=12, width=12,
                               ore_patch=ORE_PATCH, seed=seed))
 
@@ -331,11 +331,11 @@ def test_keten_met_vaste_rijen_is_de_oude_layout():
 
 @pytest.mark.parametrize("naam", [f"B.{i:03d}" for i in range(3, 14)])
 def test_elke_trede_is_oplosbaar_door_de_scripted_referentie(naam):
-    """Zonder plafond bestaat een trede niet: haalt de referentie hem niet,
+    """Zonder plafond bestaat een task niet: haalt de referentie hem niet,
     dan meet een training iets onmogelijks en zie je dat pas achteraf."""
     from factosim.agents import ScriptedAgent
 
-    env = _trede(naam, n=128)
+    env = _task(naam, n=128)
     obs = env.reset()
     agent = ScriptedAgent(env)
     for _ in range(env.build_steps):
@@ -350,7 +350,7 @@ def test_elke_trede_past_binnen_zijn_beurtenbudget(naam):
     """Meer ontbrekende cellen dan beurten = onhaalbaar, hoe goed de agent
     ook wordt. Bij variabele ketenlengte is dat niet uit het hoofd na te
     rekenen."""
-    env = _trede(naam, n=256)
+    env = _task(naam, n=256)
     env.reset()
     assert _ontbreekt(env).max() <= env.build_steps
 
@@ -358,7 +358,7 @@ def test_elke_trede_past_binnen_zijn_beurtenbudget(naam):
 def test_b005_heeft_geen_vast_aantal_belts():
     """Koens punt: met een bocht erin kan de keten langer of korter zijn dan
     de zes van de vaste opzet."""
-    env = _trede("B.005", n=512)
+    env = _task("B.005", n=512)
     env.reset()
     mist = _ontbreekt(env)
     assert mist.min() != mist.max()
@@ -373,9 +373,9 @@ def test_b005_heeft_geen_vast_aantal_belts():
 
 
 def test_b008_laat_het_ertsveld_meeverspringen():
-    """Een drill-trede met een vast ertsveld heeft één legale plek en leert
+    """Een drill-task met een vast ertsveld heeft één legale plek en leert
     dus weer een coördinaat -- precies wat F11 afstrafte."""
-    env = _trede("B.008", n=512)
+    env = _task("B.008", n=512)
     env.reset()
     assert len(np.unique(env.rij_drill)) > 1
     # en het erts ligt waar de drill hoort te komen
@@ -391,7 +391,7 @@ def test_b008_de_keten_beweegt_mee_met_het_ertsveld():
     de startposities zijn niet in elke wereld even lang, want een ertsrij
     verder van de kist vraagt een verticaal stuk belt dat er anders niet is.
     """
-    env = _trede("B.008", n=512)
+    env = _task("B.008", n=512)
     env.reset()
 
     belts = (env.sim.ent == BELT).sum(axis=(1, 2))
@@ -402,22 +402,22 @@ def test_b008_de_keten_beweegt_mee_met_het_ertsveld():
     rij = np.arange(env.sim.N)
     k = (env.doel_ent == DRILL).argmax(axis=1)
     # doel_y is het ANKER van de 3x3-drill; zijn uitvoertegel ligt een rij
-    # lager, en dat is de rij waar de keten begint (SPEC-MULTITILE S29).
+    # lager, en dat is de rij waar de keten begint.
     assert (env.doel_y[rij, k] == env.rij_drill - DRILL_H // 2).all()
     assert env.sim.ore[rij, env.rij_drill, 1].all()
 
 
 def test_b008_houdt_de_kist_op_zijn_plek():
-    """B.008 verandert één ding t.o.v. de tredes ervoor: het ertsveld. Zou de
+    """B.008 verandert één ding t.o.v. de tasks ervoor: het ertsveld. Zou de
     kist meebewegen, dan zijn het er twee en is een mislukking niet meer toe
     te wijzen."""
-    env = _trede("B.008", n=256)
+    env = _task("B.008", n=256)
     env.reset()
     assert len(np.unique(env.rij_kist)) == 1
 
 
 def test_b012_laat_zowel_een_belt_als_de_inserter_weg():
-    env = _trede("B.012", n=256)
+    env = _task("B.012", n=256)
     env.reset()
     n = np.arange(env.sim.N)[:, None]
     staat = env.sim.ent[n, env.doel_y, env.doel_x]
@@ -451,7 +451,7 @@ def test_b002_gebruikt_alle_beltposities():
 
 def test_b002_trekt_bij_elke_reset_opnieuw():
     """Trekt hij alleen bij het aanmaken, dan memoriseert de agent per wereld
-    alsnog een vaste zet -- precies wat deze trede moet uitsluiten."""
+    alsnog een vaste zet -- precies wat deze task moet uitsluiten."""
     env = _b002(n=512)
     env.reset()
     eerste = env.gat_x.copy()
@@ -491,7 +491,7 @@ def test_b002_straft_de_vaste_zet_van_b001_af():
 @pytest.mark.parametrize("gap", list(BELT_X))
 def test_t1_is_oplosbaar_op_elke_gatpositie(gap):
     """Q9 verschuift het gat over de belt. Als niet elke positie even
-    oplosbaar is, meet die meting de taak in plaats van de policy."""
+    oplosbaar is, meet die meting de task in plaats van de policy."""
     env = TASKS["B.001"](Config(n_envs=2, height=12, width=12,
                                  ore_patch=ORE_PATCH), gap=gap)
     env.reset()

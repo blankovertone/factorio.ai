@@ -12,7 +12,7 @@ DEC-05 (twee machines), DEC-09/DEC-10 (git + OneDrive).
 | Laptop | ontwikkelen, tests, debuggen, kleine runs | Snapdragon X Elite, ARM64, **geen CUDA** |
 | Trainings-PC | PPO-runs | RTX 5080 + Intel CPU |
 
-**Twee synchronisatiekanalen, met verschillende taken:**
+**Twee synchronisatiekanalen, met verschillende rollen:**
 
 - **OneDrive** — synct de projectmap continu tussen beide machines. Dit is
   je werkbestand-sync: je kunt op de laptop iets aanpassen en het meteen op
@@ -214,7 +214,7 @@ Wat je wél wil bewaren — `config.json`, `metrics.csv`, de conclusie in
 
 **Eind van een sessie**
 
-1. `/session-end` — todo, journal, handoff, changelog bijwerken
+1. `/session-end` — todo, journal en decisions bijwerken
 2. `git add -A`, `git commit`
 3. `git push` — alleen vanaf de thuis-PC (zie hierboven)
 4. OneDrive laten uitsyncen vóór je de machine afsluit
@@ -252,20 +252,36 @@ terug. Daarom is één push per sessie het minimum — niet minder.
 
 Een run schrijft op **twee plekken**, en dat is bewust (Q12):
 
-| Wat | Waar | Reist mee? |
+| Wat | Waar | Hoe komt het op de andere machine |
 |---|---|---|
-| `config.json`, `metrics.csv`, `README.md`, `checkpoint.txt` | `experiments/runs/<datum-tijd-trede>/` | **ja** — klein, gecommit, staat op beide machines |
-| `checkpoint.pt` (de gewichten, ~76 MB) | `%LOCALAPPDATA%/factosim/checkpoints/<zelfde naam>/` | **nee** — blijft lokaal |
+| `config.json`, `metrics.csv`, `README.md`, `checkpoint.txt` | `experiments/runs/<datum-tijd-task>/` | **git** — klein en gecommit |
+| `checkpoint.pt` (de gewichten, ~76 MB) | `\\192.168.0.175\home\sim_telemetry_data\factosim\checkpoints\<zelfde naam>\` | **de share** — beide machines lezen hetzelfde bestand |
 
-De administratie wijst naar de gewichten via `seed<n>/checkpoint.txt`, dus
-een run is op de andere machine te volgen ook al staat het gewichtsbestand
-daar niet.
+De administratie wijst naar de gewichten via `seed<n>/checkpoint.txt`, met
+het volledige pad. Warm start volgt die wijzer vanzelf, dus
+`--init experiments/runs/<vorige-task>` werkt op elke machine die bij de
+share kan.
 
 **Waarom gescheiden.** Eerst stond alles in `experiments/runs/`, en die map
 is uitgesloten van de OneDrive-sync én gitignored. Daardoor bestond een
 resultaat op precies één machine en in geen enkele backup — ook de
-administratie, terwijl die maar een paar kB is. Nu reist het verhaal mee en
-blijven alleen de gewichten achter.
+administratie, terwijl die maar een paar kB is. Nu reist het verhaal mee via
+git en staan de gewichten op één plek waar beide machines bij kunnen.
+
+**Waarom een share en niet lokaal.** Tot 2026-08-07 landden de gewichten in
+`%LOCALAPPDATA%`, en dan bestond een checkpoint alleen op de machine die hem
+getraind had. Dat botst met het curriculum: de kern is juist dat B.002 warm
+start vanaf B.001, en die twee hoeven niet op dezelfde machine te draaien.
+
+**Buiten het netwerk** — laptop onderweg — geef je een lokale map mee:
+
+```powershell
+python scripts/train.py --task B.001 --ckpt-out "$env:LOCALAPPDATA\factosim\checkpoints"
+```
+
+`train.py` controleert vóór de training of hij naar de doelmap kan schrijven
+en stopt met die hint als dat niet lukt. Dat moet je in seconde één weten, niet
+na een uur rekenen bij het eerste `torch.save`.
 
 **Gewichten kwijt is niet erg.** `config.json` bevat de seed, alle
 hyperparameters en de commit-hash, dus hertrainen kan altijd. Het kost
@@ -273,7 +289,7 @@ rekentijd, geen kennis. Wel eerlijk: bit-identiek is het niet — torch is op
 de GPU standaard niet deterministisch.
 
 **De mapnaam bevat de tijd** (`2026-08-07-1432-B.001`). Zonder dat
-overschreef een tweede run van dezelfde trede op dezelfde dag de checkpoints
+overschreef een tweede run van dezelfde task op dezelfde dag de checkpoints
 van de eerste, terwijl de README bleef staan: nieuwe cijfers onder een oude
 conclusie. `train.py` weigert nu ook te schrijven in een bestaande niet-lege
 runmap.

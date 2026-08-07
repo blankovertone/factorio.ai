@@ -39,7 +39,7 @@ DX = np.array([0, 1, 0, -1], dtype=np.int32)
 # Een entiteit die meer dan één cel beslaat heeft een ANKER: de
 # linkerbovenhoek. `ent` en `dirn` staan op alle tegels van de footprint,
 # maar `timer`, `buf_in` en `buf_out` alleen op het anker -- anders zou een
-# 3x3-drill negen keer produceren. Zie docs/SPEC-MULTITILE.md S13-S17.
+# 3x3-drill negen keer produceren. Zie docs/ARCHITECTURE.md §2.
 GROOTTE = {
     EMPTY: (1, 1),
     DRILL: (3, 3),
@@ -133,7 +133,7 @@ class FactoSim:
         self.back = (np.clip(by, 0, H - 1) * W + np.clip(bx, 0, W - 1)).reshape(self.N, -1)
 
         # De uitvoertegel: het MIDDEN VAN ÉÉN ZIJDE van de footprint, welke
-        # zijde bepaalt de richting (SPEC-MULTITILE S22/S23). Voor een 1x1
+        # zijde bepaalt de richting. Voor een 1x1
         # valt dit exact samen met `front` -- dat is het criterium waaraan de
         # formule moet voldoen, niet een toevalligheid.
         e = self.ent.astype(np.int32)
@@ -158,10 +158,10 @@ class FactoSim:
     def place(self, env_ids, ys, xs, ent_type, dirs):
         """Plaats entiteiten. Alle argumenten zijn arrays van gelijke lengte.
 
-        `(ys, xs)` is het **ankerpunt** = de linkerbovenhoek van de footprint
-        (S17). Een plaatsing is geldig als de hele footprint binnen het bord
-        valt en leeg is (S18), en voor een drill bovendien als minstens één
-        HOEKTEGEL op erts ligt (S19).
+        `(ys, xs)` is het **ankerpunt** = de linkerbovenhoek van de
+        footprint. Een plaatsing is geldig als de hele footprint binnen het
+        bord valt en leeg is, en voor een drill bovendien als minstens één
+        HOEKTEGEL op erts ligt.
 
         De loops hieronder gaan over de footprint (hooguit 3x3), niet over N.
         Dat is toegestaan: ze werken op alle werelden tegelijk.
@@ -279,7 +279,7 @@ class FactoSim:
         ent, timer = self.ent, self.timer
 
         # Alleen het ANKER produceert. Zonder dit masker zou een 3x3-drill
-        # negen keer per `drill_ticks` erts opleveren (S15/S16).
+        # negen keer per `drill_ticks` erts opleveren.
         anker = self.is_anker()
 
         busy = timer > 0
@@ -310,7 +310,7 @@ class FactoSim:
     def _machine_to_belt(self, kind, item_type, anker=None):
         """Een machine legt zelf een item op zijn uitvoertegel.
 
-        Die tegel is het midden van één zijde van de footprint (S22), niet de
+        Die tegel is het midden van één zijde van de footprint, niet de
         cel voor het anker -- voor een 1x1 is dat hetzelfde, voor een 3x3 niet.
         """
         if anker is None:
@@ -357,7 +357,7 @@ class FactoSim:
 
         # Buffers van een multi-tile machine staan op zijn ANKER, niet op de
         # tegel waar de inserter tegenaan staat. Doorverwijzen dus -- daardoor
-        # kan een inserter een 2x2-furnace vanaf elke zijde bedienen (S26/S27).
+        # kan een inserter een 2x2-furnace vanaf elke zijde bedienen.
         flat_anker = self.anker.reshape(self.N, -1)
         src_buf = np.take_along_axis(flat_anker, src, 1)
         tgt_buf = np.take_along_axis(flat_anker, tgt, 1)

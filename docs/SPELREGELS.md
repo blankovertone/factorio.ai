@@ -90,7 +90,7 @@ regel-voor-regel oordeel.*
 
 | | | Nagekeken |
 |---|---|---|
-| **R27** | Recept: 2 platen → 1 tandwiel, per 30 ticks. Eén recept, niet instelbaar. | 🔧 moet 15 ticks zijn — N8. Wordt door geen enkele taak gebruikt |
+| **R27** | Recept: 2 platen → 1 tandwiel, per 30 ticks. Eén recept, niet instelbaar. | 🔧 moet 15 ticks zijn — N8. Wordt door geen enkele task gebruikt |
 | **R28** | Verder identiek aan de furnace: buffers 8/8, geen stroom, richting doet niets. | ✅ voor de tests; in-game andere buffers |
 
 ### Chest
@@ -335,7 +335,7 @@ minstens één hoektegel op erts** — de regel uit N1.
 > over de footprint; voor de training laten we die 5×5 vallen omdat strenger
 > beter is, maar de hoekregel op de 3×3 is wat we aanhouden. Op een
 > 3×3-ertsveld geeft "alles op erts" precies één legale positie en "een hoek"
-> er ongeveer twintig — dat verschil bepaalt de moeilijkheid van elke trede
+> er ongeveer twintig — dat verschil bepaalt de moeilijkheid van elke task
 > met een drill erin. Reden: onze regel is
 **strikter dan het echte spel**, en dat is de veilige kant op. Alles wat de
 agent onder een strenge regel bouwt, is in het spel plaatsbaar — omgekeerd
@@ -443,8 +443,8 @@ Bronnen: [iron gear wheel](https://wiki.factorio.com/Iron_gear_wheel) (recept
 Daarmee is de assembler de enige die de **andere kant op** afwijkt: 2× te
 traag, waar furnace en inserter 1,5× te snel zijn.
 
-**Maar het maakt vandaag niets uit:** geen enkele taak gebruikt de assembler.
-t1, t2 en t4 mikken op erts, t3 op plaat; er is geen tandwiel-taak en
+**Maar het maakt vandaag niets uit:** geen enkele task gebruikt de assembler.
+t1, t2 en t4 mikken op erts, t3 op plaat; er is geen tandwiel-task en
 `ScriptedAgent` heeft er geen keten voor. Die 30 ticks hebben dus nooit een
 meting beïnvloed. Het wordt relevant zodra er een t5 met tandwielen komt — en
 dan meteen goed.
@@ -646,9 +646,9 @@ belttegels.
 Toegestaan onder [DEC-14](../.context/decisions.md) — dit is **strenger** dan
 het spel, en dat is de veilige kant. Vastgelegd omdat het twee dingen doet:
 
-- **Het houdt de belt-taken zuiver.** Een taak "alle belts ontbreken" heeft
+- **Het houdt de belt-tasks zuiver.** Een task "alle belts ontbreken" heeft
   in de sim precies één soort oplossing. Zou de inserter-ketting wél kunnen,
-  dan meet die taak transport in het algemeen en niet de belt — en dat zou je
+  dan meet die task transport in het algemeen en niet de belt — en dat zou je
   pas merken door naar de gebouwde layout te kijken.
 - **Het is een kandidaat voor fase 3.** Bij blueprint-export is een geleerde
   layout altijd geldig (we laten minder toe dan het spel), maar de agent

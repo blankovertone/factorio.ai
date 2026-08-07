@@ -164,7 +164,7 @@ tickrate, geen fout. Genormaliseerd op één belt-tegel:
 `assembler_ticks` 30 → 15. Klok ongewijzigd, dus geen verlies aan
 trainingssnelheid. Gemeten: scripted t1 blijft 26 erts, t3 zakt van 36 naar 24
 platen, en de random baseline `frac_nonzero` blijft exact 0,309 %. De
-assembler raakt geen enkele huidige taak — geen daarvan mikt op tandwielen.
+assembler raakt geen enkele huidige task — geen daarvan mikt op tandwielen.
 
 Los daarvan, en niet met een constante op te lossen: de **belt-capaciteit**.
 Eén drill legt 0,267 items per tegel neer; een echte lane houdt er 4 per tegel
@@ -192,7 +192,7 @@ Wat daar naast recepten voor nodig is en nu volledig ontbreekt: **stroom**,
 **fluids**, **onderzoek**, **bouwkosten/inventaris**, en machines met echte
 groottes. Elk daarvan is een eigen stap in fase 4.
 
-Dit is geen taak voor fase 1 of 2 — het staat hier zodat duidelijk is
+Dit is geen werk voor fase 1 of 2 — het staat hier zodat duidelijk is
 waar de constanten uiteindelijk voor dienen.
 
 ---

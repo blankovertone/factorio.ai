@@ -70,18 +70,34 @@ class ActorCritic(nn.Module):
         z = self.body(x)
         return self.actor(z), self.critic(z).squeeze(-1)
 
-    def act_and_value(self, x, action=None):
+    def act_and_value(self, x, action=None, mask=None):
         logits, value = self(x)
-        dist = torch.distributions.Categorical(logits=logits)
+        dist = torch.distributions.Categorical(logits=apply_mask(logits, mask))
         if action is None:
             action = dist.sample()
         return action, dist.log_prob(action), dist.entropy(), value
 
 
-def laad_warm_start(net, state, streng=True):
-    """Gewichten van een vorige trede in een vers netwerk zetten.
+def apply_mask(logits, mask):
+    """Zet alles buiten het palette op de laagst mogelijke waarde.
 
-    Alle tredes van de basisladder delen dezelfde netwerkvorm (2162 acties,
+    `-inf` zou hier fout zijn: de entropie rekent `p * log p` uit, en met een
+    logit van -inf wordt dat `0 * -inf` = NaN. Dan stopt de training met een
+    lege foutmelding in plaats van met een aanwijzing. `finfo.min` geeft
+    dezelfde kans (exact nul na de softmax) en blijft een eindig getal.
+
+    `mask` is (n_actions,) en broadcast over de batch -- het palette hoort bij
+    de task, niet bij de wereld.
+    """
+    if mask is None:
+        return logits
+    return logits.masked_fill(~mask, torch.finfo(logits.dtype).min)
+
+
+def laad_warm_start(net, state, streng=True):
+    """Gewichten van een vorige task in een vers netwerk zetten.
+
+    Alle tasks van de basisladder delen dezelfde netwerkvorm (2162 acties,
     18 kanalen), dus dit is één `load_state_dict`. Verandert die vorm ooit,
     dan hoort dit met een duidelijke fout te stoppen en niet met een
     cryptische shape-mismatch -- vandaar de check vooraf.
@@ -121,11 +137,11 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
 
     `init_state` is een `state_dict` om mee te beginnen in plaats van een
     vers netwerk: de **warm start**. Dat is geen versnelling maar een
-    voorwaarde -- op vier van de dertien tredes is de random vloer exact
+    voorwaarde -- op vier van de dertien tasks is de random vloer exact
     nul (F13), en daar is de gradient nul zolang je from scratch begint.
 
     De optimizer begint wél schoon. Adam's momenten horen bij de vorige
-    taak en de vorige reward-schaal; die meeslepen maakt de eerste updates
+    task en de vorige reward-schaal; die meeslepen maakt de eerste updates
     onvoorspelbaar. Alleen de gewichten reizen mee.
     """
     torch.manual_seed(cfg.policy_seed)
@@ -142,6 +158,11 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
     if init_state is not None:
         laad_warm_start(net, init_state)
     opt = optim.Adam(net.parameters(), lr=cfg.lr, eps=1e-5)
+
+    # Hetzelfde masker in de rollout én in de update. Zou de update ongemaskerd
+    # rekenen, dan slaat de log_prob-ratio nergens op: de noemer komt dan uit
+    # een andere verdeling dan waaruit de actie getrokken is.
+    mask = torch.as_tensor(env.action_mask(), device=device)
 
     obs_buf = torch.zeros((T, N, env.n_channels, H, W), device=device)
     act_buf = torch.zeros((T, N), dtype=torch.long, device=device)
@@ -167,7 +188,7 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
             obs_buf[t] = next_obs
             done_buf[t] = next_done
             with torch.no_grad():
-                a, logp, _, v = net.act_and_value(next_obs)
+                a, logp, _, v = net.act_and_value(next_obs, mask=mask)
             act_buf[t], logp_buf[t], val_buf[t] = a, logp, v
 
             obs, reward, dones, info = env.step(a.cpu().numpy())
@@ -216,7 +237,8 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
             np.random.shuffle(idx)
             for start in range(0, batch, minibatch):
                 mb = idx[start:start + minibatch]
-                _, newlogp, ent, newval = net.act_and_value(b_obs[mb], b_act[mb])
+                _, newlogp, ent, newval = net.act_and_value(
+                    b_obs[mb], b_act[mb], mask=mask)
                 ratio = (newlogp - b_logp[mb]).exp()
 
                 with torch.no_grad():
@@ -284,6 +306,7 @@ def evaluate(env, agent_or_net, episodes=4, device="cuda", greedy=False):
     niet vergelijkbaar zijn.
     """
     is_net = isinstance(agent_or_net, nn.Module)
+    mask = torch.as_tensor(env.action_mask(), device=device) if is_net else None
     nonzero, produced = [], []
     for _ in range(episodes):
         obs = env.reset()
@@ -292,6 +315,7 @@ def evaluate(env, agent_or_net, episodes=4, device="cuda", greedy=False):
             if is_net:
                 with torch.no_grad():
                     logits, _ = agent_or_net(torch.from_numpy(obs).to(device))
+                logits = apply_mask(logits, mask)
                 a = (logits.argmax(-1) if greedy
                      else torch.distributions.Categorical(logits=logits).sample())
                 a = a.cpu().numpy()

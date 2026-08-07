@@ -6,10 +6,10 @@ NOOIT een werkende keten. Reward is dan altijd 0, dus PPO krijgt geen enkel
 gradientsignaal en leert per definitie niets. Je hebt taken nodig waar
 random af en toe per ongeluk scoort -- dat is je startpunt.
 
-Elke trede bouwt een deel voor en laat de agent de rest afmaken, en voegt
+Elke task bouwt een deel voor en laat de agent de rest afmaken, en voegt
 precies één ding toe ten opzichte van de vorige.
 
-**Wat een trede doet staat in `docs/CURRICULUM.md`, niet hier.** Dit bestand
+**Wat een task doet staat in `docs/CURRICULUM.md`, niet hier.** Dit bestand
 is de code-bron; de bedoeling, de assen en de stand staan daar. Namen zijn
 daarom `B.001`, `B.002`, ... zonder beschrijving erin (DEC-15).
 """
@@ -32,7 +32,7 @@ def _line(env, cells):
 class Task(FactoEnv):
     """Een env met een `prebuild` die na elke reset draait.
 
-    `doelplan` zegt of deze trede na elke reset een doellayout **per wereld**
+    `doelplan` zegt of deze task na elke reset een doellayout **per wereld**
     achterlaat (`doel_y`, `doel_x`, `doel_ent`, `doel_dir`, `doel_geldig`).
     Dat is een vlag op de klasse en geen `hasattr`-check, want die arrays
     bestaan pas ná de eerste reset -- en een agent die vóór de reset wordt
@@ -57,7 +57,7 @@ RIJ_VAST = 7
 KOL_ERTS = 1                  # linkerkolom van het 2x2-ertsveld
 RIJEN_VARIABEL = range(1, 10)  # marge houden t.o.v. de rand; erts is 2 hoog
 
-# --- geometrie die volgt uit de groottes (SPEC-MULTITILE S29) --------------
+# --- geometrie die volgt uit de groottes --------------
 #
 # De drill is 3x3 en zijn uitvoertegel is het midden van één zijde. Naar het
 # oosten is dat `(anker_y + 1, anker_x + 3)`. Wil je die tegel op RIJ_VAST
@@ -84,7 +84,7 @@ def ertsketen(gap=None):
 
     De drill is 3x3 en verankert op `(RIJ_VAST - 1, KOL_ERTS)`: dan ligt zijn
     uitvoertegel -- het midden van de oostzijde -- precies op `RIJ_VAST`, en
-    blijft de keten een rechte lijn. Zie SPEC-MULTITILE S29.
+    blijft de keten een rechte lijn. Zie docs/ARCHITECTURE.md §2.
 
     Met `gap` laat je één belttegel weg; dat is B.001.
     """
@@ -98,10 +98,10 @@ def plaatketen():
     """Erts -> plaat: de ertsketen met een furnace ertussen.
 
     De furnace is 2x2 en verankert op `RIJ_VAST` (dus rijen 7-8). Een
-    inserter mag hem vanaf elke zijde bedienen (S27), dus de keten blijft op
+    inserter mag hem vanaf elke zijde bedienen, dus de keten blijft op
     één rij liggen.
 
-    Past **precies** op 12 kolommen (S30), en dus met minder belts dan de
+    Past **precies** op 12 kolommen, en dus met minder belts dan de
     ertsketen -- die heeft er vijf, deze drie:
 
         drill 1-3 · belt 4-6 · inserter 7 · furnace 8-9 · inserter 10 · kist 11
@@ -110,8 +110,8 @@ def plaatketen():
     de furnace ooit van formaat, dan schuift de rest mee in plaats van stil
     van het bord te vallen.
 
-    Nog geen trede gebruikt dit; het is de bovengrens-referentie voor
-    `demo.py` en de opstap naar de plaat-tredes.
+    Nog geen task gebruikt dit; het is de bovengrens-referentie voor
+    `demo.py` en de opstap naar de plaat-tasks.
     """
     n_belts = 3
     kol_ins1 = KOL_BOCHT + n_belts
@@ -149,7 +149,7 @@ def _keten(rij_drill, rij_kist, hoogte, kol_erts=KOL_ERTS, kol_kist=KOL_KIST):
 
     `rij_drill` is de rij waar de drill zijn erts **aflevert**, niet waar zijn
     anker staat. Bij een 3x3-drill ligt dat anker een rij hoger en drie
-    kolommen naar links van de uitvoertegel (S29); die omrekening gebeurt
+    kolommen naar links van de uitvoertegel; die omrekening gebeurt
     hier, zodat de rest van het bestand over de keten kan praten in termen van
     "waar komt het erts op de belt".
 
@@ -202,7 +202,7 @@ def _plaats(sim, env, y, x, ent, dirs):
 
     Bewust niet via `sim.place()`. Die controleert legaliteit en herberekent
     de doelcellen bij élke aanroep -- O(N·H·W) per cel, en een keten van 10
-    cellen doet dat dan tien keer per reset. De taak bouwt per definitie een
+    cellen doet dat dan tien keer per reset. De task bouwt per definitie een
     geldige wereld, dus die controle heeft hier geen werk te doen.
 
     Wel moet de **footprint** hier uitgeschreven worden, net als in `place()`:
@@ -243,7 +243,7 @@ def _zet_erts(sim, rij, kol=KOL_ERTS, h=2, w=2):
 def b001(cfg=None, gap=B001_GAT, **kw):
     """B.001 -- één ontbrekende belttegel op een vaste plek.
 
-    De enige trede waar willekeurig bouwen af en toe per ongeluk scoort. Dat
+    De enige task waar willekeurig bouwen af en toe per ongeluk scoort. Dat
     is de bestaansreden: zonder variatie in de beloning is er geen gradient.
 
     `gap` staat default op 5 -- dat is de wereld waarop getraind is en die
@@ -252,6 +252,7 @@ def b001(cfg=None, gap=B001_GAT, **kw):
     op elke andere waarde in. Zie scripts/q9_gap.py.
     """
     cells = _base_line(gap=gap)
+    kw.setdefault("palette", {BELT})
     return Task(lambda e: _line(e, cells), budget=6,
                 cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
                 target_item=ORE, **kw)
@@ -293,6 +294,7 @@ def b002(cfg=None, **kw):
         # uit de observatie is dat af te leiden, maar niet zonder rekenwerk.
         e.gat_x = gat
 
+    kw.setdefault("palette", {BELT})
     return Task(prebuild, budget=6,
                 cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
                 target_item=ORE, **kw)
@@ -322,8 +324,8 @@ def _groepeer(n, env, *kolommen):
     return (*uit, geldig)
 
 
-def _trede(weglaten, aantal="een", variabel=False, extra=(), budget=6, **taak):
-    """Bouw een trede: de volledige keten, min wat de agent moet aanvullen.
+def _task(weglaten, aantal="een", variabel=False, extra=(), budget=6, **task_kw):
+    """Bouw een task: de volledige keten, min wat de agent moet aanvullen.
 
     - `weglaten`  welke entiteitstypes de agent zelf moet plaatsen
     - `aantal`    "een" (één willekeurige daarvan) of "alle"
@@ -331,10 +333,17 @@ def _trede(weglaten, aantal="een", variabel=False, extra=(), budget=6, **taak):
                   ertsveld verspringt · True = ertsveld én kist verspringen
     - `extra`     types die er bovenop áltijd volledig ontbreken (voor de mix)
 
-    De trede bewaart het volledige doelplan op de env (`doel_*`). Zo haalt
+    **Het palette volgt hieruit**, het wordt niet apart ingesteld: wat de task
+    weglaat, mag de agent plaatsen en meer niet. Zo kan een task niet
+    onoplosbaar worden doordat iemand het palette vergeet mee te verbreden --
+    en verbreden wordt een expliciete keuze in `weglaten`, dus een echte as
+    van moeilijkheid.
+
+    De task bewaart het volledige doelplan op de env (`doel_*`). Zo haalt
     `ScriptedAgent` het plafond zonder dat er een tweede, handgeschreven kopie
     van de layout bestaat die stilletjes kan gaan afwijken van deze.
     """
+    task_kw.setdefault("palette", frozenset(weglaten) | frozenset(extra))
     def prebuild(e):
         n, H = e.sim.N, e.cfg.height
         rng = e.sim.rng
@@ -368,31 +377,31 @@ def _trede(weglaten, aantal="een", variabel=False, extra=(), budget=6, **taak):
          e.doel_geldig) = _groepeer(n, env, y, x, ent, d)
         e.rij_drill, e.rij_kist = rij_d, rij_k
 
-    return Task(prebuild, budget=budget, doelplan=True, target_item=ORE, **taak)
+    return Task(prebuild, budget=budget, doelplan=True, target_item=ORE, **task_kw)
 
 
-def _tredefabriek(**opties):
+def _task_factory(**opties):
     def maak(cfg=None, **kw):
-        return _trede(cfg=cfg or Config(height=12, width=12,
+        return _task(cfg=cfg or Config(height=12, width=12,
                                         ore_patch=ORE_PATCH), **opties, **kw)
     return maak
 
 
-# Wat elke trede vraagt en waarom: docs/CURRICULUM.md.
-b003 = _tredefabriek(weglaten={BELT}, variabel=True, budget=6)
-b004 = _tredefabriek(weglaten={BELT}, aantal="alle", budget=12)
-b005 = _tredefabriek(weglaten={BELT}, aantal="alle", variabel=True, budget=24)
-b006 = _tredefabriek(weglaten={INSERTER}, budget=6)
-b007 = _tredefabriek(weglaten={INSERTER}, variabel=True, budget=6)
-b008 = _tredefabriek(weglaten={DRILL}, variabel="erts", budget=6)
-b009 = _tredefabriek(weglaten={DRILL}, variabel=True, budget=6)
-b010 = _tredefabriek(weglaten={CHEST}, budget=6)
-b011 = _tredefabriek(weglaten={CHEST}, variabel=True, budget=6)
-b012 = _tredefabriek(weglaten={BELT}, extra={INSERTER}, budget=8)
-b013 = _tredefabriek(weglaten={BELT}, extra={INSERTER}, variabel=True, budget=8)
+# Wat elke task vraagt en waarom: docs/CURRICULUM.md.
+b003 = _task_factory(weglaten={BELT}, variabel=True, budget=6)
+b004 = _task_factory(weglaten={BELT}, aantal="alle", budget=12)
+b005 = _task_factory(weglaten={BELT}, aantal="alle", variabel=True, budget=24)
+b006 = _task_factory(weglaten={INSERTER}, budget=6)
+b007 = _task_factory(weglaten={INSERTER}, variabel=True, budget=6)
+b008 = _task_factory(weglaten={DRILL}, variabel="erts", budget=6)
+b009 = _task_factory(weglaten={DRILL}, variabel=True, budget=6)
+b010 = _task_factory(weglaten={CHEST}, budget=6)
+b011 = _task_factory(weglaten={CHEST}, variabel=True, budget=6)
+b012 = _task_factory(weglaten={BELT}, extra={INSERTER}, budget=8)
+b013 = _task_factory(weglaten={BELT}, extra={INSERTER}, variabel=True, budget=8)
 
 
-# De basisladder (DEC-15). Namen zonder beschrijving: wat een trede doet
+# De basisladder (DEC-15). Namen zonder beschrijving: wat een task doet
 # staat in docs/CURRICULUM.md en nergens anders, zodat er maar één plek is
 # die bijgewerkt moet worden.
 TASKS = {
@@ -402,13 +411,13 @@ TASKS = {
     "B.013": b013,
 }
 
-# De volgorde waarin getraind wordt. Elke trede voegt precies één ding toe
+# De volgorde waarin getraind wordt. Elke task voegt precies één ding toe
 # ten opzichte van de vorige; loopt er een mis, dan is toewijsbaar welke.
 CURRICULUM = [f"B.{i:03d}" for i in range(1, 14)]
 
 
 def make(name, cfg=None, **kw):
-    """Bouw een taak op naam. Handig voor configs en CLI-flags."""
+    """Bouw een task op naam. Handig voor configs en CLI-flags."""
     if name not in TASKS:
-        raise KeyError(f"onbekende taak {name!r}; keuze: {sorted(TASKS)}")
+        raise KeyError(f"onbekende task {name!r}; keuze: {sorted(TASKS)}")
     return TASKS[name](cfg=cfg, **kw)

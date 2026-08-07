@@ -1,7 +1,7 @@
 """Invarianten van de warm start.
 
 Warm start is geen versnelling maar een voorwaarde: op vier van de dertien
-tredes is de random vloer exact nul (F13), en daar leert een netwerk dat
+tasks is de random vloer exact nul (F13), en daar leert een netwerk dat
 from scratch begint per definitie niets.
 
 De fout die dit moet uitsluiten is stil: een `load_state_dict` die niets
@@ -23,8 +23,8 @@ from factosim.tasks import ORE_PATCH, TASKS
 from factosim.train.ppo import ActorCritic, laad_warm_start
 
 
-def make_env(taak="B.001", n_envs=4):
-    return TASKS[taak](Config(n_envs=n_envs, height=12, width=12,
+def make_env(task="B.001", n_envs=4):
+    return TASKS[task](Config(n_envs=n_envs, height=12, width=12,
                               ore_patch=ORE_PATCH, seed=0))
 
 
@@ -73,7 +73,7 @@ def test_geladen_policy_geeft_dezelfde_logits():
 
 
 def test_warm_start_werkt_over_tredes_heen():
-    """Alle tredes delen dezelfde netwerkvorm (2162 acties, 18 kanalen), dus
+    """Alle tasks delen dezelfde netwerkvorm (2162 acties, 18 kanalen), dus
     een checkpoint van B.001 hoort zonder migratie op B.002 te passen. Gaat
     dit ooit stuk, dan is de ladder niet meer één leertraject."""
     a, b = make_env("B.001"), make_env("B.013")

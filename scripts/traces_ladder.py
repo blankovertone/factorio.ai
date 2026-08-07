@@ -1,10 +1,10 @@
-"""Maak van elke trede een trace om naar te kijken, plus een index.
+"""Maak van elke task een trace om naar te kijken, plus een index.
 
 Dit is stap 3 van de werkverdeling in `docs/CURRICULUM.md`: Koen kijkt naar
 de scripted oplossing en zegt of dít de test is die hij bedoelde. Pas daarna
 gaat er een training tegenaan.
 
-Per trede meerdere seeds, want bij een variabele opzet ziet één wereld er
+Per task meerdere seeds, want bij een variabele opzet ziet één wereld er
 niet uit als de volgende -- juist dat verschil is wat je wilt zien.
 
     python scripts/traces_ladder.py
@@ -32,11 +32,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def feiten(env):
-    """Wat deze trede van de agent vraagt -- afgeleid uit de env zelf, niet
+    """Wat deze task van de agent vraagt -- afgeleid uit de env zelf, niet
     overgeschreven uit CURRICULUM.md. Zo kan het niet uiteenlopen.
 
-    Vraagt een env met VEEL werelden. De variatie van een trede zit tussen
-    werelden, dus met n_envs=1 lijkt elke trede vast en toont deze index
+    Vraagt een env met VEEL werelden. De variatie van een task zit tussen
+    werelden, dus met n_envs=1 lijkt elke task vast en toont deze index
     precies het tegenovergestelde van wat hij moet laten zien.
     """
     assert env.sim.N > 1, "feiten() heeft meerdere werelden nodig"
@@ -95,11 +95,11 @@ INDEX = """<!doctype html>
    .var{{background:#4a3f13}}}}
 </style>
 <h1>factosim — de basisladder</h1>
-<p class=sub>De scripted oplossing per trede. Klik een seed om de bouwstappen
-te doorlopen. Wat elke trede vraagt en waarom staat in
+<p class=sub>De scripted oplossing per task. Klik een seed om de bouwstappen
+te doorlopen. Wat elke task vraagt en waarom staat in
 <code>docs/CURRICULUM.md</code>.</p>
 <table>
-<tr><th>Trede<th>De agent plaatst<th>Zetten<th>Beurten<th>Wat varieert<th>Bekijk</tr>
+<tr><th>Task<th>De agent plaatst<th>Zetten<th>Beurten<th>Wat varieert<th>Bekijk</tr>
 {rijen}
 </table>
 """
@@ -115,32 +115,32 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     rijen = []
 
-    for trede in CURRICULUM:
+    for task in CURRICULUM:
         def bouw(seed, n=1):
-            return TASKS[trede](cfg=Config(n_envs=n, height=12, width=12,
+            return TASKS[task](cfg=Config(n_envs=n, height=12, width=12,
                                            ore_patch=ORE_PATCH, seed=seed))
 
         f = feiten(bouw(a.seeds[0], n=256))
         links = []
         for seed in a.seeds:
             env = bouw(seed)
-            tr = episode_trace(env, ScriptedAgent(env), taak=trede,
+            tr = episode_trace(env, ScriptedAgent(env), task=task,
                                agent_naam="scripted")
-            stam = f"{trede}-scripted-seed{seed}"
+            stam = f"{task}-scripted-seed{seed}"
             (out / f"{stam}.html").write_text(to_html(tr), encoding="utf-8")
             gelukt = tr["stappen"][-1]["geproduceerd"] > 0
             links.append(f'<a href="{stam}.html">seed {seed}'
                          f'{"" if gelukt else " ⚠"}</a>')
             if not gelukt:
-                print(f"  LET OP: {trede} seed {seed} produceert niets")
+                print(f"  LET OP: {task} seed {seed} produceert niets")
 
         opzet = (f"<span class=var>{f['opzet']}</span>"
                  if f["opzet"] != "niets" else f["opzet"])
         rijen.append(
-            f'<tr><td class=naam>{trede}<td>{html.escape(f["types"])}'
+            f'<tr><td class=naam>{task}<td>{html.escape(f["types"])}'
             f'<td class=num>{f["zetten"]}<td class=num>{f["beurten"]}'
             f'<td>{opzet}<td>{"".join(links)}</tr>')
-        print(f"{trede}: {f['types']} · {f['zetten']} zetten · {f['opzet']}")
+        print(f"{task}: {f['types']} · {f['zetten']} zetten · {f['opzet']}")
 
     (out / "index.html").write_text(INDEX.format(rijen="\n".join(rijen)),
                                     encoding="utf-8")

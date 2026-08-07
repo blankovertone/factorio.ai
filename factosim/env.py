@@ -52,7 +52,7 @@ PLACEABLE_V2 = GERICHT + ONGERICHT
 class FactoEnv:
     def __init__(self, cfg: Config, build_steps=24, ticks_per_step=40,
                  settle_ticks=600, target_item=PLATE, first_item_bonus=5.0,
-                 illegal_penalty=0.05):
+                 illegal_penalty=0.05, palette=None):
         self.cfg = cfg
         self.sim = FactoSim(cfg)
         self.build_steps = build_steps
@@ -72,8 +72,49 @@ class FactoEnv:
         #  +1 uitvoertegel -- waar een machine zijn product neerlegt. Dat
         #     volgt uit anker + richting + grootte + de zijde-middenformule,
         #     en die rekensom hoeft de agent niet zelf te ontdekken
-        #     (SPEC-MULTITILE S44)
+        #    
         self.n_channels = N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 1 + 1
+
+        # Het palette: welke entiteitstypes deze task laat plaatsen. None =
+        # alles. De actieruimte blijft er even groot van -- zie action_mask().
+        self.palette = None if palette is None else frozenset(int(e) for e in palette)
+        self._mask = None
+        self._build_actions = None
+
+    # ------------------------------------------------------------------
+    def action_mask(self):
+        """(n_actions,) bool -- welke acties deze task toestaat.
+
+        Het palette beperkt WAT de agent mag neerleggen, niet hoeveel logits het
+        netwerk heeft: wat er niet in zit gaat op de laagst mogelijke waarde
+        vóór het sampelen. Zo houden alle tasks dezelfde netwerkvorm en blijft
+        een warm start één `load_state_dict` -- een andere actieruimte per
+        task zou van elke overgang een migratie maken.
+
+        `niets doen` en `klaar` staan altijd aan: dat zijn geen bouwstukken.
+
+        Afgeleid via `decode()` en niet met een eigen formule. Die formule
+        bestaat al één keer, en twee kopieën lopen uiteen.
+        """
+        if self._mask is None:
+            place, _, _, ent, _ = self.decode(np.arange(self.n_actions))
+            toegestaan = (PLACEABLE_V2 if self.palette is None
+                          else sorted(self.palette))
+            self._mask = ~place | np.isin(ent, list(toegestaan))
+        return self._mask
+
+    # ------------------------------------------------------------------
+    def build_actions(self):
+        """De toegestane plaatsingen als index-array -- waar random uit trekt.
+
+        Zonder palette is dit exact `arange(EERSTE_PLAATSING, n_actions)`, dus
+        de vloer van vóór het palette blijft bit-identiek reproduceerbaar.
+        """
+        if self._build_actions is None:
+            m = self.action_mask().copy()
+            m[NOOP] = m[KLAAR] = False
+            self._build_actions = np.nonzero(m)[0]
+        return self._build_actions
 
     # ------------------------------------------------------------------
     def reset(self):
@@ -121,7 +162,7 @@ class FactoEnv:
         Zonder dit moet de agent anker + richting + grootte + de
         zijde-middenformule zelf afleiden om te weten waar hij zijn belt moet
         neerleggen. Dat is precies de rekensom die we hem niet willen laten
-        ontdekken (S44).
+        ontdekken.
         """
         s = self.sim
         vlak = np.zeros((s.N, s.HW), np.float32)
@@ -228,11 +269,17 @@ class FactoEnv:
 
     # ------------------------------------------------------------------
     def random_actions(self, rng, place_prob=0.9):
-        """Uniform random -- je vloer-baseline.
+        """Uniform random over het palette -- je vloer-baseline.
 
         Trekt bewust nooit `klaar`: de baseline moet "willekeurig bouwen"
         blijven betekenen, anders is hij niet meer vergelijkbaar met F3.
+
+        Trekt wél alleen uit wat de task toestaat. Deed hij dat niet, dan
+        vergelijk je een gemaskeerde policy met een vloer die over een
+        grotere ruimte gokt -- twee getallen die niets met elkaar te maken
+        hebben.
         """
-        a = rng.integers(EERSTE_PLAATSING, self.n_actions, size=self.sim.N)
+        keuze = self.build_actions()
+        a = keuze[rng.integers(0, len(keuze), size=self.sim.N)]
         a[rng.random(self.sim.N) > place_prob] = NOOP
         return a

@@ -33,18 +33,18 @@ op alle drie de seeds — onder de random vloer — terwijl scripted overal
 nooit naar het echte gat. Gemeten met `python scripts/q9_gap.py`.
 
 **Wat er nog wél te beslissen valt (nieuw, uit dit antwoord):** krijgt t1
-variatie? Het gat elke episode op een willekeurige x maakt van t1 een taak
+variatie? Het gat elke episode op een willekeurige x maakt van t1 een task
 die zoeken vereist in plaats van onthouden. Argumenten:
 - **Voor:** een gememoriseerde coördinaat draagt niet over, en transfer is
   precies wat fase 2 moet aantonen (SC2). Zonder variatie meet fase 2 de
   transfer van een zet, niet van een vaardigheid.
 - **Voor:** het is één regel in `tasks.py` — `t1_gap` heeft sinds
   2026-08-06 al een `gap`-parameter (default 5, ongewijzigd).
-- **Tegen:** het maakt t1 moeilijker, en t1 is de enige taak waar random
+- **Tegen:** het maakt t1 moeilijker, en t1 is de enige task waar random
   nog signaal geeft (F3). De random vloer per positie is 0,39–1,12 %, dus
   het signaal blijft bestaan — maar of PPO het met variatie nog vindt, is
   niet gemeten.
-- **Tegen:** het verandert de taak, dus SC1 moet er sowieso opnieuw op
+- **Tegen:** het verandert de task, dus SC1 moet er sowieso opnieuw op
   gemeten worden. Dat moest toch al na de v2-ijking.
 
 Volgorde-argument: dit hoort bij dezelfde ronde t1-wijzigingen als Q10 en
@@ -92,22 +92,91 @@ entiteiten in `sim.py`, ertsveld naar 3×3, en SC1 opnieuw meten.
 
 ## BESLISSINGEN
 
+### DEC-17 · 2026-08-07 · Entiteiten krijgen hun echte groottes
+
+**Beslissing:** drill 3×3, assembler 3×3, furnace 2×2; belt, inserter en
+chest blijven 1×1. Eén actie plaatst de hele footprint, dus de actieruimte
+blijft 2162 en een 3×3-drill kost één beurt, geen negen. Het ontwerp
+(ankerarray, uitvoertegel, plaatsingsregels) staat in
+[`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) §2 en §4.
+
+Dit was **Q10**, open sinds sessie 3, zichtbaar geworden toen de viewer
+sprites ging tonen: de simulator tekende een drill als één vakje.
+
+**Koens drie keuzes** bij de spec:
+
+1. **Het ertsveld blijft 2×2** — mijn voorstel voor 3×3 is afgewezen. Gemeten
+   gevolg: een 3×3-drill houdt daarmee 12 legale ankerposities, ruim genoeg
+   voor de variabele tasks
+2. **De agent ziet waar het erts eruit komt** — 19e observatiekanaal. Zijn
+   redenering: dat hoeft hij niet uit te proberen, dat weet hij. Bewust de
+   *uitvoertegel* en niet het *anker*: het anker is af te leiden uit de vorm,
+   de uitvoertegel volgt uit een rekensom die we de agent niet willen laten
+   ontdekken
+3. **Furnace en assembler gaan in dezelfde stap mee** — de ankerconstructie is
+   het werk, de groottetabel erbij is één regel
+
+**Rationale om het nú te doen:** er was niets getraind op v2, dus er ging geen
+trainingsresultaat verloren. Na de eerste runs was het duurder geweest.
+
+**Gevolg:**
+- F1 (23 → 24 platen) en alle vloeren zijn opnieuw gemeten (F15)
+- De spec is eerst uitgeschreven en goedgekeurd, daarna pas gebouwd — de
+  werkverdeling uit `CURRICULUM.md` die de sessie ervoor geschonden was
+- Het losse specdocument is opgeruimd toen het gebouwd was; wat er nog geldt
+  staat in `ARCHITECTURE.md`, wat besloten is staat hier
+
+### DEC-16 · 2026-08-07 · Elke task deelt alleen uit wat hij weglaat (het palette)
+
+**Beslissing:** een task geeft de agent uitsluitend de entiteitstypes die
+hij zelf uit de keten weglaat. B.001 laat een belt weg → de agent mag alleen
+belts plaatsen. Uitgevoerd als **action masking**, niet als een kleinere
+actieruimte: de policy houdt zijn 2162 logits, alles buiten het palette gaat op
+`finfo.min` vóór het sampelen.
+
+**Rationale:**
+- [F17.1](../docs/FINDINGS.md) mat dat de B.001-policy het gat overbrugde met
+  een **inserter** in plaats van het te dichten met een belt. Geldig
+  Factorio, 27 erts tegen 26 van het script — maar dan meet de task niet wat
+  er op het etiket staat, en is de as "component" die DEC-15 introduceerde
+  niet echt geïsoleerd.
+- Masker en geen kleinere kop, omdat alle tasks dan dezelfde netwerkvorm
+  houden. Een eigen actieruimte per task zou van élke overgang in het
+  curriculum een migratie maken (vergelijk DEC-13, waar dat één keer nodig
+  was en meteen `migrate.py` opleverde).
+- Het palette wordt **afgeleid** uit `weglaten`/`extra` in `tasks._step`, niet
+  apart ingesteld. Anders kan iemand een task verbreden en het palette
+  vergeten — en dan is de task onoplosbaar zonder dat iets dat meldt. Er
+  staat een test op (`tests/test_palette.py`).
+
+**Gevolg:**
+- **Alle vloeren zijn opnieuw gemeten** ([F18](../docs/FINDINGS.md)): random
+  trekt binnen het palette, want een vloer over een grotere ruimte is geen
+  vergelijkingspunt voor een gemaskeerde policy. De oude vloeren blijven
+  reproduceerbaar met `baselines.py --palette off`.
+- **Checkpoints blijven geldig** — de vorm verandert niet. Maar een policy
+  die zonder masker getraind is, wordt met masker anders geëvalueerd; F5, F11
+  en F17 zijn gemeten zonder en zijn daarmee geen directe vergelijking meer.
+- We geven een ontdekkingskanaal op. De inserter-brug was creatiever dan het
+  script. Vroeg sturen, later loslaten: het palette verbreden wordt een
+  expliciete keuze in `weglaten`, en daarmee een as van moeilijkheid.
+
 ### DEC-15 · 2026-08-06 · De basisladder vervangt t1–t4
 
 **Beslissing:** het curriculum wordt opnieuw opgebouwd als een ladder die
-**één component per trede** isoleert, met vast en variabel als aparte assen.
-Tredes heten `B.001`, `B.002`, … — voorloopnullen, geen beschrijving in de
-naam. Wat een trede doet staat uitsluitend in
+**één component per task** isoleert, met vast en variabel als aparte assen.
+Tasks heten `B.001`, `B.002`, … — voorloopnullen, geen beschrijving in de
+naam. Wat een task doet staat uitsluitend in
 [`docs/CURRICULUM.md`](../docs/CURRICULUM.md).
 
 **Rationale:**
-- t1–t4 combineerden vanaf de eerste trede meerdere componenten. Faalt zo'n
-  taak, dan is niet toe te wijzen welk onderdeel het deed.
+- t1–t4 combineerden vanaf de eerste task meerdere componenten. Faalt zo'n
+  task, dan is niet toe te wijzen welk onderdeel het deed.
 - [F11](../docs/FINDINGS.md) toonde gemeten aan dat een vaste opzet een
   gememoriseerde coördinaat oplevert: met het gat elders scoort de
   SC1-policy 0,0000 op alle drie de seeds, ónder de random vloer. Variatie
   is daarmee een as van het curriculum, geen uitbreiding voor later.
-- Koen stuurt op de inhoud van de tredes; hij kent het spel. De
+- Koen stuurt op de inhoud van de tasks; hij kent het spel. De
   werkverdeling (hij specificeert → Claude bouwt en meet → hij keurt de
   scripted oplossing visueel → dán pas trainen) staat in `CURRICULUM.md`.
 
@@ -319,11 +388,11 @@ package — de code was zoals hij stond niet uitvoerbaar.
 > en is sterker geworden: op de oude t2 scoort random sinds F9 0 van 40 960.
 
 **Beslissing:** trainen gebeurt in de volgorde t1 → t2 → t3 → t4, telkens
-met de policy van de vorige taak als startgewichten. Nooit direct op t4.
+met de policy van de vorige task als startgewichten. Nooit direct op t4.
 **Rationale:** F3 in [`docs/FINDINGS.md`](../docs/FINDINGS.md) — random
 scoort 0 % op t3 en t4. Reward altijd nul = gradient nul = leert per
 definitie niets, ongeacht learning rate of looptijd.
-**Gevolg:** transfer tussen taken moet werken; dat wordt expliciet gemeten
+**Gevolg:** transfer tussen tasks moet werken; dat wordt expliciet gemeten
 in fase 2 en niet aangenomen.
 
 ---

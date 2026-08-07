@@ -1,7 +1,7 @@
 # Curriculum — de basisladder
 
 **Bron voor:** wat elke leertaak vraagt, langs welke assen het moeilijker
-wordt, en hoe ver we staan. De taken zelf staan in
+wordt, en hoe ver we staan. De tasks zelf staan in
 [`factosim/tasks.py`](../factosim/tasks.py) — dat is de code-bron; dit
 document legt de bedoeling en de stand vast.
 
@@ -9,7 +9,7 @@ Fasering op projectniveau: [`ROADMAP.md`](ROADMAP.md). Meetresultaten:
 [`FINDINGS.md`](FINDINGS.md). Begrippen: [`METRICS.md`](METRICS.md).
 
 > **Deze ladder vervangt de oude t1–t4** (DEC-15). Die combineerde vanaf de
-> eerste trede meerdere componenten, en [F11](FINDINGS.md) toonde dat een
+> eerste task meerdere componenten, en [F11](FINDINGS.md) toonde dat een
 > vaste opzet een gememoriseerde zet oplevert in plaats van een vaardigheid.
 > De metingen aan de oude ladder blijven in `FINDINGS.md` staan — ze zijn de
 > reden voor deze herstart.
@@ -18,8 +18,8 @@ Fasering op projectniveau: [`ROADMAP.md`](ROADMAP.md). Meetresultaten:
 
 ## Naamgeving
 
-Tredes heten **`B.001`**, `B.002`, … — met voorloopnullen, en **zonder
-beschrijving in de naam**. Wat een trede doet staat hier en nergens anders;
+Tasks heten **`B.001`**, `B.002`, … — met voorloopnullen, en **zonder
+beschrijving in de naam**. Wat een task doet staat hier en nergens anders;
 een naam als `B.002_belt_variabel` zou dezelfde informatie een tweede keer
 vastleggen en bij elke wijziging uit de pas gaan lopen.
 
@@ -30,7 +30,7 @@ In code is dat `TASKS["B.001"]` (de sleutel die je intypt) met functienaam
 
 | | Wat het is | Doet het met het geheugen |
 |---|---|---|
-| **`B.xxx`** | een **trede** van de ladder | **schrijft** — traint en levert een checkpoint op |
+| **`B.xxx`** | een **task** van de ladder | **schrijft** — traint en levert een checkpoint op |
 | **`E.xxx`** | een **experiment** op wat er al ligt | **leest alleen** — raakt nooit een checkpoint aan |
 
 Dat onderscheid is geen administratie maar een werkregel. Een experiment dat
@@ -56,42 +56,48 @@ met terugwerkende kracht. Een nummer ligt vast zodra er een meting aan hangt.
 Bijwerken na elke afgeronde run. "Beste resultaat" is `frac_nonzero` over
 minstens 3 seeds, met de runmap erbij.
 
-| Trede | Status | Vloer & plafond | Beste resultaat | Run |
+| Task | Status | Vloer & plafond | Beste resultaat | Run |
 |---|---|---|---|---|
-| B.001 | ✅ gehaald | [F3](FINDINGS.md), [F12](FINDINGS.md) | **1,000 ± 0,000** (3 seeds) — maar zie [F11](FINDINGS.md) | `2026-08-05-t1_gap` |
-| B.002 | 🔨 gebouwd | [F12](FINDINGS.md) | — | — |
-| B.003 – B.013 | 🔨 gebouwd | [F13](FINDINGS.md) | — | — |
+| B.001 | 🔨 opnieuw te meten | [F18](FINDINGS.md) | **1,000 ± 0,000** (3 seeds) — op v2, zónder palette en zonder multi-tile; zie [F11](FINDINGS.md) | `2026-08-05-t1_gap` |
+| B.002 | 🔨 gebouwd | [F18](FINDINGS.md) | — | — |
+| B.003 – B.013 | 🔨 gebouwd | [F18](FINDINGS.md) | — | — |
 
 De cijfers zelf staan in `FINDINGS.md` en worden hier niet herhaald: één
 getal op twee plekken is één getal dat gaat afwijken.
+
+**Alle vloeren zijn sinds 2026-08-07 binnen het palette gemeten** (F18). De
+oude, ongemaskeerde cijfers staan in F13/F15 en zijn te reproduceren met
+`baselines.py --palette off`. Het SC1-resultaat van B.001 staat nog op de oude
+wereld (1×1-entiteiten, geen palette) en telt daarom niet meer als vergelijking
+— het staat er tot het opnieuw gemeten is.
 
 Legenda: 💡 idee · 📋 gespecificeerd · 🔨 gebouwd, vloer en plafond gemeten ·
 🔄 training loopt · ✅ gehaald · ❌ gefaald met een conclusie.
 
 ---
 
-## Hoe een trede tot stand komt
+## Hoe een task tot stand komt
 
-Vaste werkverdeling, zodat een misverstand over een taak nooit een
+Vaste werkverdeling, zodat een misverstand over een task nooit een
 trainingsrun kost:
 
 1. **Koen** beschrijft wat de test moet doen, in gewone taal.
-2. **Claude** schrijft de trede uit in het sjabloon hieronder en toont hoe de
+2. **Claude** schrijft de task uit in het sjabloon hieronder en toont hoe de
    startpositie eruit gaat zien — **in tekst en beeld, zonder code**.
 3. **Koen** kijkt of de logica en de complexiteit kloppen.
 4. **Claude** bouwt hem pas dan: `factosim/tasks.py` + een test die bewijst
-   dat de trede oplosbaar is + vloer (random) en plafond (scripted) gemeten.
+   dat de task oplosbaar is + vloer (random) en plafond (scripted) gemeten.
 5. **Koen** bekijkt de scripted oplossing in de viewer en zegt of dít de test
    is die hij bedoelde.
 6. Pas daarna gaat er een training tegenaan.
 
-> **Eén trede tegelijk.** Een opdracht als "werk uit tot B.013" betekent stap
-> 2 voor alle tredes — niet stap 4 voor alle tredes. Op 2026-08-06 zijn er
+> **Eén task tegelijk.** Een opdracht als "werk uit tot B.013" betekent stap
+> 2 voor alle tasks — niet stap 4 voor alle tasks. Op 2026-08-06 zijn er
 > elf achter elkaar gebouwd en gemeten vóór Koen ze kon nakijken; daardoor
 > lag er werk dat mogelijk terug moet in plaats van dat het nooit gemaakt
 > was. Bouwen loopt nooit vooruit op goedkeuring.
 
-**Een trede zonder gemeten vloer én plafond bestaat niet.** Dat is geen
+**Een task zonder gemeten vloer én plafond bestaat niet.** Dat is geen
 formaliteit: op 2026-08-06 stond de plafondkolom van de Q9-meting op nul, en
 dat was het enige signaal dat de meetopstelling stuk was in plaats van de
 policy. Dezelfde dag ving de plafondkolom een tweede fout — zie F13.
@@ -100,7 +106,7 @@ policy. Dezelfde dag ving de plafondkolom een tweede fout — zie F13.
 
 ## De assen
 
-Elke trede voegt er **één** toe. Twee tegelijk en een mislukking is niet meer
+Elke task voegt er **één** toe. Twee tegelijk en een mislukking is niet meer
 toe te wijzen.
 
 | As | Waarden | Waarom apart |
@@ -110,6 +116,7 @@ toe te wijzen.
 | **Waar** | vaste plek · varieert per episode | F11: zonder variatie leert het model een coördinaat |
 | **Opzet** | vast · alleen de ertsrij · erts- én kistrij | de keten ligt niet meer op een bekende plek — **en beweegt mee**, zie hieronder |
 | **Keten** | erts (drill→belt→inserter→kist) · plaat (met furnace) | de furnace vraagt een langere keten en `target_item=PLATE` |
+| **Palette** | alleen wat de task weglaat · breder | zie hieronder — sinds 2026-08-07 |
 
 **Variabele opzet** betekent: erts in de eerste kolommen met varia&shy;bele
 rij, kist op de laatste kolom met variabele rij. Liggen die op verschillende
@@ -121,7 +128,41 @@ waar het vandaan komt.
 
 ---
 
-## De tredes
+## Het palette — welke stukken een task uitdeelt
+
+**Een task geeft de agent alleen de onderdelen die hij nodig heeft.** B.001
+laat één belt weg, dus B.001 deelt alleen belts uit. B.012 laat belt én
+inserter weg en deelt allebei uit.
+
+**De aanleiding is gemeten, niet bedacht.** De smoke run van 2026-08-07 loste
+B.001 op met een **inserter** op (7,5) in plaats van een belt: die pakt van de
+belt ervoor en zet neer op de belt erna, en overbrugt zo het gat. Werkt prima
+— 27 erts tegen 26 van de scripted agent — maar dan leert de task niet wat
+er op het etiket staat (F17.1).
+
+**Mechaniek: action masking, geen kleinere actieruimte.** De policy houdt zijn
+2162 logits; wat niet in het palette zit gaat op de laagst mogelijke waarde vóór
+het sampelen (`env.action_mask()`, toegepast in `ppo.py` en in
+`random_actions`). Zo blijft de netwerkvorm gelijk over alle tasks en blijft
+warm start één `load_state_dict` — een eigen actieruimte per task zou van
+elke overgang een migratie maken.
+
+**Het palette volgt uit de task zelf**, het staat niet apart ingesteld:
+`_task(weglaten=..., extra=...)` leidt het af. Verbreden kan dus alleen door
+`weglaten` te verbreden, en daarmee is het een echte as in plaats van een
+instelling die je kunt vergeten mee te veranderen. De invariant staat als test
+in `tests/test_palette.py`: de scripted agent mag geen enkele actie kiezen die
+het masker tegenhoudt — anders is de task onoplosbaar.
+
+**Wat het kost.** Je verliest een ontdekkingskanaal: die inserter-brug is
+geldig Factorio en creatiever dan het script. Vroeg sturen, later loslaten —
+dat is de ruil. En elke vloer moest opnieuw: een random agent die over de
+volle actieruimte gokt is geen vergelijkingspunt meer voor een gemaskeerde
+policy (F18).
+
+---
+
+## De tasks
 
 ### B.001 ✅
 
@@ -135,7 +176,8 @@ waar het vandaan komt.
 | **Assen** | component belt · er ontbreekt er één · vaste plek · vaste opzet · ertsketen |
 | **Juiste zetten** | 1 |
 | **Beurtenbudget** | 6 |
-| **Vloer & plafond** | gemeten, [F3](FINDINGS.md) en [F12](FINDINGS.md) |
+| **Palette** | belt |
+| **Vloer & plafond** | gemeten, [F18](FINDINGS.md) (met palette); [F3](FINDINGS.md)/[F12](FINDINGS.md) zijn de oude, ongemaskeerde cijfers |
 | **De vraag** | Leert het systeem überhaupt iets? Niets meer. |
 | **Status** | ✅ gehaald — 1,000 ± 0,000 over 3 seeds (F5.1). **Maar F11: het is een gememoriseerde coördinaat, geen zoekgedrag** |
 | **Code** | `tasks.b001`, sleutel `B.001` |
@@ -149,7 +191,7 @@ De scripted oplossing:
                           ^ dit gat moet gedicht
 ```
 
-Dit is de enige trede waar willekeurig bouwen af en toe per ongeluk scoort.
+Dit is de enige task waar willekeurig bouwen af en toe per ongeluk scoort.
 Dat is de bestaansreden: zonder variatie in de beloning is er geen gradient
 (F3, DEC-01 — vervallen, zie DEC-15).
 
@@ -165,15 +207,16 @@ Dat is de bestaansreden: zonder variatie in de beloning is er geen gradient
 | **Assen** | component belt · er ontbreekt er één · **plek varieert** · vaste opzet · ertsketen |
 | **Juiste zetten** | 1 |
 | **Beurtenbudget** | 6 |
-| **Vloer & plafond** | gemeten, [F12](FINDINGS.md) — de vloer blijft staan, dus B.002 is **zelfstandig leerbaar**: warm start van B.001 is geen voorwaarde |
+| **Palette** | belt |
+| **Vloer & plafond** | gemeten, [F18](FINDINGS.md) — de vloer blijft staan, dus B.002 is **zelfstandig leerbaar**: warm start van B.001 is geen voorwaarde, wel de interessante vergelijking |
 | **De vraag** | Is B.001 iets waard? Dit is de directe tegenproef op F11 |
 | **Status** | 🔨 gebouwd en gemeten, wacht op visuele goedkeuring |
 | **Code** | `tasks.b002`, sleutel `B.002` |
 | **Nakijken** | `python scripts/trace_episode.py --task B.002 --seed 0` (varieer de seed — het gat hoort te verspringen) |
 
-**Waarom dit de tweede trede is en niet een latere.** B.001 staat op
+**Waarom dit de tweede task is en niet een latere.** B.001 staat op
 "gehaald", maar F11 liet zien dat het model een coördinaat memoriseerde. Deze
-trede bepaalt of dat resultaat betekenis had. Er verandert precies één ding
+task bepaalt of dat resultaat betekenis had. Er verandert precies één ding
 ten opzichte van B.001 — waar het gat zit — dus een mislukking is
 ondubbelzinnig toe te wijzen.
 
@@ -182,7 +225,7 @@ ondubbelzinnig toe te wijzen.
 Gebouwd op 2026-08-06, vloer en plafond gemeten, wachten op training.
 Allemaal dezelfde ertsketen; wat verschilt staat in de tabel.
 
-| Trede | De agent plaatst | Opzet | Beurten |
+| Task | De agent plaatst | Opzet | Beurten |
 |---|---|---|---|
 | **B.003** | één belt, plek varieert | erts- én kistrij variëren | 6 |
 | **B.004** | **alle** belts | vast | 12 |
@@ -216,9 +259,9 @@ alleen erts · beide.
 > nergens aan. Ligt het erts op rij 8 en de kist op rij 7, dan zit er een
 > verticaal stuk belt in de startpositie dat er bij gelijke rijen niet is.
 > Dat is **geen tweede variabele maar een gevolg van de eerste**, en dat
-> geldt voor elke trede met een variabele opzet.
+> geldt voor elke task met een variabele opzet.
 >
-> "Eén variabele per trede" betekent hier dus één *vrijheidsgraad*, niet
+> "Eén variabele per task" betekent hier dus één *vrijheidsgraad*, niet
 > één tegel verschil. Wie dat verwart, verwacht bij B.008 een startpositie
 > die er in elke wereld hetzelfde uitziet op één drill na — en die bestaat
 > niet. Vastgelegd in `test_b008_de_keten_beweegt_mee_met_het_ertsveld`.
@@ -233,14 +276,14 @@ F11 en F12 niet meer met nieuwe metingen te vergelijken zijn.
 ### Verder dan B.013 💡
 
 Bewust nog niet gespecificeerd. Koen: eerst zien hoe vlot we tot B.013
-komen, dan pas beslissen of er extra elementen of tredes nodig zijn.
+komen, dan pas beslissen of er extra elementen of tasks nodig zijn.
 
 Wat er in elk geval nog ligt: de eindtrede van de ertsketen (alleen een
 ertsveld en een kist, de agent bouwt alles) en de hele plaatketen met de
 furnace. Twee dingen om dan in de gaten te houden:
 
 - **Bij "alles bouwen" is de random-vloer nul** (F3: 0 van 40 960 op de oude
-  t2). Zulke tredes zijn alleen leerbaar met warm start van de trede ervoor.
+  t2). Zulke tasks zijn alleen leerbaar met warm start van de task ervoor.
   Breekt er één, dan staat alles erboven stil.
 - **De furnace sleept een tweede ketensoort mee** (`target_item=PLATE`, twee
   inserters). Dat is geen extra component in dezelfde rij maar een aparte as.
@@ -257,7 +300,7 @@ ernaar.
 de scripted ketens zijn absoluut. Dat blokkeert niets tot fase 4, maar de
 gefactoriseerde actie-head (fase 2) is de voorwaarde om het later te kunnen.
 
-**2. Afwegingen.** Er is per trede precies één goede layout, dus geen keuze
+**2. Afwegingen.** Er is per task precies één goede layout, dus geen keuze
 tussen sneller, goedkoper of compacter. "Minder belts is beter" is de
 bedoeling van Koen, maar telt voorlopig alleen als **rapportagemetriek** en
 niet als beloning: een zuinigheidsstraf drukt exploratie precies waar die
@@ -265,7 +308,7 @@ nodig is. F5.2 laat zien hoe dat had kunnen misgaan — seed 2 vond de tweede
 drill pas doordat zijn entropy opliep, dus doordat hij bleef rondkijken.
 
 **3. Bouwkosten en slopen.** Bouwen is gratis en niets kan weg (N17, V2,
-V10). Eén misplaatsing blokkeert een cel permanent, wat de latere tredes
+V10). Eén misplaatsing blokkeert een cel permanent, wat de latere tasks
 zwaarder maakt dan Factorio zou zijn.
 
 ---
@@ -273,7 +316,7 @@ zwaarder maakt dan Factorio zou zijn.
 ## Hoe een leersessie eruitziet
 
 ```powershell
-# de trede visueel nakijken vóór er getraind wordt
+# de task visueel nakijken vóór er getraind wordt
 python scripts/trace_episode.py --task B.001 --alle-stappen
 
 # de run zelf -- minstens 3 seeds, anders is het een anekdote

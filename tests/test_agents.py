@@ -21,7 +21,7 @@ def _run(name, n_envs=8, seed=0):
 
 
 @pytest.mark.parametrize("name", CURRICULUM)
-def test_scripted_lost_elke_curriculumtaak_op(name):
+def test_scripted_lost_elke_curriculum_task_op(name):
     _, info = _run(name)
     assert (info["produced"] > 0).all(), (
         f"{name}: scripted agent hoort in elke env te scoren, kreeg "
@@ -30,7 +30,7 @@ def test_scripted_lost_elke_curriculumtaak_op(name):
 
 @pytest.mark.parametrize("name", CURRICULUM)
 def test_scripted_plaatst_niets_illegaals(name):
-    """Een illegale plaatsing betekent dat het plan botst met wat de taak al
+    """Een illegale plaatsing betekent dat het plan botst met wat de task al
     had voorgebouwd -- dan klopt de bovengrens niet meer."""
     env = make(name, Config(n_envs=4, height=12, width=12,
                             ore_patch=ORE_PATCH, seed=0))
@@ -42,8 +42,8 @@ def test_scripted_plaatst_niets_illegaals(name):
 
 
 def test_scripted_past_binnen_het_bouwbudget():
-    """Elke trede moet met het gegeven aantal bouwstappen te halen zijn. Is
-    dat niet zo, dan is de trede onoplosbaar en meet je met trainen niets.
+    """Elke task moet met het gegeven aantal bouwstappen te halen zijn. Is
+    dat niet zo, dan is de task onoplosbaar en meet je met trainen niets.
 
     Bij een variabele ketenlengte is dat niet uit het hoofd na te rekenen —
     daarom de max over de werelden en niet één voorbeeld."""

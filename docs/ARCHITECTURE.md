@@ -37,6 +37,56 @@ Per cel houden we bij: entiteitstype, richting, het item dát op de cel ligt
 Chests zijn géén cel-inventory maar een globale teller per env:
 `chest[(N, N_ITEM)]` telt totaal afgeleverd.
 
+### Groottes — een entiteit beslaat meer dan één cel
+
+Sinds 2026-08-07 (DEC-17). Daarvóór was alles 1×1, en dat week zichtbaar af
+van het spel: een mining drill beslaat er negen.
+
+| Entiteit | Grootte |
+|---|---|
+| Electric mining drill | **3×3** |
+| Assembling machine 1 | **3×3** |
+| Stone furnace | **2×2** |
+| Belt, inserter, chest | 1×1 |
+
+**Het anker houdt dat bij elkaar.** Eén array erbij: `anker (N,H,W) int32` —
+per cel de platte index van de linkerbovenhoek van de entiteit die er staat,
+of −1 als de cel leeg is. Daaruit volgt de rest:
+
+- `ent` en `dirn` staan op **alle** tegels van de footprint, zodat
+  bezettingscontrole en observatie geen uitzonderingen kennen
+- `timer`, `buf_in` en `buf_out` staan **alleen op de ankercel** — anders zou
+  een 3×3-drill negen keer produceren
+- machinelogica draait op het masker `anker == eigen index`, dus nog steeds
+  volledig vectorieel: geen loop over N, geen loop over footprints
+- een inserter die tegen een footprint-tegel staat, verwijst via `anker` door
+  naar de buffers. Gevolg: een 2×2-furnace is vanaf **elke zijde** te
+  bedienen, net als in het spel
+
+**Eén conventie: het anker is de linkerbovenhoek.** Een middenpunt bestaat
+niet voor een 2×2, en twee conventies naast elkaar is een bug die op je wacht.
+
+### De uitvoertegel
+
+Een drill duwt niet meer "op de cel voor zich" maar op het **midden van één
+zijde**, en zijn richting bepaalt welke zijde. Bij anker `(y,x)` en grootte
+`(h,w)`:
+
+```
+noord -> (y-1,     x+w//2)      zuid -> (y+h,     x+w//2)
+oost  -> (y+h//2,  x+w  )       west -> (y+h//2,  x-1   )
+```
+
+Voor 1×1 valt dat terug op precies het oude gedrag — dat was het criterium,
+niet toeval: met alle groottes op 1×1 hoort de simulator zich bit-identiek te
+gedragen aan de versie ervoor. Die test staat in `tests/test_sim.py` en is de
+enige manier om "de wereld is veranderd" te scheiden van "de implementatie is
+stuk". Wijst de uitvoertegel buiten het bord, dan levert de drill niets.
+
+De agent **ziet** die tegel: het is het 19e observatiekanaal. Zonder dat zou
+hij anker + richting + grootte + de zijde-middenformule zelf moeten afleiden,
+en dat is niet de vaardigheid die we willen meten.
+
 ### `front` / `back`
 
 `_refresh_targets()` berekent per cel de platte index van de cel vóór en
@@ -132,6 +182,19 @@ Nog steeds groot voor één softmax. De bekende volgende stap blijft een
 **gefactoriseerde head**: aparte outputs voor cel, type en richting.
 Zie [`ROADMAP.md`](ROADMAP.md) fase 2.
 
+#### Het palette (masker)
+
+Sinds 2026-08-07 deelt elke task alleen de entiteitstypes uit die hij zelf
+weglaat: `env.action_mask()` geeft `(n_actions,)` bool, en alles daarbuiten
+gaat op `finfo.min` vóór het sampelen — in `ppo.py`, in `evaluate()` en in
+`random_actions()`.
+
+Bewust een **masker en geen kleinere actieruimte**: de netwerkvorm blijft dan
+gelijk over de hele ladder, dus warm start blijft één `load_state_dict`. Het
+palette volgt uit de task (`tasks._task`), niet uit een aparte instelling.
+Waarom het er is: [`CURRICULUM.md`](CURRICULUM.md) §Het palette en F17.1/F18 in
+[`FINDINGS.md`](FINDINGS.md).
+
 ### Reward
 
 - +1 per geproduceerd doel-item in de chest sinds de vorige stap
@@ -146,23 +209,54 @@ eind af komt nog kan produceren.
 
 ### Placement-regels
 
-Een plaatsing is legaal als de cel leeg is, en — voor drills — als er erts
-onder ligt. Alle andere entiteiten mogen overal, ook op erts. Er is geen
+Een plaatsing is legaal als **de hele footprint** binnen het bord valt en leeg
+is. Voor een drill geldt daarbovenop: minstens één **hoektegel** van de 3×3
+ligt op erts. Alle andere entiteiten mogen overal, ook op erts. Er is geen
 kosten- of inventarismodel: bouwen is gratis.
+
+Het spel is hier ruimer — daar volstaat erts ergens in het 5×5-mijngebied van
+de drill. Dat nemen we bewust niet over: strenger dan het spel is de veilige
+kant (DEC-14), en het scheelt exploratieruimte.
+
+Twee gevolgen die je bij het lezen van `illegal_rate` moet weten:
+
+- een 3×3 kan niet verankeren op de laatste twee rijen of kolommen — van de
+  144 cellen blijven er 100 over voor een 3×3 en 121 voor een 2×2
+- op een 2×2-ertsveld heeft een 3×3-drill **12** legale ankerposities
+
+Een deel van de actieruimte is daarmee permanent illegaal. Dat is geen bug;
+het is de prijs van "één actie plaatst de hele entiteit", zoals in het spel.
+
+---
+
+## 4b. Formaatgeschiedenis
+
+Verandert de actieruimte of het aantal observatiekanalen, dan past een ouder
+checkpoint niet meer op het netwerk. Wat er wanneer veranderde:
+
+| Versie | Acties (12×12) | Obs-kanalen | Wat er gebeurde |
+|---|---|---|---|
+| v1 | 3457 | 17 | eerste opzet |
+| v2 (2026-08-06) | **2162** | **18** | richting weg bij furnace/assembler/chest (die deed mechanisch niets, 1296 duplicaten), klaar-actie erbij, beurtnummer-kanaal erbij |
+| v3 (2026-08-07) | 2162 | **19** | multi-tile entiteiten; uitvoertegel-kanaal erbij |
+
+v1 → v2 heeft een omzetting in [`train/migrate.py`](../factosim/train/migrate.py);
+v2 → v3 laat het nieuwe kanaal op nul beginnen. Het **palette** (§Actie)
+verandert de vorm níét — dat is precies waarom het een masker is.
 
 ---
 
 ## 5. Curriculum (`tasks.py`)
 
-Elke trede bouwt een deel voor en laat de agent de rest afmaken, en voegt
+Elke task bouwt een deel voor en laat de agent de rest afmaken, en voegt
 precies één ding toe ten opzichte van de vorige.
 
-**Welke tredes er zijn en wat ze vragen staat in
+**Welke tasks er zijn en wat ze vragen staat in
 [`CURRICULUM.md`](CURRICULUM.md)** — hier niet, want dan staat het op twee
 plekken en loopt het uiteen. Dit hoofdstuk gaat alleen over het mechanisme:
 
 - `Task` is een `FactoEnv` met een `prebuild`-functie die na elke `reset()`
-  draait. Een trede is dus niet meer dan "welke cellen staan er al".
+  draait. Een task is dus niet meer dan "welke cellen staan er al".
 - Die prebuild mag per wereld verschillen en per episode opnieuw trekken —
   dat is hoe variatie erin komt (`b002` trekt een willekeurige ontbrekende
   belttegel). Let op: dan is `reset()` **niet idempotent**, en code die

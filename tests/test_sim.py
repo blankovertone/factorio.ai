@@ -141,7 +141,7 @@ def test_inserter_pakt_wel_uit_een_furnace():
 @pytest.mark.parametrize("ins,d", [((1, 2), 0), ((4, 2), 2),
                                    ((2, 4), 1), ((3, 1), 3)])
 def test_inserter_bedient_een_2x2_furnace_vanaf_elke_zijde(ins, d):
-    """S27/S39: de buffers staan op het anker, maar de inserter staat tegen
+    """de buffers staan op het anker, maar de inserter staat tegen
     een willekeurige footprint-tegel aan. Zonder de doorverwijzing via
     `anker` werkt alleen de zijde waar het anker toevallig ligt.
 
@@ -182,7 +182,7 @@ def test_belt_keten_schuift_hele_rij_op():
 
 def test_drill_alleen_op_erts():
     """De drill is 3x3 en verankert linksboven; minstens één HOEK moet op
-    erts liggen (SPEC-MULTITILE S19)."""
+    erts liggen."""
     sim = make_sim(h=9, w=9, ore_patch=(2, 1, 1, 1))
     assert place1(sim, 2, 1, DRILL)[0], "hoek op erts moet mogen"
     assert not place1(sim, 5, 5, DRILL)[0], "geen enkele hoek op erts mag niet"
@@ -197,15 +197,15 @@ def test_drill_mag_met_elke_hoek_op_erts_staan():
 
 
 def test_drill_past_niet_meer_bij_de_rand():
-    """Een 3x3 kan niet met zijn anker op de laatste twee rijen of kolommen
-    (S21). Dat maakt een deel van de actieruimte permanent illegaal."""
+    """Een 3x3 kan niet verankeren op de laatste twee rijen of kolommen.
+    Dat maakt een deel van de actieruimte permanent illegaal."""
     sim = make_sim(h=6, w=6, ore_patch=(4, 4, 2, 2))
     assert not place1(sim, 4, 4, DRILL)[0], "footprint valt van het bord"
     assert sim.ent[0, 4, 4] == EMPTY
 
 
 def test_drill_bezet_negen_cellen_maar_produceert_een_keer():
-    """S36: negen cellen, één anker, één productielijn."""
+    """negen cellen, één anker, één productielijn."""
     sim = make_sim(h=9, w=9, ore_patch=(2, 1, 1, 1))
     place1(sim, 2, 1, DRILL, 1)
     blok = sim.ent[0, 2:5, 1:4]
@@ -222,7 +222,7 @@ def test_drill_bezet_negen_cellen_maar_produceert_een_keer():
 
 
 def test_overlappende_plaatsing_wordt_geweigerd():
-    """S37 -- ook als alleen een hoek overlapt."""
+    """ook als alleen een hoek overlapt."""
     sim = make_sim(h=9, w=9, ore_patch=(2, 1, 2, 2))
     assert place1(sim, 2, 1, DRILL, 1)[0]          # rijen 2-4, kolommen 1-3
     assert not place1(sim, 4, 3, DRILL, 1)[0], "hoekoverlap op (4,3)"
@@ -270,7 +270,7 @@ def test_machine_stopt_bij_volle_outputbuffer():
 
 
 def test_drill_duwt_op_het_midden_van_een_zijde():
-    """S22/S38: de uitvoertegel is het midden van één zijde van de 3x3, niet
+    """de uitvoertegel is het midden van één zijde van de 3x3, niet
     de cel voor het anker. Anker (2,1) naar het oosten geeft (3,4)."""
     sim = make_sim(h=9, w=9, ore_patch=(2, 1, 1, 1))
     place1(sim, 2, 1, DRILL, 1)
@@ -470,7 +470,7 @@ def test_demo_keten_levert_24_platen():
 
     Geschiedenis: 35 tot 2026-08-06, toen 23 door het ijken van de timings
     (SPELREGELS.md N5/N6), nu 24 doordat entiteiten echte groottes kregen
-    (SPEC-MULTITILE). De keten is korter geworden -- drie belts in plaats van
+    (ARCHITECTURE §2). De keten is korter geworden -- drie belts in plaats van
     vijf, want de 3x3-drill en de 2x2-furnace nemen zelf ruimte in.
 
     De layout komt uit `tasks.plaatketen()` en staat hier niet nog een keer:
@@ -486,13 +486,13 @@ def test_demo_keten_levert_24_platen():
 
 
 def test_met_alle_groottes_op_1x1_gedraagt_de_sim_zich_als_vroeger(monkeypatch):
-    """**De belangrijkste test van de multitile-wijziging** (S35).
+    """**De belangrijkste test van de multitile-wijziging**.
 
     Zet je alle footprints terug op 1x1, dan moet de simulator exact doen wat
     hij vóór 2026-08-07 deed: dezelfde keten, dezelfde 23 platen (F1 van toen).
 
     Waarom dit ertoe doet: zonder deze test is elke afwijking dubbelzinnig.
-    Levert een trede ineens andere cijfers, dan is de vraag "is de wereld
+    Levert een task ineens andere cijfers, dan is de vraag "is de wereld
     veranderd of is het ankerwerk stuk?". Deze test beantwoordt die vraag.
     """
     monkeypatch.setattr("factosim.sim.GROOTTE_H", np.ones(7, np.int32))
@@ -512,7 +512,7 @@ def test_met_alle_groottes_op_1x1_gedraagt_de_sim_zich_als_vroeger(monkeypatch):
 
 
 def test_uitvoertegel_valt_bij_1x1_samen_met_de_cel_ervoor(monkeypatch):
-    """S24: de zijde-middenformule moet bij 1x1 hetzelfde geven als `front`.
+    """de zijde-middenformule moet bij 1x1 hetzelfde geven als `front`.
     Doet hij dat niet, dan is de formule zelf verkeerd afgeleid."""
     monkeypatch.setattr("factosim.sim.GROOTTE_H", np.ones(7, np.int32))
     monkeypatch.setattr("factosim.sim.GROOTTE_W", np.ones(7, np.int32))
@@ -526,7 +526,7 @@ def test_uitvoertegel_valt_bij_1x1_samen_met_de_cel_ervoor(monkeypatch):
 
 
 def test_plaatketen_past_precies_op_twaalf_kolommen():
-    """S30: 12x12 blijft, en dat is krap voor de plaatketen. Loopt hij ooit
+    """12x12 blijft, en dat is krap voor de plaatketen. Loopt hij ooit
     van het bord, dan hoort dat hier te knallen en niet in een training."""
     from factosim.tasks import plaatketen
     kolommen = [x + int(GROOTTE_W[ent]) - 1 for (_, x, ent, _) in plaatketen()]

@@ -67,7 +67,7 @@ net zo goed hyperparameters.
 Ga **niet** eerst aan de learning rate zitten. Loop dit af:
 
 1. **Is de reward niet-nul voor random?** Zo niet: geen gradient, geen
-   hyperparameter helpt. Terug naar een makkelijkere taak. Zie F3.
+   hyperparameter helpt. Terug naar een makkelijkere task. Zie F3.
 2. **Kan een mens het?** Bouw de oplossing handmatig met `sim.place()` en
    render. Geen reward → de env is stuk, niet de agent. (Voor t1 ligt dit
    al vast in `tests/test_env.py::test_t1_wordt_opgelost_door_het_gat_te_dichten`.)
@@ -97,7 +97,7 @@ herhalen.
 
 ## Projectspecifieke valkuilen
 
-- **Curriculum-transfer:** verandert de actieruimte tussen taken van vorm,
+- **Curriculum-transfer:** verandert de actieruimte tussen tasks van vorm,
   dan kun je de action-head niet laden. Sla encoder en head apart op.
 - **Grid-grootte:** `n_actions` hangt van H×W af. Een checkpoint van 12×12
   past niet op 16×16 zonder gefactoriseerde head.

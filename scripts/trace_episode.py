@@ -40,20 +40,25 @@ class CheckpointAgent:
 
     def __init__(self, env, pad, greedy=True):
         import torch
-        from factosim.train.ppo import ActorCritic
+        from factosim.train.ppo import ActorCritic, apply_mask
 
         self.torch = torch
         self.greedy = greedy
+        self._apply_mask = apply_mask
         ckpt = torch.load(pad, map_location="cpu", weights_only=False)
         self.net = ActorCritic(env.n_channels, env.n_actions,
                                env.cfg.height, env.cfg.width)
         self.net.load_state_dict(ckpt["model"])
         self.net.eval()
+        # Dezelfde beperking als tijdens de training, anders laat de trace
+        # gedrag zien dat de policy nooit gehad heeft.
+        self.mask = torch.as_tensor(env.action_mask())
 
     def act(self, obs):
         torch = self.torch
         with torch.no_grad():
             logits, _ = self.net(torch.as_tensor(obs))
+            logits = self._apply_mask(logits, self.mask)
             if self.greedy:
                 return logits.argmax(-1).numpy()
             probs = torch.distributions.Categorical(logits=logits)
@@ -146,11 +151,11 @@ def main():
                 f"--seed, meer --n-envs, of --kies willekeurig.")
         print(f"getoond: wereld {wereld} van {n_envs}\n")
 
-    tr = episode_trace(env, agent, n=wereld, taak=args.task,
+    tr = episode_trace(env, agent, n=wereld, task=args.task,
                        agent_naam=agent_naam)
 
     # ------------------------------------------------------------- terminal
-    print(f"taak {args.task}   agent {agent_naam}   seed {args.seed}")
+    print(f"task {args.task}   agent {agent_naam}   seed {args.seed}")
     print(f"doel-item: {tr['doel_item']}   {tr['erts_tekst']}")
     print(f"{tr['build_steps']} bouwbeurten van {tr['ticks_per_step']} ticks, "
           f"daarna {tr['settle_ticks']} ticks nadraaien")
@@ -166,7 +171,7 @@ def main():
                                             seed=args.seed))
     start_env.reset()
     print(render_grid(start_env.sim, 0,
-                      kop="STARTPOSITIE (voorgebouwd door de taak)"))
+                      kop="STARTPOSITIE (voorgebouwd door de task)"))
     print()
 
     for s in tr["stappen"][1:]:
@@ -203,7 +208,7 @@ def main():
 def _herspeel_en_toon(args, agent, tr):
     """Elke bouwstap als schaakbord, rechtstreeks uit de trace.
 
-    Herspeelde vroeger de episode in een verse env. Dat gaf bij een taak met
+    Herspeelde vroeger de episode in een verse env. Dat gaf bij een task met
     variatie een ANDERE wereld dan die in de trace stond -- twee plaatjes die
     elk op zichzelf klopten maar niet bij elkaar hoorden.
     """

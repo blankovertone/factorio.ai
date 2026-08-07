@@ -1,6 +1,6 @@
 """Random policy -- de vloer waar elke geleerde policy overheen moet.
 
-Zie docs/FINDINGS.md F3 voor wat deze agent scoort per curriculum-taak.
+Zie docs/FINDINGS.md F3 voor wat deze agent scoort per curriculum-task.
 Belangrijk: op t3 en t4 is dat exact nul, en dat is geen tegenvaller maar
 het resultaat dat de hele curriculum-volgorde bepaalt.
 """

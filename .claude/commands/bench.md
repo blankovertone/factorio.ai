@@ -10,7 +10,7 @@ eerste die faalt:
 python scripts/demo.py         # verwacht: chest={2: 35} na 1200 ticks
 python -m pytest -q            # 39 tests, moeten allemaal groen zijn
 python -m factosim.bench       # doorvoer + vloer-baseline
-python scripts/baselines.py    # random baseline per curriculum-taak
+python scripts/baselines.py    # random baseline per curriculum-task
 ```
 
 (`python -m pytest`, niet `pytest` — de exe staat op deze machine niet op PATH.)

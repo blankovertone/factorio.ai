@@ -2,12 +2,12 @@
 
 De random agent geeft je de vloer (F3), maar zonder plafond weet je niet of
 `frac_nonzero = 0,04` een doorbraak is of een schim. Deze agent bouwt de
-keten die de taak vraagt, cel voor cel, en scoort per definitie 100 %.
+keten die de task vraagt, cel voor cel, en scoort per definitie 100 %.
 
-Ontwerp: niet een vast script per taak, maar één doellayout per doel-item.
+Ontwerp: niet een vast script per task, maar één doellayout per doel-item.
 De agent kijkt elke stap naar `sim.ent` en plaatst de eerste cel die nog niet
 klopt. Daardoor werkt dezelfde plan-definitie voor t1 (alleen een gat), t2
-(een stuk belt) en t4 (het hele ding) -- het verschil zit in wat de taak al
+(een stuk belt) en t4 (het hele ding) -- het verschil zit in wat de task al
 had voorgebouwd, niet in de agent.
 """
 
@@ -92,7 +92,7 @@ class ScriptedAgent:
     def _act_per_wereld(self):
         """Zelfde idee, maar elke wereld heeft zijn eigen doellayout.
 
-        Nodig zodra een trede de keten laat verspringen: dan is er geen
+        Nodig zodra een task de keten laat verspringen: dan is er geen
         gedeeld plan meer. De env houdt het doelplan bij als (N, K)-arrays
         met een `doel_geldig`-masker, want de keten is niet overal even lang.
         """

@@ -2,8 +2,115 @@
 
 Werklog per dag. Nieuwste bovenaan.
 
-**Gerelateerd:** [todo.md](todo.md) · [session_handoff.md](session_handoff.md) ·
+**Gerelateerd:** [todo.md](todo.md) ·
 [decisions.md](decisions.md)
+
+---
+
+## 2026-08-07 — Sessie 7: het palette
+
+### Work completed
+- **Het palette gebouwd** (DEC-16): elke task deelt alleen de entiteitstypes
+  uit die hij zelf uit de keten weglaat. Mechaniek is **action masking** —
+  `env.action_mask()`, toegepast in `ppo.py` (rollout én update), in
+  `evaluate()`, in `trace_episode.py` en in `random_actions()`. De policy
+  houdt zijn 2162 logits, dus de netwerkvorm blijft gelijk en warm start
+  blijft één `load_state_dict`
+- **Het palette volgt uit de task**, afgeleid uit `weglaten`/`extra` in
+  `tasks._step`. Een los in te stellen palette kan iemand vergeten mee te
+  verbreden, en dan is een task onoplosbaar zonder dat iets dat meldt
+- **De hele ladder opnieuw gemeten** met én zonder palette, uit dezelfde
+  random-stroom per task (`baselines.py --palette both`, nieuw)
+- Testsuite **177 → 216**, groen. De twee die ertoe doen: de scripted agent
+  mag op geen enkele task een geweigerde actie kiezen, en zonder palette is de
+  random-trekking bit-identiek aan die van vóór vandaag — anders was F13/F15
+  niet meer te reproduceren
+- Het palette gaat mee in `config.json` van een run
+- **Terminologie gelijkgetrokken tussen code en tekst.** "trede" heet nu
+  overal `task` — de code zei dat al (`tasks.py`, `class Task`, `--task`).
+  Bewust niet `step`: dat woord is bezet door `build_steps`, `env-steps`,
+  `sim.step()`. "palet" → `palette`, "masker" → `action_mask()`. Regel plus
+  woordenlijst in `.claude/rules/code-style.md` §Taal
+
+- **Checkpoints naar de share.** `default_ckpt_root()` wijst nu naar
+  `\\192.168.0.175\home\sim_telemetry_data\factosim\checkpoints` in plaats
+  van `%LOCALAPPDATA%`. Reden: een checkpoint bestond alleen op de machine
+  die hem trainde, en het curriculum vraagt juist dat B.002 warm start vanaf
+  B.001 — die twee hoeven niet dezelfde machine te zijn. `--ckpt-out` blijft
+  de ontsnapping buiten het netwerk, en `checkpoint.txt` in de runmap wijst
+  ongewijzigd naar het bestand. Getest: run schrijft 76,1 MB naar de share,
+  en een warm start van B.002 vanaf dat checkpoint werkt
+
+### Environment & installations
+Geen installaties. Gedraaid op de trainings-PC (`.venv`, torch 2.13.0+cu130).
+Nieuw in gebruik: de share `\\192.168.0.175\home\sim_telemetry_data` voor
+checkpoints — bereikbaar en schrijfbaar geverifieerd.
+
+### Meetresultaten
+**F18** en **F18.1** in [`docs/FINDINGS.md`](../docs/FINDINGS.md).
+
+Het zwaarste cijfer: **de negen één-zet-tasks krijgen een 1,9× tot 14,7×
+hogere vloer, de vier nul-tasks bewegen niet.** B.004 en B.005 blijven exact
+nul over 20 480 potjes, B.012 en B.013 blijven op 1 à 4 treffers. Het palette
+helpt precies de tasks die al leerbaar waren — warm start blijft de enige
+route naar de andere vier.
+
+Tweede cijfer, uit een smoke run (één seed, geen leerclaim): met het palette
+legt de policy een **belt** op (7,5) en haalt 26 erts, waar hij gisteren een
+inserter neerzette (F17.1).
+
+### Decisions made
+- **DEC-16** — het palette, als masker en niet als kleinere actieruimte
+
+### Blockers / issues
+- **`illegal_rate` blijft 0,34–0,43.** De policy herhaalt zijn zet zodra de
+  belt ligt in plaats van `klaar` te zeggen. Het palette doet daar niets aan
+  (F18.1); dat is een reward-experiment
+- **Oude checkpoints zijn zonder masker getraind.** F5, F11 en F17 zijn
+  daarmee geen directe vergelijking meer met wat er nu gemeten wordt
+- **De multi-tile-beslissing van sessie 6 heeft nog steeds geen DEC.** Het
+  nummer 16 is vandaag naar het palette gegaan; multi-tile wordt DEC-17
+- B.008 (0,73 % → nu 1,96 %) blijft onverklaard uit F15 — thema C
+
+### Next steps
+- [ ] B.001 opnieuw meten mét palette, 3 seeds — dat is het nieuwe SC1-cijfer
+- [ ] Daarna B.002, warm gestart vanaf B.001
+- [ ] De ongemaskeerde vloer van B.001 uitsplitsen naar scorend type (toetst
+      waarom de winst 1,9× is en geen 3,7×)
+
+---
+
+## 2026-08-07 — Sessie 6: entiteiten krijgen echte groottes
+
+*Achteraf genoteerd op 2026-08-07; details staan in
+[`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) §2 en DEC-17.*
+
+### Work completed
+- **Multi-tile entiteiten**: drill 3×3, furnace 2×2, assembler 3×3.
+  Uitvoertegel = midden van één zijde. Q10 daarmee beantwoord
+- Uitvoertegel als **19e observatiekanaal** — de agent hoeft anker +
+  richting + grootte + de zijde-middenformule niet zelf af te leiden
+- **Warm start**: `--init`, `init_state`, `laad_warm_start()` — de blocker
+  van sessie 5
+- Parallelle laddermeting (5,8×, F16), sprites + rotatie in de viewer,
+  `--kies mislukt` in `trace_episode.py`, gewichten los van administratie met
+  timestamp in de mapnaam (Q12)
+- Spec eerst uitgeschreven en door Koen goedgekeurd, dán gebouwd. Zijn drie
+  beslissingen: ertsveld blijft 2×2 · de agent ziet de uitvoertegel · furnace
+  en assembler gaan in dezelfde stap mee
+- Testsuite 154 → 177. Ankertest: alle groottes terug op 1×1 geeft exact de
+  oude simulator terug
+- torch 2.13.0+cpu en matplotlib in `.venv-werk` — de laptop kan nu ook
+  trainen en plotten
+
+### Meetresultaten
+F15 (de ladder blijft staan), F16 (parallelisme), F17.1/17.2/17.3 (de smoke
+run) in [`docs/FINDINGS.md`](../docs/FINDINGS.md). F1 staat nu op 24 platen.
+
+### Blockers / issues
+- Documentatie liep achter: `ARCHITECTURE.md` §Entiteiten en `SPELREGELS.md`
+  (R0, R6, R8, R33, R34) zijn nog niet bijgewerkt, en de multi-tile-beslissing
+  heeft nog geen DEC-nummer (wordt DEC-17)
 
 ---
 
@@ -18,7 +125,7 @@ Werklog per dag. Nieuwste bovenaan.
   *"leg een belt op (7,5)"* geleerd, geen zoekgedrag. Met het gat elders
   scoort hij 0,0000 op alle drie de seeds, ónder de random vloer.
   `scripts/q9_gap.py` erbij
-- **Curriculum herbouwd als B-ladder** (DEC-15): één component per trede,
+- **Curriculum herbouwd als B-ladder** (DEC-15): één component per task,
   vast en variabel als aparte assen. B.001 t/m B.013 gebouwd, met vloer en
   plafond gemeten. Namen zonder beschrijving — die staat alleen in
   `docs/CURRICULUM.md`
@@ -26,9 +133,9 @@ Werklog per dag. Nieuwste bovenaan.
   de kistrij → horizontaal. Vectorieel, geen loop over N. Met gelijke rijen
   komt er bit-identiek de oude layout uit, en dat is getest — anders zijn de
   bestaande metingen niet meer vergelijkbaar
-- **`ScriptedAgent` volgt nu het doelplan van de trede zelf** in plaats van
+- **`ScriptedAgent` volgt nu het doelplan van de task zelf** in plaats van
   een hardgecodeerde keten, zodat er geen tweede kopie van de layout bestaat
-- **`scripts/traces_ladder.py`** — traces per trede plus een index op
+- **`scripts/traces_ladder.py`** — traces per task plus een index op
   `experiments/traces/index.html`; alle cijfers daarin uit de env afgeleid
 - **Opgeruimd:** t2/t3/t4 weg, `t1_gap` → `b001`, 487 MB aan checkpoints
   (smoke-run + v1) verwijderd, 22 bestanden met verwijzingen bijgewerkt
@@ -43,7 +150,7 @@ de vloer is minder precies dan we hem opschreven), **F13** (de vloer valt van
 een klif bij meer dan één zet), **F14** (0,8 van 20 cores, runtimes per
 commando) — alle in [`docs/FINDINGS.md`](../docs/FINDINGS.md).
 
-Het zwaarste cijfer: **vier van de dertien tredes hebben een random vloer van
+Het zwaarste cijfer: **vier van de dertien tasks hebben een random vloer van
 exact nul**. Die zijn zonder warm start onleerbaar, ongeacht hyperparameters.
 
 ### Decisions made
@@ -52,7 +159,7 @@ exact nul**. Die zijn zonder warm start onleerbaar, ongeacht hyperparameters.
 - **N18** in SPELREGELS — een inserter kan in de sim niet op de grond leggen,
   dus Koens inserter-ketting bestaat hier niet. Strenger dan het spel, dus
   toegestaan onder DEC-14
-- Naamgeving: `B.001` voor tredes, `E.001` voor losse experimenten. Een
+- Naamgeving: `B.001` voor tasks, `E.001` voor losse experimenten. Een
   nummer ligt vast zodra er een meting aan hangt
 
 ### Blockers / issues
@@ -67,9 +174,9 @@ exact nul**. Die zijn zonder warm start onleerbaar, ongeacht hyperparameters.
 
 ### Next steps
 - [ ] Warm start (`--init`) — voorwaarde voor alles
-- [ ] Parallelisme: tredes in aparte processen
-- [ ] Grafisch overzicht met resultaten per trede
-- [ ] De 13 tredes op realisme controleren, dan pas trainen
+- [ ] Parallelisme: tasks in aparte processen
+- [ ] Grafisch overzicht met resultaten per task
+- [ ] De 13 tasks op realisme controleren, dan pas trainen
 
 ---
 
@@ -146,7 +253,7 @@ niet en is terecht weg — maar t2 heeft nu geen eigen gradient meer.
   `metrics.csv`, met per metriek "wat je wil zien". Geschreven omdat de
   cijfers wel gemeten maar niet leesbaar waren voor wie er niet dagelijks
   in zit
-- **`docs/CURRICULUM.md`** — de ladder t1→t4 uitgeschreven: wat elke taak
+- **`docs/CURRICULUM.md`** — de ladder t1→t4 uitgeschreven: wat elke task
   voorbouwt, wat de agent moet doen, hoeveel juiste zetten, en langs welke
   assen het moeilijker wordt. Met een statustabel om per run bij te werken
 - **`scripts/plot_run.py`** — curves uit `metrics.csv`, met een berekende
@@ -177,7 +284,7 @@ vragen erbij (Q9–Q12).
   `config.json`, `metrics.csv`, `curves.png` en de run-README van de
   SC1-run bestaan alleen op de trainings-PC
 - **Runmappen kunnen elkaar overschrijven** — `train.py:142` gebruikt
-  `<datum>-<taak>` zonder tijd
+  `<datum>-<task>` zonder tijd
 - `illegal_rate` loopt op naar 0,26–0,66; de boete weegt niet op tegen de
   beloning. Onschadelijk op t1, risico vanaf t2
 
@@ -289,7 +396,7 @@ niet zelf pushen (geen key daar).
   `docs/ARCHITECTURE.md`, `docs/FINDINGS.md`, `docs/ROADMAP.md`,
   `docs/FACTORIO-DATA.md` (DEC-04)
 - **Testsuite geschreven en groen: 39 tests** (23 op `sim.py`, 16 op
-  `env.py` + taken). Geen bugs gevonden — het bestaande gedrag is nu
+  `env.py` + tasks). Geen bugs gevonden — het bestaande gedrag is nu
   vastgelegd, inclusief twee dingen die eerder aannames waren: de
   deterministische tiebreak bij samenvloeiende belts (laagste bron-index
   wint) en dat t1 daadwerkelijk oplosbaar is met één belt op (7,5)
@@ -312,7 +419,7 @@ Geen CUDA. Dit is relevant voor Q1.
 
 ### Meetresultaten
 Doorvoer 0,20–0,28 M env-ticks/s (vlak van 256 tot 4096 envs) — zie F2 in
-[`docs/FINDINGS.md`](../docs/FINDINGS.md). Baselines per taak: F3.
+[`docs/FINDINGS.md`](../docs/FINDINGS.md). Baselines per task: F3.
 Testsuite: F4.
 
 ### Decisions made

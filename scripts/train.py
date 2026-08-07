@@ -1,4 +1,4 @@
-"""PPO trainen op een curriculumtaak.
+"""PPO trainen op een curriculum-task.
 
 Draai:
     python scripts/train.py --task B.001 --seeds 0 1 2 --total-steps 2000000
@@ -55,6 +55,15 @@ def build_env(task, n_envs, seed):
                              ore_patch=ORE_PATCH, seed=seed))
 
 
+def _palette_info(env):
+    """Welke stukken deze task uitdeelt, leesbaar, voor in `config.json`."""
+    from factosim.explain import ENT_NAAM
+    return {"types": (None if env.palette is None
+                      else sorted(ENT_NAAM[e] for e in env.palette)),
+            "build_actions": int(len(env.build_actions())),
+            "n_actions": int(env.n_actions)}
+
+
 def baselines(task, n_envs, seed, device, episodes=8):
     """Vloer en plafond, met dezelfde evaluatiefunctie als de policy zelf."""
     env = build_env(task, n_envs, seed)
@@ -64,22 +73,31 @@ def baselines(task, n_envs, seed, device, episodes=8):
     return {"random": rnd, "scripted": scr}
 
 
+CKPT_SHARE = Path(r"\\192.168.0.175\home\sim_telemetry_data\factosim\checkpoints")
+
+
 def default_ckpt_root():
-    """Waar de gewichten standaard landen: buiten OneDrive én buiten git.
+    """Waar de gewichten standaard landen: op de share, buiten OneDrive en git.
 
     Een checkpoint is ~76 MB en er zijn er drie per run. Die horen niet in de
     cloud te synchroniseren en al helemaal niet in de geschiedenis. De
     administratie eromheen -- `config.json`, `metrics.csv`, de README -- is
-    een paar kB en reist juist wél mee, zodat een resultaat op de andere
-    machine terug te vinden is (Q12).
+    een paar kB en reist juist wél mee via git (Q12).
+
+    Stond tot 2026-08-07 in `%LOCALAPPDATA%`, en dan bestonden de gewichten
+    van een run maar op één machine. Op de share kan de andere machine een
+    warm start doen vanaf een checkpoint dat hij niet zelf getraind heeft --
+    en dat is precies wat het curriculum vraagt.
+
+    `checkpoint.txt` in de runmap wijst naar het bestand, waar het ook staat;
+    daar verandert niets aan. Buiten het netwerk gebruik je `--ckpt-out`.
 
     Kwijtraken van gewichten kost rekentijd, geen kennis: `config.json`
     bevat de seed, de hyperparameters en de commit-hash. Bit-identiek
     reproduceren doet het niet -- op de GPU is torch standaard niet
     deterministisch -- maar hertrainen kan altijd.
     """
-    basis = os.environ.get("LOCALAPPDATA") or Path.home() / ".cache"
-    return Path(basis) / "factosim" / "checkpoints"
+    return CKPT_SHARE
 
 
 def laad_init(pad, seed):
@@ -87,7 +105,7 @@ def laad_init(pad, seed):
 
     `pad` mag naar één checkpoint wijzen, of naar een runmap -- dan pakt hij
     `seed<n>/checkpoint.pt` van dezelfde seed. Zo blijft
-    `--init experiments/runs/<vorige-trede>` genoeg voor drie seeds.
+    `--init experiments/runs/<vorige-task>` genoeg voor drie seeds.
     """
     p = Path(pad)
     if p.is_dir():
@@ -108,7 +126,7 @@ def laad_init(pad, seed):
         raise SystemExit(f"--init: {p} bestaat niet")
 
     ckpt = torch.load(p, map_location="cpu", weights_only=False)
-    return ckpt["model"], {"pad": str(p), "taak": ckpt.get("task"),
+    return ckpt["model"], {"pad": str(p), "task": ckpt.get("task"),
                            "seed": ckpt.get("seed")}
 
 
@@ -123,7 +141,7 @@ def run_one(args, seed, out_dir, device):
     if args.init:
         init_state, init_info = laad_init(args.init, seed)
         print(f"[seed {seed}] warm start vanaf {init_info['pad']} "
-              f"(taak {init_info['taak']}, seed {init_info['seed']})")
+              f"(task {init_info['task']}, seed {init_info['seed']})")
 
     seed_dir = out_dir / f"seed{seed}"
     seed_dir.mkdir(parents=True, exist_ok=True)
@@ -195,11 +213,13 @@ def main():
                    help="administratie: config.json, metrics.csv, README. "
                         "Klein en gecommit, dus die reist mee")
     p.add_argument("--ckpt-out", default=None, metavar="MAP",
-                   help="waar de gewichten landen. Default: "
-                        "%LOCALAPPDATA%/factosim/checkpoints -- buiten "
-                        "OneDrive en buiten git, want ze zijn groot")
+                   help=f"waar de gewichten landen. Default: de share op "
+                        f"{CKPT_SHARE} -- buiten OneDrive en buiten git, want "
+                        f"ze zijn groot, maar wel bereikbaar vanaf beide "
+                        f"machines. Geef een lokale map mee als je buiten het "
+                        f"netwerk zit")
     p.add_argument("--name", default=None,
-                   help="mapnaam; default is datum-tijd-trede")
+                   help="mapnaam; default is datum-tijd-task")
     p.add_argument("--init", default=None, metavar="PAD",
                    help="warm start: checkpoint.pt, of een runmap waarin "
                         "seed<n>/checkpoint.pt staat. Zonder dit begint elke "
@@ -214,7 +234,7 @@ def main():
         args.n_envs, args.eval_episodes, args.log_every = 256, 2, 1
 
     # Mét tijd in de naam. Zonder overschreef een tweede run van dezelfde
-    # trede op dezelfde dag de checkpoints van de eerste, terwijl de README
+    # task op dezelfde dag de checkpoints van de eerste, terwijl de README
     # bleef staan -- nieuwe cijfers onder een oude conclusie.
     name = args.name or f"{time.strftime('%Y-%m-%d-%H%M')}-{args.task}" + \
                         ("-smoke" if args.smoke else "")
@@ -226,12 +246,22 @@ def main():
     out_dir.mkdir(parents=True, exist_ok=True)
 
     args.ckpt_dir = Path(args.ckpt_out or default_ckpt_root()) / name
-    args.ckpt_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        args.ckpt_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        # Buiten het netwerk is de share er niet. Dat moet je vóór de training
+        # weten, niet na een uur rekenen bij het eerste `torch.save`.
+        raise SystemExit(
+            f"kan niet schrijven naar {args.ckpt_dir}\n  {e}\n\n"
+            f"Zit je buiten het netwerk van de share? Geef dan een lokale "
+            f"map mee:\n  --ckpt-out <pad>")
 
+    op_share = args.ckpt_out is None
     print(f"device   {args.device}"
           + (f" ({torch.cuda.get_device_name(0)})" if args.device == "cuda" else ""))
-    print(f"out      {out_dir}          (administratie, reist mee)")
-    print(f"gewichten {args.ckpt_dir}   (groot, blijft lokaal)")
+    print(f"out      {out_dir}          (administratie, reist mee via git)")
+    print(f"gewichten {args.ckpt_dir}   "
+          f"({'groot, op de share' if op_share else 'groot, lokaal'})")
     print("baselines meten...")
     base = baselines(args.task, args.n_envs, args.seeds[0], args.device)
     print(f"  random   frac_nonzero {base['random']['frac_nonzero']:.4f}")
@@ -250,7 +280,12 @@ def main():
                        "ticks_per_step": build_env(args.task, args.n_envs, 0).ticks_per_step,
                        "settle_ticks": build_env(args.task, args.n_envs, 0).settle_ticks,
                        "first_item_bonus": build_env(args.task, args.n_envs, 0).first_item_bonus,
-                       "illegal_penalty": build_env(args.task, args.n_envs, 0).illegal_penalty},
+                       "illegal_penalty": build_env(args.task, args.n_envs, 0).illegal_penalty,
+                       # Zonder dit is achteraf niet te zien over hoeveel
+                       # acties deze run gesampeld heeft -- en dan is de
+                       # vloer waar hij tegen afgezet is niet meer te plaatsen.
+                       "palette": _palette_info(
+                           build_env(args.task, args.n_envs, 0))},
         "baselines": base, "runs": results,
         "frac_nonzero_mean": float(np.mean(fn)),
         "frac_nonzero_std": float(np.std(fn)),

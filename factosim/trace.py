@@ -41,7 +41,7 @@ def _snapshot(env, n, stap, label, actie=None, reward=0.0, illegaal=False):
     }
 
 
-def episode_trace(env, agent, n=0, taak="?", agent_naam="?"):
+def episode_trace(env, agent, n=0, task="?", agent_naam="?"):
     """Speel één episode en leg wereld `n` per bouwstap vast.
 
     `agent` moet een `act(obs)` hebben die (N,) acties teruggeeft -- dezelfde
@@ -69,7 +69,7 @@ def episode_trace(env, agent, n=0, taak="?", agent_naam="?"):
 
     cfg = env.cfg
     return {
-        "taak": taak,
+        "task": task,
         "agent": agent_naam,
         "hoogte": int(env.sim.H),
         "breedte": int(env.sim.W),

@@ -1,10 +1,10 @@
 # TODO — Factorio.AI
 
-**Laatste update:** 2026-08-06 (sessie 5)
-**Status:** 🔄 Fase 1 — curriculum herbouwd als basisladder B.001–B.013
-(DEC-15). Q9 beantwoord en negatief: de policy memoriseerde een coördinaat
-(F11). Nog niets getraind op v2.
-**Volgende:** §PRIORITEIT 0 hieronder — thema's A t/m D
+**Laatste update:** 2026-08-07 (sessie 7)
+**Status:** 🔄 Fase 1 — basisladder B.001–B.013 (DEC-15), entiteiten met echte
+groottes, warm start, en sinds vandaag het palette (DEC-16). Vloeren opnieuw
+gemeten (F18). Nog niets getraind op v3 behalve smoke runs.
+**Volgende:** §PRIORITEIT 1 hieronder — B.001 met palette, 3 seeds
 **Einddoel:** raketlancering in Factorio 1.1 (DEC-06, DEC-07)
 
 Fasering en het waarom van de volgorde: [`docs/ROADMAP.md`](../docs/ROADMAP.md).
@@ -35,17 +35,25 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
       volle outputbuffer, inserter-recept + swingtijd, vectorisatie, reset
 - [x] `test_env.py` (16): actieruimte, `decode()` als exacte inverse,
       illegale plaatsing, obs-vorm en -kanalen, first-item-bonus,
-      episode-einde, alle 4 taken stapbaar, t1 aantoonbaar oplosbaar
+      episode-einde, alle 4 tasks stapbaar, t1 aantoonbaar oplosbaar
 - [x] `python -m pytest` groen, opgenomen in `/bench`
 
 ---
 
-## 🚨 PRIORITEIT 0 — eerst dit (voorstel van Koen, 2026-08-07)
+## ✅ PRIORITEIT 0 — het palette (voorstel van Koen, gebouwd 2026-08-07)
 
-### Het palet: geef de agent per trede alleen de stukken die hij nodig heeft
+**Afgerond.** Gemeten in [F18](../docs/FINDINGS.md), vastgelegd als
+[DEC-16](decisions.md), beschreven in
+[`CURRICULUM.md`](../docs/CURRICULUM.md) §Het palette. De uitkomst in één
+regel: **de negen één-zet-tasks krijgen een 1,9× tot 14,7× hogere vloer, de
+vier nul-tasks bewegen niet.** Warm start blijft daar de enige route.
+
+Wat er nog uit volgt staat onder §PRIORITEIT 1 hieronder.
+
+### Het palette: geef de agent per task alleen de stukken die hij nodig heeft
 
 **Het idee.** B.001 geeft alleen belts. De agent kán dan geen inserter
-plaatsen, en moet de opzet dus met belts laten werken. Latere tredes geven
+plaatsen, en moet de opzet dus met belts laten werken. Latere tasks geven
 belt én inserter en laten hem zelf kiezen.
 
 **De aanleiding is gemeten, niet bedacht.** De smoke run van 2026-08-07 loste
@@ -55,21 +63,21 @@ prima -- 27 erts tegen 26 van de scripted agent -- maar het betekent dat
 B.001 niet leert wat we dachten dat hij leerde.
 
 **Mechaniek: action masking, geen kleinere actieruimte.** De policy houdt
-zijn 2162 logits; wat niet in het palet zit gaat op `-inf` vóór het sampelen.
-Zo blijft de netwerkvorm gelijk over alle tredes en blijft warm start werken.
-Een andere actieruimte per trede zou elke overgang een migratie maken.
+zijn 2162 logits; wat niet in het palette zit gaat op `-inf` vóór het sampelen.
+Zo blijft de netwerkvorm gelijk over alle tasks en blijft warm start werken.
+Een andere actieruimte per task zou elke overgang een migratie maken.
 
-**Wat het oplevert** (B.001 met palet `{belt}`):
+**Wat het oplevert** (B.001 met palette `{belt}`):
 
-| | Nu | Met palet |
+| | Nu | Met palette |
 |---|---|---|
 | Acties per beurt | 2162 | **578** |
 | Kans de juiste te raken | 1 op 2161 | **1 op 577** |
 
 3,7x kleiner, en dat werkt direct door in de random floor -- de grootheid die
-volgens F13 bepaalt of een trede leerbaar is.
+volgens F13 bepaalt of een task leerbaar is.
 
-**Wat het NIET oplevert.** De meerzet-tredes worden er niet door gered:
+**Wat het NIET oplevert.** De meerzet-tasks worden er niet door gered:
 B.004 vraagt ~6 juiste zetten, en 578 in plaats van 2162 maakt die kans nog
 steeds astronomisch klein. B.004, B.005, B.012 en B.013 blijven warm start
 nodig hebben.
@@ -81,26 +89,71 @@ nodig hebben.
   creatiever dan het script. Vroeg sturen, later loslaten -- dat is de ruil
   die Koen voorstelt en die lijkt juist, maar het is een ruil
 
-**Voorgestelde opzet:** het palet volgt uit de trede zelf -- wat de trede
+**Voorgestelde opzet:** het palette volgt uit de task zelf -- wat de task
 weglaat, mag de agent plaatsen. B.001 laat een belt weg -> `{belt}`. B.012
 laat belt en inserter weg -> `{belt, inserter}`. Verbreden wordt dan een
 expliciete keuze en daarmee een echte as van moeilijkheid.
 
-**Invariant die erbij hoort, als test:** het palet moet alles bevatten wat de
-trede vraagt. Anders bouw je een onoplosbare trede en merk je dat pas na een
+**Invariant die erbij hoort, als test:** het palette moet alles bevatten wat de
+task vraagt. Anders bouw je een onoplosbare task en merk je dat pas na een
 trainingsrun.
 
 **Stappen**
-- [ ] **Eerst meten, dan bouwen.** `random_actions` het masker laten
-      respecteren en de floor over de hele ladder opnieuw draaien. Half uur
-      werk, en het geeft harde cijfers: hoeveel gaat de floor per trede
-      omhoog, en komt er iets van de vier nul-tredes los
-- [ ] Palet per trede in `tasks.py`, afgeleid uit `weglaten`
-- [ ] Masker in `env.py` (`actie_masker()`), toegepast in `ppo.py` vóór de
-      `Categorical`, en in `RandomAgent`
-- [ ] Test: palet bevat alles wat de trede vraagt
-- [ ] Test: een gemaskeerde actie wordt nooit gekozen
-- [ ] F13 opnieuw meten en vastleggen
+- [x] **Eerst meten, dan bouwen.** `random_actions` respecteert het masker;
+      de hele ladder opnieuw gemeten met én zonder palette uit dezelfde
+      random-stroom (`baselines.py --palette both`) → F18
+- [x] Palette per task in `tasks.py`, afgeleid uit `weglaten` en `extra`
+- [x] Masker in `env.py` (`action_mask()`), toegepast in `ppo.py` vóór de
+      `Categorical`, in `evaluate()`, in `trace_episode.py` en in
+      `random_actions()`
+- [x] Test: palette bevat alles wat de task vraagt (scripted agent mag geen
+      enkele geweigerde actie kiezen — over alle 13 tasks)
+- [x] Test: een gemaskeerde actie wordt nooit gekozen, en de entropie wordt
+      geen NaN (`finfo.min`, niet `-inf`)
+- [x] F13/F15 opnieuw gemeten en vastgelegd als F18
+- [x] Het palette gaat mee in `config.json` van een run
+
+**Wat het opleverde, tegen de verwachting:**
+
+| | Verwacht in dit voorstel | Gemeten (F18) |
+|---|---|---|
+| B.001 actieruimte | 2162 → 578 | klopt |
+| B.001 vloer | ~3,7× hoger | **1,9×** — de inserter-brug scoorde mee in de oude vloer |
+| Nul-tasks | blijven nul | **klopt**: B.004/B.005 exact nul, B.012/B.013 ruis |
+| Grootste winst | niet voorspeld | **B.010/B.011, ~14×** — een kist is ongericht, dus 144 i.p.v. 576 acties |
+
+---
+
+## 🚨 PRIORITEIT 1 — wat er uit het palette volgt
+
+- [ ] **B.001 opnieuw meten op v3 mét palette, 3 seeds.** De smoke run legt nu
+      een belt in plaats van een inserter (F18.1), maar één seed is geen
+      resultaat. Dit is het nieuwe SC1-cijfer
+- [ ] **Daarna B.002**, warm gestart vanaf B.001 — leert hij zoeken of
+      onthoudt hij weer een coördinaat (F11, F17.2)?
+- [ ] `illegal_rate` blijft 0,34–0,43: de policy herhaalt zijn zet in plaats
+      van `klaar` te zeggen. Het palette doet daar niets aan (F18.1). Dat is
+      een reward-experiment (E.xxx), geen actieruimte-vraag
+- [ ] Openstaand uit F18: de ongemaskeerde vloer van B.001 uitsplitsen naar
+      het type dat scoorde — dat toetst de hypothese waarom de winst 1,9×
+      is en geen 3,7×
+
+### Weten voor je verder gaat
+
+- **Oude checkpoints zijn zonder masker getraind.** F5, F11 en F17 zijn geen
+  directe vergelijking meer met wat er nu uit komt. Ze evalueren mét masker is
+  een andere meting — geen bug, wel iets om te noemen als je ze erbij haalt
+- **Het SC1-resultaat van B.001** (1,000 over 3 seeds) staat op v2: 1×1-
+  entiteiten, geen palette. Het telt niet als vergelijkingspunt tot het
+  opnieuw gemeten is
+- **B.008 ging van 0,52 % naar 0,73 % naar 1,96 %** en dat is nooit verklaard
+  (F15). Vermoeden: een 3×3-drill heeft 12 legale ankerposities op het 2×2-
+  veld en meer daarvan leveren toevallig een werkende uitvoertegel op.
+  Uitzoeken vóór dit als baseline gebruikt wordt — hoort bij thema C
+- **`SPELREGELS.md` loopt achter op de multi-tile-wijziging** (R0, R6, R8,
+  R33, R34 beschrijven nog 1×1). Het ontwerp staat wel bij in
+  `ARCHITECTURE.md` §2; SPELREGELS is het document dat Koen nakijkt, dus dat
+  vergt een nakijkronde, geen sed
 
 ---
 
@@ -108,22 +161,22 @@ trainingsrun.
 
 Vier thema's, door Koen benoemd aan het eind van sessie 5. **A en B maken
 het werk sneller en zichtbaar, C en D zijn het eigenlijke doel** — pas als de
-tredes kloppen, mag er een geheugen op gebouwd worden.
+tasks kloppen, mag er een geheugen op gebouwd worden.
 
 | | Thema | Waarom eerst |
 |---|---|---|
 | **A** | Parallelisme aanzetten | 19 van 20 cores staan stil (F14); alles erna gaat ~10× sneller |
 | **B** | Grafisch tonen waar we mee bezig zijn | nu is de stand alleen uit tabellen af te lezen |
-| **C** | De 13 tredes op realisme controleren | ze zijn gebouwd vóór de goedkeuring — dat moet eerst recht |
+| **C** | De 13 tasks op realisme controleren | ze zijn gebouwd vóór de goedkeuring — dat moet eerst recht |
 | **D** | Geheugen opbouwen met de B-testen | warm start + trainen; dit is het einddoel van fase 1–2 |
 
 ### A — Parallelisme ✅ 2026-08-07
-- [x] **Tredes in aparte processen.** `baselines.py --jobs`. Gemeten op de
+- [x] **Tasks in aparte processen.** `baselines.py --jobs`. Gemeten op de
       laptop: 501,9 s serieel → 87,3 s op 12 processen (**5,8×**). Niet 12×
-      omdat de wandtijd nu bepaald wordt door de traagste trede alleen
-- [x] Daarbij een stille fout gevonden: alle tredes deelden één random-stroom,
+      omdat de wandtijd nu bepaald wordt door de traagste task alleen
+- [x] Daarbij een stille fout gevonden: alle tasks deelden één random-stroom,
       dus het resultaat hing af van de meetvolgorde. Nu een eigen stroom per
-      trede, vastgepind op zijn positie in de ladder — serieel en parallel
+      task, vastgepind op zijn positie in de ladder — serieel en parallel
       geven identieke cijfers
 - [ ] **Niet** `n_envs` verhogen om cores te vullen: F2 en F14 laten zien dat
       de doorvoer vlak is en n=4096 zelfs trager is per tick dan n=512
@@ -131,34 +184,31 @@ tredes kloppen, mag er een geheugen op gebouwd worden.
       reward-schaal verandert, dus het is een experiment)
 
 ### B — Grafisch tonen
-- [ ] **Overzichtspagina met de evolutie per trede.** Nu toont
-      `experiments/traces/index.html` alleen wat een trede *vraagt*; er moet
-      per trede een regel bij met het *resultaat*: vloer, plafond, behaald
+- [ ] **Overzichtspagina met de evolutie per task.** Nu toont
+      `experiments/traces/index.html` alleen wat een task *vraagt*; er moet
+      per task een regel bij met het *resultaat*: vloer, plafond, behaald
       `frac_nonzero`, met of zonder warm start
 - [ ] Voeden uit één `experiments/results.csv` die **wél gecommit** wordt —
       lost meteen Q12 op (`experiments/runs/` synct niet en is gitignored,
       dus op de laptop is nu niets van een run terug te zien)
 - [ ] Doel is de **evolutie** zien: loopt de ladder op of zakt hij ergens in
-- [ ] Leercurves per trede naast elkaar, niet één plot per run
+- [ ] Leercurves per task naast elkaar, niet één plot per run
 
-### C — Kloppen de tredes?
+### C — Kloppen de tasks?
 - [ ] **B.003 t/m B.013 nakijken** via `experiments/traces/index.html`. Ze
       zijn gebouwd en gemeten vóórdat Koen ze kon beoordelen — de omgekeerde
       volgorde van de afspraak in `docs/CURRICULUM.md`. Niets getraind, dus
       niets verloren, maar de goedkeuring staat open
-- [ ] Per trede: houden, aanpassen of schrappen. Nummers liggen pas vast als
+- [ ] Per task: houden, aanpassen of schrappen. Nummers liggen pas vast als
       er een meting aan hangt, dus alleen B.001 en B.002 staan vast
 - [ ] **Zijn de gemeten cijfers realistisch?** Nalopen of F13 klopt met wat
       je zou verwachten. Concreet te verklaren: waarom scoort een langere
       keten 25,4 erts waar de korte 26,0 haalt (transittijd?), en waarom
       levert B.005 met 24 beurten 49,3 op — is dat alleen de langere episode
       of gebeurt er meer?
-- [ ] **Q10 — entiteiten krijgen echte groottes.** Uit thema C gekomen: de
-      viewer met sprites maakte zichtbaar dat een mining drill als één vakje
-      getekend wordt terwijl hij er negen beslaat. Spec ligt klaar in
-      [`docs/SPEC-MULTITILE.md`](../docs/SPEC-MULTITILE.md), genummerd S1–S45.
-      **Wacht op goedkeuring van Koen**; S43/S44/S45 zijn open keuzes.
-      Nu doen omdat er nog niets getraind is op v2 — later is het duurder
+- [x] **Q10 — entiteiten krijgen echte groottes.** Gebouwd 2026-08-07,
+      vastgelegd als [DEC-17](decisions.md); ontwerp in
+      [`docs/ARCHITECTURE.md`](../docs/ARCHITECTURE.md) §2
 - [ ] Openstaande vragen van Koen: voegt B.010/B.011 (kist) iets toe boven
       B.008/B.009? Moet de plaatketen (furnace) er nu al bij?
 
@@ -166,10 +216,10 @@ tredes kloppen, mag er een geheugen op gebouwd worden.
 - [x] **Warm start** — `--init <pad>` in `train.py`, `init_state` in
       `ppo.train()`, `laad_warm_start()` met een leesbare fout bij een
       vormverschil. De optimizer begint bewust schoon: Adam's momenten horen
-      bij de vorige taak
+      bij de vorige task
 - [x] Test: een geladen policy geeft **identieke logits** als de opgeslagen
       policy. 6 tests, gedraaid en groen (torch staat nu ook in `.venv-werk`)
-- [ ] Alle 13 tredes delen dezelfde netwerkvorm (2162 acties, 18 kanalen),
+- [ ] Alle 13 tasks delen dezelfde netwerkvorm (2162 acties, 18 kanalen),
       dus dit is één `load_state_dict` — geen migratie zoals v1→v2
 - [ ] **Eerste training: B.002.** Die bepaalt of B.001's resultaat betekenis
       had — leert het model zoeken in plaats van onthouden?
@@ -177,20 +227,23 @@ tredes kloppen, mag er een geheugen op gebouwd worden.
       `E.002`, het transfer-experiment. Dat is SC2 en het is nooit gemeten
 - [ ] Zonder werkende transfer zijn B.004, B.005, B.012 en B.013
       onbereikbaar: daar is de random vloer exact nul (F13)
-- [ ] ~100k env-steps lijkt genoeg voor de één-zet-tredes in plaats van 500k
+- [ ] ~100k env-steps lijkt genoeg voor de één-zet-tasks in plaats van 500k
       (F14, één seed — toetsen)
 
 ### Afgerond op 2026-08-07
 - [x] **Q12 opgelost** — administratie en gewichten staan nu apart.
-      `experiments/runs/` (klein, gecommit, reist mee) versus
-      `%LOCALAPPDATA%/factosim/checkpoints/` (groot, lokaal). Een
-      `checkpoint.txt` in de runmap wijst naar de gewichten
+      `experiments/runs/` (klein, gecommit, reist mee via git) versus de
+      share `\\192.168.0.175\home\sim_telemetry_data\factosim\checkpoints`
+      (groot). Een `checkpoint.txt` in de runmap wijst naar de gewichten.
+      Sinds de share kan de ene machine warm starten vanaf een checkpoint dat
+      de andere getraind heeft; `--ckpt-out` blijft de ontsnapping voor
+      buiten het netwerk
 - [x] **Timestamp in de runmapnaam** (`2026-08-07-1432-B.001`), plus:
       `train.py` weigert te schrijven in een bestaande niet-lege runmap
 - [x] **E-lijn vastgelegd** in `docs/CURRICULUM.md` §Naamgeving, met de
       werkregel van Koen: **B schrijft geheugen, E leest alleen.** E.001 is
       met terugwerkende kracht de Q9-meting (`q9_gap.py`, uitkomst F11)
-- [x] **S44** — uitvoertegel als 19e observatiekanaal. De agent hoeft anker +
+- [x] **Uitvoertegel als 19e observatiekanaal.** De agent hoeft anker +
       richting + grootte + de zijde-middenformule niet zelf af te leiden
 - [x] **torch in `.venv-werk`** (2.13.0+cpu, native ARM64), zodat de
       trainingscode ook op de laptop te draaien is
@@ -199,7 +252,7 @@ tredes kloppen, mag er een geheugen op gebouwd worden.
 - [ ] **E-lijn invoeren**: `E.001` = de Q9-meting (`scripts/q9_gap.py`),
       `E.002` = het transfer-experiment. Conventie naast de B-lijn in
       `docs/CURRICULUM.md`
-- [ ] **Map per trede**: `experiments/traces/` heeft nu 13 × 3 × 2 = 78
+- [ ] **Map per task**: `experiments/traces/` heeft nu 13 × 3 × 2 = 78
       bestanden in één map. Voorstel `experiments/traces/B.003/seed0.html`;
       zelfde vraag voor `experiments/runs/`
 
@@ -241,9 +294,9 @@ fase 2 met een baseline uit een andere wereld.
       oordeel van Koen. Die bepaalt de volgorde van fase 3 en 4
 - [ ] **Assembler en tandwiel uit de scope?** Voorstel van Koen: de eerste
       test terugbrengen tot drill → belt → inserter → chest. t1 ís dat al,
-      maar de assembler wordt door **geen enkele taak** gebruikt (N8) en
+      maar de assembler wordt door **geen enkele task** gebruikt (N8) en
       kost wel actieruimte en observatiekanalen. Overwegen om hem te
-      schrappen tot er een tandwiel-taak is
+      schrappen tot er een tandwiel-task is
 
 ---
 
@@ -292,7 +345,7 @@ fase 2 met een baseline uit een andere wereld.
 - [x] `factosim/agents/scripted.py` — bovengrens-referentie. Lost t1 **t/m t4**
       op (100 %), niet alleen t1/t2; 11 tests in `tests/test_agents.py`
 - [x] `factosim/train/ppo.py` — CleanRL-stijl PPO, kleine CNN (2 conv-lagen)
-- [x] `scripts/train.py` — CLI: taak, seeds, stappen, `--out` (default
+- [x] `scripts/train.py` — CLI: task, seeds, stappen, `--out` (default
       `experiments/runs/`, nu uitgesloten van de OneDrive-sync), `--smoke`
 - [x] Rollout-buffer die de batched env direct indexeert (geen VecEnv-wrapper)
 - [x] Commit-hash meeschrijven in `config.json` per run
@@ -300,8 +353,8 @@ fase 2 met een baseline uit een andere wereld.
       frac_nonzero 1,000 ± 0,000, leermoment ~9k steps
 - [x] Resultaat in `experiments/2026-08-05-t1_gap/` + `docs/FINDINGS.md` §F5.1–F5.3
 - [x] **SC1 gehaald**: 1,000 tegen een random vloer van 0,341 %
-- [ ] **Runmap-naam met tijd** — `train.py:142` maakt `<datum>-<taak>`, dus
-      een tweede run van dezelfde taak op dezelfde dag overschrijft
+- [ ] **Runmap-naam met tijd** — `train.py:142` maakt `<datum>-<task>`, dus
+      een tweede run van dezelfde task op dezelfde dag overschrijft
       `seed*/checkpoint.pt` en `config.json`. `README.md` blijft juist staan
       (`train.py:177`), dus je krijgt nieuwe cijfers met een oude conclusie.
       Voorstel: `%Y-%m-%d-%H%M` in de mapnaam, plus weigeren te schrijven in
@@ -361,21 +414,21 @@ fase 2 met een baseline uit een andere wereld.
 ## 🎯 NEXT ACTIONS
 
 Zie **§PRIORITEIT 0** bovenaan — dat is de lijst voor morgen (A parallelisme,
-B grafisch, C tredes controleren, D geheugen opbouwen). Hieronder wat daarna
+B grafisch, C tasks controleren, D geheugen opbouwen). Hieronder wat daarna
 weer relevant wordt:
 
 1. §9 van `SPELREGELS.md` afmaken — V1–V10 wachten op je oordeel; die
    bepalen de volgorde van fase 3 en 4
 2. `settle_ticks`-experiment 600 vs 100 (F7: 3,4× sneller, reward-schaal
    verandert wel — dus een experiment, geen instelling)
-3. Q10 (entiteitsgroottes) — hoort bij een ronde waarin de tredes tóch
+3. Q10 (entiteitsgroottes) — hoort bij een ronde waarin de tasks tóch
    wijzigen, want elke wijziging maakt hertrainen nodig
 4. Gefactoriseerde actie-head — nodig voor grid-variatie, en het brengt een
    checkpoint van 76 MB terug naar iets hanteerbaars (19,9M van de
    parameters zit in die ene `Linear`)
 
 **Afgerond 2026-08-06 (sessie 5):** migratie geverifieerd, Q9 beantwoord
-(F11), curriculum herbouwd als B-ladder (DEC-15), 13 tredes gebouwd en
+(F11), curriculum herbouwd als B-ladder (DEC-15), 13 tasks gebouwd en
 gemeten (F13), runtimes in kaart (F14).
 
 ---

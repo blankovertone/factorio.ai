@@ -1,18 +1,24 @@
-"""Random baseline per trede van de basisladder.
+"""Random baseline per task van de basisladder.
 
 Dit is de vloer waar elke policy overheen moet. Zolang je die niet kent,
 weet je niet of een trainingsresultaat iets betekent.
 
 Draai:
-    python scripts/baselines.py                    # alle tredes, parallel
+    python scripts/baselines.py                    # alle tasks, parallel
     python scripts/baselines.py --task B.001 B.002 # een selectie
     python scripts/baselines.py --jobs 1           # serieel, om te vergelijken
     python scripts/baselines.py --episodes 40 --n-envs 1024   # nauwkeuriger
+    python scripts/baselines.py --palette both      # vloer met en zonder palette
 
-**Elke trede krijgt een eigen random-stroom** (`SeedSequence.spawn`), afgeleid
-van `--seed` en de positie van de trede in de ladder. Daardoor hangt het
+**De vloer wordt sinds 2026-08-07 binnen het palette van de task getrokken.**
+Een random agent die over de volle actieruimte gokt is geen vergelijkingspunt
+voor een policy die alleen belts mag plaatsen. `--palette off` geeft de oude
+vloer terug, `--palette both` zet ze naast elkaar (F18).
+
+**Elke task krijgt een eigen random-stroom** (`SeedSequence.spawn`), afgeleid
+van `--seed` en de positie van de task in de ladder. Daardoor hangt het
 resultaat niet af van de volgorde waarin of het aantal processen waarmee
-gemeten wordt. Vóór 2026-08-07 deelden alle tredes één rng, en dan
+gemeten wordt. Vóór 2026-08-07 deelden alle tasks één rng, en dan
 veranderden de cijfers zodra de volgorde veranderde -- zie F15.
 """
 import argparse
@@ -30,15 +36,20 @@ from factosim.sim import Config
 from factosim.tasks import CURRICULUM, ORE_PATCH, TASKS
 
 
-def meet_trede(naam, kiem, n_envs=512, episodes=12, seed=0):
-    """Vloer van één trede. Losstaand zodat hij in een eigen proces kan.
+def measure_task(naam, kiem, n_envs=512, episodes=12, seed=0, palette=True):
+    """Vloer van één task. Losstaand zodat hij in een eigen proces kan.
 
-    `kiem` is een `SeedSequence`, niet een int: die is per trede uniek en
-    onafhankelijk van de andere tredes.
+    `kiem` is een `SeedSequence`, niet een int: die is per task uniek en
+    onafhankelijk van de andere tasks.
+
+    `palette=False` zet de beperking van de task uit en meet de vloer over de
+    volle actieruimte -- dat is de vloer van vóór 2026-08-07, en het
+    vergelijkingspunt waartegen de winst van het palette afgelezen wordt.
     """
     rng = np.random.default_rng(kiem)
+    kw = {} if palette else {"palette": None}
     env = TASKS[naam](Config(n_envs=n_envs, height=12, width=12,
-                             ore_patch=ORE_PATCH, seed=seed))
+                             ore_patch=ORE_PATCH, seed=seed), **kw)
     got = []
     for _ in range(episodes):
         env.reset()
@@ -47,18 +58,19 @@ def meet_trede(naam, kiem, n_envs=512, episodes=12, seed=0):
         got.append(info["produced"])
     g = np.concatenate(got)
     return {
-        "taak": naam,
+        "task": naam,
         "potjes": int(g.size),
         "raak": int((g > 0).sum()),
         "frac": float((g > 0).mean()),
         "gem": float(g.mean()),
         "max": int(g.max()),
         "budget": int(env.build_steps),
+        "acties": int(len(env.build_actions())),
     }
 
 
-def kiemen(taken, seed):
-    """Eén onafhankelijke stroom per trede, op naam vastgepind.
+def seed_streams(taken, seed):
+    """Eén onafhankelijke stroom per task, op naam vastgepind.
 
     Op positie in de LADDER, niet op positie in `taken` -- anders verandert
     de stroom zodra je een deelverzameling meet.
@@ -68,18 +80,18 @@ def kiemen(taken, seed):
     return [per_naam[t] for t in taken]
 
 
-def run(taken, n_envs=512, episodes=12, seed=0, jobs=None):
-    ks = kiemen(taken, seed)
+def run(taken, n_envs=512, episodes=12, seed=0, jobs=None, palette=True):
+    ks = seed_streams(taken, seed)
     if jobs == 1:
-        return [meet_trede(t, k, n_envs, episodes, seed)
+        return [measure_task(t, k, n_envs, episodes, seed, palette)
                 for t, k in zip(taken, ks)]
 
     with ProcessPoolExecutor(max_workers=jobs) as pool:
-        futures = [pool.submit(meet_trede, t, k, n_envs, episodes, seed)
+        futures = [pool.submit(measure_task, t, k, n_envs, episodes, seed, palette)
                    for t, k in zip(taken, ks)]
         klaar = [f.result() for f in futures]
     # submit-volgorde is niet af-volgorde; terugzetten op ladder-volgorde
-    op_naam = {r["taak"]: r for r in klaar}
+    op_naam = {r["task"]: r for r in klaar}
     return [op_naam[t] for t in taken]
 
 
@@ -94,24 +106,43 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--jobs", type=int, default=0,
                    help="0 = zoveel als er cores zijn; 1 = serieel")
+    p.add_argument("--palette", choices=("on", "off", "both"), default="on",
+                   help="'uit' meet over de volle actieruimte; "
+                        "'beide' zet de twee vloeren naast elkaar")
     a = p.parse_args()
 
     taken = a.task or [t for t in CURRICULUM if t in TASKS]
     jobs = a.jobs or min(len(taken), (__import__("os").cpu_count() or 1))
 
     t0 = time.perf_counter()
-    rijen = run(taken, a.n_envs, a.episodes, a.seed, jobs)
+    rijen = run(taken, a.n_envs, a.episodes, a.seed, jobs, a.palette != "off")
+    zonder = (run(taken, a.n_envs, a.episodes, a.seed, jobs, False)
+              if a.palette == "both" else None)
     duur = time.perf_counter() - t0
 
-    print(f"{'trede':8s} {'budget':>7s} {'kans op score':>14s} "
-          f"{'raak/potjes':>16s} {'gem.':>8s} {'max':>6s}")
-    for r in rijen:
-        print(f"{r['taak']:8s} {r['budget']:7d} {r['frac']:13.3%} "
-              f"{r['raak']:7d}/{r['potjes']:<8d} {r['gem']:8.2f} {r['max']:6d}")
+    if zonder is None:
+        print(f"{'task':8s} {'budget':>7s} {'acties':>7s} {'kans op score':>14s} "
+              f"{'raak/potjes':>16s} {'gem.':>8s} {'max':>6s}")
+        for r in rijen:
+            print(f"{r['task']:8s} {r['budget']:7d} {r['acties']:7d} "
+                  f"{r['frac']:13.3%} {r['raak']:7d}/{r['potjes']:<8d} "
+                  f"{r['gem']:8.2f} {r['max']:6d}")
+    else:
+        # Dezelfde kiem per task in beide kolommen, dus het verschil komt van
+        # het palette en niet van een andere trekking.
+        print(f"{'task':8s} {'budget':>7s} {'acties':>13s} "
+              f"{'vloer zonder':>13s} {'vloer met':>13s} {'factor':>8s}")
+        for r, z in zip(rijen, zonder):
+            factor = (r["frac"] / z["frac"]) if z["frac"] else float("nan")
+            print(f"{r['task']:8s} {r['budget']:7d} "
+                  f"{z['acties']:6d}->{r['acties']:<6d} "
+                  f"{z['frac']:12.3%} {r['frac']:12.3%} "
+                  f"{'-' if factor != factor else f'{factor:7.1f}x':>8s}")
 
     potjes = rijen[0]["potjes"] if rijen else 0
-    print(f"\n{len(taken)} tredes x {potjes} potjes in {duur:.1f} s "
-          f"({jobs} proces{'sen' if jobs > 1 else ''}, seed {a.seed})")
+    print(f"\n{len(taken)} tasks x {potjes} potjes in {duur:.1f} s "
+          f"({jobs} proces{'sen' if jobs > 1 else ''}, seed {a.seed}, "
+          f"palette {a.palette})")
 
 
 if __name__ == "__main__":

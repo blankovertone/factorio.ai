@@ -26,7 +26,7 @@ def make_env(h=8, w=8, **kw):
 
 
 def test_trace_startpositie_hoort_bij_de_gespeelde_episode():
-    """Een taak met variatie trekt bij ELKE reset een nieuwe wereld. Wie de
+    """Een task met variatie trekt bij ELKE reset een nieuwe wereld. Wie de
     startpositie toont door nog eens te resetten, laat een andere wereld zien
     dan die in de trace staat -- gebeurd op 2026-08-06 met B.002, en van
     buitenaf niet te zien omdat beide plaatjes op zichzelf klopten.
@@ -163,7 +163,7 @@ def test_beschrijf_kist_telt_wat_er_geleverd_is():
 def test_trace_legt_startpositie_plus_elke_bouwstap_vast():
     env = TASKS["B.001"](Config(n_envs=1, height=12, width=12,
                                  ore_patch=ORE_PATCH))
-    tr = episode_trace(env, ScriptedAgent(env), taak="B.001",
+    tr = episode_trace(env, ScriptedAgent(env), task="B.001",
                        agent_naam="scripted")
     assert len(tr["stappen"]) == env.build_steps + 1
     assert tr["stappen"][0]["label"] == "startpositie"
@@ -176,7 +176,7 @@ def test_trace_toont_dat_de_scripted_agent_t1_oplost():
     iets anders dan de env."""
     env = TASKS["B.001"](Config(n_envs=1, height=12, width=12,
                                  ore_patch=ORE_PATCH))
-    tr = episode_trace(env, ScriptedAgent(env), taak="B.001",
+    tr = episode_trace(env, ScriptedAgent(env), task="B.001",
                        agent_naam="scripted")
     assert tr["stappen"][-1]["geproduceerd"] > 0
     assert tr["totaal_reward"] > 0
@@ -186,7 +186,7 @@ def test_trace_grid_komt_overeen_met_de_sim():
     """De trace mag geen eigen kopie van de wereld zijn."""
     env = TASKS["B.002"](Config(n_envs=1, height=12, width=12,
                                   ore_patch=ORE_PATCH))
-    tr = episode_trace(env, ScriptedAgent(env), taak="B.002",
+    tr = episode_trace(env, ScriptedAgent(env), task="B.002",
                        agent_naam="scripted")
     laatste = tr["stappen"][-1]
     assert np.array_equal(np.array(laatste["ent"]), env.sim.ent[0])
@@ -198,7 +198,7 @@ def test_trace_is_json_serialiseerbaar():
     import json
     env = TASKS["B.001"](Config(n_envs=1, height=12, width=12,
                                  ore_patch=ORE_PATCH))
-    tr = episode_trace(env, ScriptedAgent(env), taak="B.001",
+    tr = episode_trace(env, ScriptedAgent(env), task="B.001",
                        agent_naam="scripted")
     json.dumps(tr)
 
@@ -207,9 +207,9 @@ def test_viewer_bakt_de_trace_in_de_pagina():
     from factosim.viewer import to_html
     env = TASKS["B.001"](Config(n_envs=1, height=12, width=12,
                                  ore_patch=ORE_PATCH))
-    tr = episode_trace(env, ScriptedAgent(env), taak="B.001",
+    tr = episode_trace(env, ScriptedAgent(env), task="B.001",
                        agent_naam="scripted")
     html = to_html(tr)
     assert "__TRACE__" not in html and "__TITEL__" not in html
     assert "<!doctype html>" in html
-    assert '"taak": "B.001"' in html or '"taak":"B.001"' in html
+    assert '"task": "B.001"' in html or '"task":"B.001"' in html

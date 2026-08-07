@@ -18,7 +18,7 @@ beloning uit. Dat herhaalt tot de episode voorbij is.
 | Begrip | Wat het is |
 |---|---|
 | **Tick** | Eén simulatiestap in de spelwereld. Een belt beweegt elke `belt_period` ticks, een furnace smelt in `furnace_ticks` ticks. |
-| **Env-step** | Eén beurt van de agent: één actie, daarna `ticks_per_step` (40) ticks simuleren. Niet hetzelfde als een tick. |
+| **env-steps** | Eén beurt van de agent: één actie, daarna `ticks_per_step` (40) ticks simuleren. Niet hetzelfde als een tick. |
 | **Episode** | Eén volledig potje: `build_steps` beurten (6 op B.001), daarna nog `settle_ticks` (600) ticks uitloop zodat wat er staat ook kan produceren. Dan tellen wat er in de kist ligt en opnieuw beginnen. |
 | **Environment (env)** | Eén spelwereld. Er draaien er honderden tegelijk (`n_envs`), niet als processen maar als extra dimensie op elke array — zie [`ARCHITECTURE.md`](ARCHITECTURE.md). |
 | **Actie** | Eén keuze uit: niets doen, klaar zeggen, of één entiteit plaatsen. Drill, belt en inserter hebben een richting; furnace, assembler en chest niet. Op 12×12 zijn dat **2162 opties per beurt**. Was 3457 tot 2026-08-06 — zie [`SPELREGELS.md`](SPELREGELS.md) N14. |
@@ -37,12 +37,12 @@ zijn.
 
 - **Random baseline (de vloer).** Een agent die volstrekt willekeurig uit
   de 2162 acties kiest. Alles wat hier structureel bovenuit komt, is
-  geleerd en geen toeval. Op B.001 en B.002 scoort random rond een half procent; op tredes waar de hele keten ontbreekt
+  geleerd en geen toeval. Op B.001 en B.002 scoort random rond een half procent; op tasks waar de hele keten ontbreekt
   scoort hij nul, en dát is de reden dat de ladder onderaan begint —
   zonder variatie in de beloning is er niets om uit te leren (F3).
 - **Scripted (het plafond).** Een handgeschreven programmaatje dat de
   oplossing gewoon wéét (`agents/scripted.py`). Zo goed kan het maximaal
-  worden. Komt de policy hier in de buurt, dan is de taak op.
+  worden. Komt de policy hier in de buurt, dan is de task op.
 
 Een resultaat tussen vloer en plafond is leren. Eronder is falen. Een
 getal zonder deze twee ernaast is geen resultaat.
@@ -59,7 +59,7 @@ Het aandeel van de parallelle werelden waarin **überhaupt iets**
 geproduceerd is aan het eind van de episode. 0,00195 betekent: in ongeveer
 1 op de 512 werelden lukt het. 1,000 betekent: in allemaal.
 
-Waarom dit belangrijker is dan de beloning zelf: op deze taken is de
+Waarom dit belangrijker is dan de beloning zelf: op deze tasks is de
 beloning meestal nul, en een gemiddelde van veel nullen met af en toe een
 uitschieter is een misleidend getal. `frac_nonzero` onderscheidt "het lukt
 soms per ongeluk" van "het lukt structureel", en dat is precies de vraag
@@ -106,7 +106,7 @@ PPO traint twee dingen tegelijk in één netwerk:
 Die voorspelling is er niet voor de sier: het verschil tussen "wat ik
 verwachtte" en "wat er werkelijk gebeurde" bepaalt of een zet als goed of
 slecht wordt geboekt (het **advantage**). Deugt de criticus niet, dan valt
-die correctie weg en leert de actor van rauwe uitkomsten. Op een taak met
+die correctie weg en leert de actor van rauwe uitkomsten. Op een task met
 één grote, directe beloning kan dat nog net; zodra beloningen schaars of
 laat zijn, breekt het.
 
@@ -153,7 +153,7 @@ hetzelfde paneel. Rechtsboven in elk paneel staat welke kant op goed is.
 |---|---|
 | `random (vloer)` — streepjes | wat willekeurig bouwen haalt. Eronder blijven = niets geleerd. |
 | `aantoonbaar boven toeval` — stippen | de statistische leerdrempel (zie hieronder). Hier begint "geleerd". |
-| `scripted (plafond)` — streepjes | wat een oplosser die het antwoord wéét haalt. Hier eindigt de taak. |
+| `scripted (plafond)` — streepjes | wat een oplosser die het antwoord wéét haalt. Hier eindigt de task. |
 
 **De leerdrempel is berekend, niet gekozen.** De random-vloer is een
 fractie *p*, gemeten over *N* werelden; de ruis daarop is
@@ -166,7 +166,7 @@ Voorbeeld: vloer 0,0020 met 256 werelden geeft een drempel van 0,0102.
 
 ### Het leermoment
 
-De verticale stippellijn markeert de env-step vanaf waar de curve de
+De verticale stippellijn markeert de env-steps vanaf waar de curve de
 drempel haalt **en niet meer terugvalt** — niet de eerste toevallige piek.
 Die lijn wordt in álle zes panelen getekend, zodat je kunt zien wat
 `entropy`, `illegal_rate` en de criticus deden op het moment dat het
@@ -209,7 +209,7 @@ nu niet test en Q9 in `.context/decisions.md`.
 | **Gamma (γ)** | Hoe zwaar toekomstige beloning meetelt t.o.v. directe. 0,99 = bijna even zwaar. |
 | **Entropy bonus (`ent_coef`)** | Extra beloning voor onbeslistheid, om te voorkomen dat de agent zich te vroeg vastbijt. |
 | **Greedy vs sampled** | Bij evaluatie: altijd de best geachte zet (greedy) of trekken uit de kansverdeling (sampled). Greedy is meestal iets beter en laat zien wat de agent écht denkt. |
-| **Warm start / transfer** | Beginnen met de gewichten van een eerdere taak in plaats van vanaf nul. De kernaanname van het curriculum, wordt in fase 2 gemeten en niet aangenomen (DEC-01). |
+| **Warm start / transfer** | Beginnen met de gewichten van een eerdere task in plaats van vanaf nul. De kernaanname van het curriculum, wordt in fase 2 gemeten en niet aangenomen (DEC-01). |
 | **Checkpoint** | Opgeslagen netwerkgewichten (`checkpoint.pt`). |
 | **Smoke-run** | Korte run (1 seed, weinig stappen) om te zien dat de machinerie draait. Levert **nooit** een leerclaim op. |
 

@@ -270,7 +270,7 @@ function celSprites(s, y, x) {
   }
 
   // De pijl komt op de tegel die grenst aan de uitvoertegel: het midden van
-  // de zijde waar de machine naartoe werkt (S22). Bij 1x1 is dat de cel zelf.
+  // de zijde waar de machine naartoe werkt. Bij 1x1 is dat de cel zelf.
   if (BADGE.has(e)) {
     const my = (d === 0) ? 0 : (d === 2) ? gh - 1 : Math.floor(gh / 2);
     const mx = (d === 3) ? 0 : (d === 1) ? gw - 1 : Math.floor(gw / 2);
@@ -311,7 +311,7 @@ function toon(i) {
   document.getElementById('stapnr').textContent =
     `stap ${s.stap} van ${T.build_steps}   ·   tick ${s.tick}`;
   document.getElementById('actie').innerHTML =
-    s.stap === 0 ? '<em>startpositie — dit heeft de taak voorgebouwd</em>'
+    s.stap === 0 ? '<em>startpositie — dit heeft de task voorgebouwd</em>'
                  : `<code>actie ${s.actie}</code> &rarr; ${s.label}` +
                    (s.illegaal ? ' <span class="fout">geweigerd</span>' : '');
   document.getElementById('meta').textContent =
@@ -365,7 +365,7 @@ document.addEventListener('keydown', e => {
 });
 
 document.getElementById('sub').textContent =
-  `taak ${T.taak} · agent ${T.agent} · bord ${T.hoogte}x${T.breedte} · ` +
+  `task ${T.task} · agent ${T.agent} · bord ${T.hoogte}x${T.breedte} · ` +
   `doel-item ${T.doel_item} · totale beloning ${T.totaal_reward.toFixed(2)}`;
 document.getElementById('ertstekst').textContent = T.erts_tekst;
 document.getElementById('regels').innerHTML =
@@ -394,7 +394,7 @@ def to_html(trace, titel=None, sprite_pad=SPRITE_PAD):
     De default klopt voor `experiments/traces/<naam>.html`; schrijf je een
     map dieper, geef dan een pad met een extra `../` mee.
     """
-    titel = titel or f"{trace['taak']} — {trace['agent']}"
+    titel = titel or f"{trace['task']} — {trace['agent']}"
     payload = json.dumps(trace, ensure_ascii=False).replace("</", "<\\/")
     return (_TEMPLATE
             .replace("__TITEL__", titel)
