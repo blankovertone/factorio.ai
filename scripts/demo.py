@@ -1,6 +1,10 @@
 """Stap 1 uit het plan: kan IK het scenario zelf oplossen door te bouwen?
 Zo niet, dan is de environment kapot -- dat wil je weten voor je traint.
 
+De keten komt uit `tasks.plaatketen()` en staat hier niet nog een keer. Toen
+de drill 3x3 werd, bleek een tweede kopie van een layout precies het soort
+ding dat stil achterblijft.
+
 Draai:  python scripts/demo.py
 """
 import sys
@@ -8,29 +12,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from factosim.sim import Config, FactoSim, DRILL, BELT, INSERTER, FURNACE, CHEST
-from factosim.render import render, legend
+from factosim.explain import LEGENDA, render_grid
+from factosim.sim import Config, FactoSim, PLATE
+from factosim.tasks import ORE_PATCH, plaatketen
 
-cfg = Config(n_envs=2, height=10, width=12, ore_patch=(4, 1, 2, 2))
-sim = FactoSim(cfg)
+sim = FactoSim(Config(n_envs=2, height=12, width=12, ore_patch=ORE_PATCH))
 
+for (y, x, ent, d) in plaatketen():
+    if not sim.place([0], [y], [x], [ent], [d])[0]:
+        raise SystemExit(f"plaatsing mislukt: type {ent} op ({y},{x})")
 
-def P(y, x, ent, d=1):
-    sim.place([0], [y], [x], [ent], [d])
-
-
-# drill op erts, kijkt naar oost, duwt op belt
-P(4, 2, DRILL, 1)
-for x in range(3, 8):
-    P(4, x, BELT, 1)
-P(4, 8, INSERTER, 1)      # belt -> furnace
-P(4, 9, FURNACE, 1)
-P(4, 10, INSERTER, 1)     # furnace -> chest
-P(4, 11, CHEST, 1)
-
-print(legend())
-print()
-print(render(sim))
+print(LEGENDA)
+print(render_grid(sim, 0, kop="GEBOUWD -- drill -> belt -> inserter -> "
+                             "furnace -> inserter -> kist"))
 print()
 sim.step(1200)
-print(render(sim))
+print(render_grid(sim, 0, kop="NA 1200 TICKS"))
+print(f"\n-> {int(sim.chest[0, PLATE])} platen (referentie F1)")

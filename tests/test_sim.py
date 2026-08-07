@@ -12,6 +12,7 @@ from factosim.sim import (
     Config, FactoSim,
     EMPTY, DRILL, BELT, INSERTER, FURNACE, CHEST,
     NO_ITEM, ORE, PLATE,
+    DX, DY, GROOTTE_H, GROOTTE_W,
 )
 
 
@@ -127,14 +128,39 @@ def test_inserter_pakt_niet_uit_een_drill():
 def test_inserter_pakt_wel_uit_een_furnace():
     """De tegenhanger van de vorige test: uit machines mag het wel, anders
     valt de plaatketen stil."""
-    sim = make_sim()
-    place1(sim, 2, 1, FURNACE, 1)
-    place1(sim, 2, 2, INSERTER, 1)
-    place1(sim, 2, 3, CHEST, 1)
-    sim.buf_out[0, 2, 1] = 3
+    sim = make_sim(h=8, w=8)
+    place1(sim, 2, 1, FURNACE, 1)       # 2x2: rijen 2-3, kolommen 1-2
+    place1(sim, 2, 3, INSERTER, 1)      # pakt van (2,2) = de furnace
+    place1(sim, 2, 4, CHEST, 1)
+    sim.buf_out[0, 2, 1] = 3            # buffer staat op het anker
 
     sim.step(600)
     assert sim.chest[0, PLATE] > 0
+
+
+@pytest.mark.parametrize("ins,d", [((1, 2), 0), ((4, 2), 2),
+                                   ((2, 4), 1), ((3, 1), 3)])
+def test_inserter_bedient_een_2x2_furnace_vanaf_elke_zijde(ins, d):
+    """S27/S39: de buffers staan op het anker, maar de inserter staat tegen
+    een willekeurige footprint-tegel aan. Zonder de doorverwijzing via
+    `anker` werkt alleen de zijde waar het anker toevallig ligt.
+
+    Let op de richtingen: een inserter pakt van ACHTER zich, dus hij kijkt
+    van de furnace wég. De vier gevallen raken elk een andere footprint-tegel,
+    en maar één daarvan is het anker."""
+    sim = make_sim(h=8, w=8)
+    place1(sim, 2, 2, FURNACE, 1)       # rijen 2-3, kolommen 2-3; anker (2,2)
+    sim.buf_out[0, 2, 2] = 5
+
+    y, x = ins
+    place1(sim, y, x, INSERTER, d)
+    bron = (y - DY[d], x - DX[d])
+    assert sim.ent[0, bron[0], bron[1]] == FURNACE, "test zelf klopt niet"
+    kist = (y + DY[d], x + DX[d])
+    place1(sim, int(kist[0]), int(kist[1]), CHEST, 1)
+
+    sim.step(600)
+    assert sim.chest[0, PLATE] > 0, f"inserter op {ins} richting {d} deed niets"
 
 
 def test_belt_keten_schuift_hele_rij_op():
@@ -155,10 +181,53 @@ def test_belt_keten_schuift_hele_rij_op():
 # ----------------------------------------------------------- plaatsing
 
 def test_drill_alleen_op_erts():
-    sim = make_sim(ore_patch=(2, 1, 1, 1))
-    assert place1(sim, 2, 1, DRILL)[0], "op erts moet mogen"
-    assert not place1(sim, 3, 3, DRILL)[0], "buiten erts mag niet"
-    assert sim.ent[0, 3, 3] == EMPTY
+    """De drill is 3x3 en verankert linksboven; minstens één HOEK moet op
+    erts liggen (SPEC-MULTITILE S19)."""
+    sim = make_sim(h=9, w=9, ore_patch=(2, 1, 1, 1))
+    assert place1(sim, 2, 1, DRILL)[0], "hoek op erts moet mogen"
+    assert not place1(sim, 5, 5, DRILL)[0], "geen enkele hoek op erts mag niet"
+    assert sim.ent[0, 5, 5] == EMPTY
+
+
+def test_drill_mag_met_elke_hoek_op_erts_staan():
+    """Vier plaatsingen die het ertsblokje elk met een andere hoek raken."""
+    for anker in [(2, 2), (2, 0), (0, 2), (0, 0)]:
+        sim = make_sim(h=9, w=9, ore_patch=(2, 2, 1, 1))
+        assert place1(sim, *anker, DRILL)[0], f"anker {anker} hoort te mogen"
+
+
+def test_drill_past_niet_meer_bij_de_rand():
+    """Een 3x3 kan niet met zijn anker op de laatste twee rijen of kolommen
+    (S21). Dat maakt een deel van de actieruimte permanent illegaal."""
+    sim = make_sim(h=6, w=6, ore_patch=(4, 4, 2, 2))
+    assert not place1(sim, 4, 4, DRILL)[0], "footprint valt van het bord"
+    assert sim.ent[0, 4, 4] == EMPTY
+
+
+def test_drill_bezet_negen_cellen_maar_produceert_een_keer():
+    """S36: negen cellen, één anker, één productielijn."""
+    sim = make_sim(h=9, w=9, ore_patch=(2, 1, 1, 1))
+    place1(sim, 2, 1, DRILL, 1)
+    blok = sim.ent[0, 2:5, 1:4]
+    assert (blok == DRILL).all(), "de hele 3x3 hoort bezet te zijn"
+    assert (sim.ent[0] == DRILL).sum() == 9
+
+    ankers = sim.is_anker()[0] & (sim.ent[0] == DRILL)
+    assert ankers.sum() == 1, "precies één ankercel"
+    assert ankers[2, 1], "en dat is de linkerbovenhoek"
+
+    sim.step(sim.cfg.drill_ticks * 3 + 5)
+    assert sim.buf_out[0, 2, 1] == 3, "drie erts na drie cycli, niet 27"
+    assert sim.buf_out[0, 2:5, 1:4].sum() == 3, "buffer staat alleen op het anker"
+
+
+def test_overlappende_plaatsing_wordt_geweigerd():
+    """S37 -- ook als alleen een hoek overlapt."""
+    sim = make_sim(h=9, w=9, ore_patch=(2, 1, 2, 2))
+    assert place1(sim, 2, 1, DRILL, 1)[0]          # rijen 2-4, kolommen 1-3
+    assert not place1(sim, 4, 3, DRILL, 1)[0], "hoekoverlap op (4,3)"
+    assert not place1(sim, 3, 2, BELT, 1)[0], "midden in de drill"
+    assert place1(sim, 2, 4, BELT, 1)[0], "er net naast mag wel"
 
 
 def test_niet_op_bezette_cel():
@@ -200,13 +269,40 @@ def test_machine_stopt_bij_volle_outputbuffer():
     assert sim.buf_out[0, 2, 1] == sim.cfg.machine_out_cap
 
 
-def test_drill_duwt_op_belt_ervoor():
-    sim = make_sim(ore_patch=(2, 1, 1, 1))
+def test_drill_duwt_op_het_midden_van_een_zijde():
+    """S22/S38: de uitvoertegel is het midden van één zijde van de 3x3, niet
+    de cel voor het anker. Anker (2,1) naar het oosten geeft (3,4)."""
+    sim = make_sim(h=9, w=9, ore_patch=(2, 1, 1, 1))
     place1(sim, 2, 1, DRILL, 1)
-    place1(sim, 2, 2, BELT, 1)
-    place1(sim, 2, 3, BELT, 1)
+    place1(sim, 3, 4, BELT, 1)          # de uitvoertegel
+    place1(sim, 2, 4, BELT, 1)          # ernaast: mag niets krijgen
+    place1(sim, 4, 4, BELT, 1)          # ernaast: mag niets krijgen
+
     sim.step(sim.cfg.drill_ticks + 2)
-    assert (sim.item[0, 2, 2:4] == ORE).any()
+    assert sim.item[0, 3, 4] == ORE, "hier hoort het erts te landen"
+    assert sim.item[0, 2, 4] == NO_ITEM
+    assert sim.item[0, 4, 4] == NO_ITEM
+
+
+@pytest.mark.parametrize("d,uit", [(0, (1, 2)), (1, (3, 4)),
+                                   (2, (5, 2)), (3, (3, 0))])
+def test_uitvoertegel_klopt_voor_elke_richting(d, uit):
+    """S38, alle vier de zijden. Anker (2,1), footprint rijen 2-4 kolommen 1-3."""
+    sim = make_sim(h=9, w=9, ore_patch=(2, 1, 1, 1))
+    place1(sim, 2, 1, DRILL, d)
+    place1(sim, uit[0], uit[1], BELT, 1)
+    sim.step(sim.cfg.drill_ticks + 2)
+    assert sim.item[0, uit[0], uit[1]] == ORE
+
+
+def test_drill_met_output_buiten_het_bord_levert_niets():
+    """S40. Anker (2,1) naar het westen mikt op kolom 0; leg hem zo neer dat
+    die tegel buiten valt."""
+    sim = make_sim(h=9, w=9, ore_patch=(2, 0, 1, 1))
+    place1(sim, 2, 0, DRILL, 3)         # west -> (3,-1), bestaat niet
+    sim.step(sim.cfg.drill_ticks * 2 + 5)
+    assert sim.buf_out[0, 2, 0] > 0, "hij produceert wel"
+    assert (sim.item[0] == ORE).sum() == 0, "maar levert nergens af"
 
 
 def test_furnace_smelt_erts_naar_plaat():
@@ -288,11 +384,12 @@ def test_alle_envs_blijven_identiek_bij_identieke_bouw():
         sim.place(idx, np.full(n, y), np.full(n, x),
                   np.full(n, ent), np.full(n, d))
 
+    # drill 3x3 op anker (4,1) -> rijen 4-6, kolommen 1-3; uitvoer op (5,4)
     place_all(4, 1, DRILL)
-    for x in range(2, 6):
-        place_all(4, x, BELT)
-    place_all(4, 6, INSERTER)
-    place_all(4, 7, CHEST)
+    for x in range(4, 6):
+        place_all(5, x, BELT)
+    place_all(5, 6, INSERTER)
+    place_all(5, 7, CHEST)
 
     sim.step(400)
     for naam, arr in (("item", sim.item), ("buf_out", sim.buf_out),
@@ -366,14 +463,41 @@ def test_richting_van_furnace_en_chest_doet_niets():
 # -------------------------------------------------------- regressie
 
 @pytest.mark.slow
-def test_demo_keten_levert_23_platen():
+def test_demo_keten_levert_24_platen():
     """Referentiewaarde uit docs/FINDINGS.md F1. Verandert dit getal, dan
     is het gedrag van de simulator veranderd -- dat mag, maar dan moet
     FINDINGS.md mee en moet je weten waarom.
 
-    Was 35 tot 2026-08-06. Gezakt naar 23 door het ijken van de timings tegen
-    Factorio 1.1: furnace 32 -> 48 ticks en inserter 12 -> 18 ticks
-    (SPELREGELS.md N5, N6). Geen regressie maar een correctie."""
+    Geschiedenis: 35 tot 2026-08-06, toen 23 door het ijken van de timings
+    (SPELREGELS.md N5/N6), nu 24 doordat entiteiten echte groottes kregen
+    (SPEC-MULTITILE). De keten is korter geworden -- drie belts in plaats van
+    vijf, want de 3x3-drill en de 2x2-furnace nemen zelf ruimte in.
+
+    De layout komt uit `tasks.plaatketen()` en staat hier niet nog een keer:
+    een tweede kopie is precies wat er bij de vorige wijziging achterbleef."""
+    from factosim.tasks import ORE_PATCH, plaatketen
+
+    sim = FactoSim(Config(n_envs=2, height=12, width=12, ore_patch=ORE_PATCH))
+    for (y, x, ent, d) in plaatketen():
+        assert place1(sim, y, x, ent, d)[0], f"{ent} op ({y},{x}) mislukte"
+
+    sim.step(1200)
+    assert sim.chest[0, PLATE] == 24
+
+
+def test_met_alle_groottes_op_1x1_gedraagt_de_sim_zich_als_vroeger(monkeypatch):
+    """**De belangrijkste test van de multitile-wijziging** (S35).
+
+    Zet je alle footprints terug op 1x1, dan moet de simulator exact doen wat
+    hij vóór 2026-08-07 deed: dezelfde keten, dezelfde 23 platen (F1 van toen).
+
+    Waarom dit ertoe doet: zonder deze test is elke afwijking dubbelzinnig.
+    Levert een trede ineens andere cijfers, dan is de vraag "is de wereld
+    veranderd of is het ankerwerk stuk?". Deze test beantwoordt die vraag.
+    """
+    monkeypatch.setattr("factosim.sim.GROOTTE_H", np.ones(7, np.int32))
+    monkeypatch.setattr("factosim.sim.GROOTTE_W", np.ones(7, np.int32))
+
     sim = FactoSim(Config(n_envs=2, height=10, width=12, ore_patch=(4, 1, 2, 2)))
     place1(sim, 4, 2, DRILL, 1)
     for x in range(3, 8):
@@ -384,4 +508,26 @@ def test_demo_keten_levert_23_platen():
     place1(sim, 4, 11, CHEST, 1)
 
     sim.step(1200)
-    assert sim.chest[0, PLATE] == 23
+    assert sim.chest[0, PLATE] == 23, "de 1x1-terugval reproduceert F1 niet meer"
+
+
+def test_uitvoertegel_valt_bij_1x1_samen_met_de_cel_ervoor(monkeypatch):
+    """S24: de zijde-middenformule moet bij 1x1 hetzelfde geven als `front`.
+    Doet hij dat niet, dan is de formule zelf verkeerd afgeleid."""
+    monkeypatch.setattr("factosim.sim.GROOTTE_H", np.ones(7, np.int32))
+    monkeypatch.setattr("factosim.sim.GROOTTE_W", np.ones(7, np.int32))
+
+    sim = make_sim(h=7, w=7, ore_patch=(3, 3, 1, 1))
+    for d in range(4):
+        sim.dirn[:] = d
+        sim._refresh_targets()
+        assert np.array_equal(sim.uit, sim.front), f"richting {d} wijkt af"
+        assert np.array_equal(sim.uit_ok, sim.front_ok)
+
+
+def test_plaatketen_past_precies_op_twaalf_kolommen():
+    """S30: 12x12 blijft, en dat is krap voor de plaatketen. Loopt hij ooit
+    van het bord, dan hoort dat hier te knallen en niet in een training."""
+    from factosim.tasks import plaatketen
+    kolommen = [x + int(GROOTTE_W[ent]) - 1 for (_, x, ent, _) in plaatketen()]
+    assert max(kolommen) == 11, f"laatste kolom is {max(kolommen)}, niet 11"

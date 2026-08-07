@@ -20,9 +20,13 @@ runs/
 tensorboard/
 wandb/
 
-# Spel-data: groot en auteursrechtelijk beschermd. Nooit committen.
+# Spel-data: auteursrechtelijk beschermd (Wube). Prima voor eigen gebruik,
+# nooit in de geschiedenis -- dan hoeft die niet herschreven te worden als
+# de repo ooit opengaat. De sprites reizen via OneDrive naar de andere
+# machine; zie scripts/fetch_sprites.py.
 data/data-raw-dump.json
 data/base/
+data/sprites/
 *.zip
 
 # Machine-specifiek: permissies verschillen per machine, niet delen

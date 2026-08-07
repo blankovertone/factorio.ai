@@ -14,6 +14,7 @@ import numpy as np
 
 from .explain import (ITEM_NAAM, beschrijf_erts, beschrijf_regels,
                       describe_action)
+from .sim import GROOTTE_H, GROOTTE_W
 
 
 def _snapshot(env, n, stap, label, actie=None, reward=0.0, illegaal=False):
@@ -28,6 +29,9 @@ def _snapshot(env, n, stap, label, actie=None, reward=0.0, illegaal=False):
         "reward": float(reward),
         "ent": s.ent[n].astype(int).tolist(),
         "dir": s.dirn[n].astype(int).tolist(),
+        # de ankercel per tegel; nodig om een multi-tile entiteit als één
+        # geheel te tekenen in plaats van als negen losse kopieën
+        "anker": s.anker[n].astype(int).tolist(),
         "item": s.item[n].astype(int).tolist(),
         "buf_in": s.buf_in[n].astype(int).tolist(),
         "buf_out": s.buf_out[n].astype(int).tolist(),
@@ -76,6 +80,8 @@ def episode_trace(env, agent, n=0, taak="?", agent_naam="?"):
         "ticks_per_step": int(env.ticks_per_step),
         "settle_ticks": int(env.settle_ticks),
         "n_acties": int(env.n_actions),
+        "groottes": {int(e): [int(GROOTTE_H[e]), int(GROOTTE_W[e])]
+                     for e in range(len(GROOTTE_H))},
         "first_item_bonus": float(env.first_item_bonus),
         "illegal_penalty": float(env.illegal_penalty),
         "regels": beschrijf_regels(cfg),

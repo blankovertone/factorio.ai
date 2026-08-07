@@ -13,22 +13,19 @@ had voorgebouwd, niet in de agent.
 
 import numpy as np
 
-from ..sim import BELT, CHEST, DRILL, FURNACE, INSERTER, ORE, PLATE
+from ..sim import ORE, PLATE
 
-# De ertsketen: drill -> belt -> inserter -> chest. Dit is exact de layout
-# die tasks._base_line() gedeeltelijk voorbouwt.
-ORE_CHAIN = ([(7, 1, DRILL, 1)]
-             + [(7, x, BELT, 1) for x in range(2, 8)]
-             + [(7, 8, INSERTER, 1), (7, 9, CHEST, 1)])
 
-# De plaatketen: erts gaat via een inserter de furnace in, en de plaat er aan
-# de andere kant weer uit. Twee tegels langer, dus x loopt hier tot 10.
-PLATE_CHAIN = ([(7, 1, DRILL, 1)]
-               + [(7, x, BELT, 1) for x in range(2, 7)]
-               + [(7, 7, INSERTER, 1), (7, 8, FURNACE, 1),
-                  (7, 9, INSERTER, 1), (7, 10, CHEST, 1)])
+def _ketens():
+    """De doelketens, opgehaald bij `tasks` in plaats van hier herhaald.
 
-CHAIN_FOR_ITEM = {ORE: ORE_CHAIN, PLATE: PLATE_CHAIN}
+    Hier stond tot 2026-08-07 een tweede kopie van de layout, met absolute
+    coordinaten. Toen de drill 3x3 werd schoof de keten op en bleef die kopie
+    achter -- de agent probeerde toen een belt te leggen midden in de drill.
+    Eén bron dus. Import staat lokaal omdat `tasks` de env importeert.
+    """
+    from .. import tasks
+    return {ORE: tasks.ertsketen(), PLATE: tasks.plaatketen()}
 
 
 class ScriptedAgent:
@@ -48,11 +45,12 @@ class ScriptedAgent:
         if self._per_wereld:
             return                      # het plan komt bij elke act() vers
 
-        plan = plan if plan is not None else CHAIN_FOR_ITEM.get(env.target)
+        ketens = _ketens()
+        plan = plan if plan is not None else ketens.get(env.target)
         if plan is None:
             raise ValueError(
                 f"geen scripted plan voor doel-item {env.target}; "
-                f"bekend: {sorted(CHAIN_FOR_ITEM)}")
+                f"bekend: {sorted(ketens)}")
         self._check_past_op_grid(plan)
 
         self.ys = np.array([c[0] for c in plan], np.int64)

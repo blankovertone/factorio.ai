@@ -32,6 +32,27 @@ ITEM_CHAR = {NO_ITEM: " ", ORE: "o", PLATE: "p", GEAR: "g"}
 DY = np.array([-1, 0, 1, 0], dtype=np.int32)
 DX = np.array([0, 1, 0, -1], dtype=np.int32)
 
+# ---------------------------------------------------------------- groottes
+# Geverifieerd op de wiki, zie docs/FACTORIO-DATA.md §Groottes. Belt,
+# inserter en chest zijn in het echte spel ook 1x1; alleen deze drie niet.
+#
+# Een entiteit die meer dan één cel beslaat heeft een ANKER: de
+# linkerbovenhoek. `ent` en `dirn` staan op alle tegels van de footprint,
+# maar `timer`, `buf_in` en `buf_out` alleen op het anker -- anders zou een
+# 3x3-drill negen keer produceren. Zie docs/SPEC-MULTITILE.md S13-S17.
+GROOTTE = {
+    EMPTY: (1, 1),
+    DRILL: (3, 3),
+    BELT: (1, 1),
+    INSERTER: (1, 1),
+    FURNACE: (2, 2),
+    ASSEMBLER: (3, 3),
+    CHEST: (1, 1),
+}
+GROOTTE_H = np.array([GROOTTE[e][0] for e in range(N_ENT)], np.int32)
+GROOTTE_W = np.array([GROOTTE[e][1] for e in range(N_ENT)], np.int32)
+MAX_GROOTTE = int(max(GROOTTE_H.max(), GROOTTE_W.max()))
+
 
 @dataclass
 class Config:
@@ -70,6 +91,9 @@ class FactoSim:
         self.N, self.H, self.W = N, H, W
         self.HW = H * W
         self._env_idx = np.arange(N)[:, None]
+        # platte index van elke cel; hiermee is "ben ik mijn eigen anker" één
+        # vergelijking in plaats van een loop
+        self._cel_idx = np.arange(self.HW, dtype=np.int32).reshape(H, W)
         self.rng = np.random.default_rng(cfg.seed)
         self.reset()
 
@@ -83,6 +107,9 @@ class FactoSim:
         self.buf_in = np.zeros((N, H, W), np.int16)   # machine input
         self.buf_out = np.zeros((N, H, W), np.int16)  # machine output
         self.timer = np.zeros((N, H, W), np.int16)
+        # per cel de platte index van de ankercel van de entiteit die er
+        # staat; -1 als de cel leeg is
+        self.anker = np.full((N, H, W), -1, np.int32)
         self.chest = np.zeros((N, N_ITEM), np.int64)  # totaal afgeleverd
 
         self.ore = np.zeros((N, H, W), bool)
@@ -93,7 +120,8 @@ class FactoSim:
 
     # -------------------------------------------------- doelcellen berekenen
     def _refresh_targets(self):
-        """Voor elke cel: de vlakke index van de cel voor/achter zich."""
+        """Voor elke cel: de vlakke index van de cel voor/achter zich, en de
+        uitvoertegel als die cel een ankerpunt zou zijn."""
         H, W = self.H, self.W
         yy, xx = np.meshgrid(np.arange(H), np.arange(W), indexing="ij")
         d = self.dirn.astype(np.int32)
@@ -104,26 +132,96 @@ class FactoSim:
         self.front = (np.clip(fy, 0, H - 1) * W + np.clip(fx, 0, W - 1)).reshape(self.N, -1)
         self.back = (np.clip(by, 0, H - 1) * W + np.clip(bx, 0, W - 1)).reshape(self.N, -1)
 
+        # De uitvoertegel: het MIDDEN VAN ÉÉN ZIJDE van de footprint, welke
+        # zijde bepaalt de richting (SPEC-MULTITILE S22/S23). Voor een 1x1
+        # valt dit exact samen met `front` -- dat is het criterium waaraan de
+        # formule moet voldoen, niet een toevalligheid.
+        e = self.ent.astype(np.int32)
+        h, w = GROOTTE_H[e], GROOTTE_W[e]
+        uy = np.select([d == 0, d == 1, d == 2, d == 3],
+                       [yy - 1, yy + h // 2, yy + h, yy + h // 2])
+        ux = np.select([d == 0, d == 1, d == 2, d == 3],
+                       [xx + w // 2, xx + w, xx + w // 2, xx - 1])
+        self.uit_ok = (uy >= 0) & (uy < H) & (ux >= 0) & (ux < W)
+        self.uit = (np.clip(uy, 0, H - 1) * W
+                    + np.clip(ux, 0, W - 1)).reshape(self.N, -1)
+
+    # ---------------------------------------------------------------- anker
+    def is_anker(self):
+        """(N,H,W) bool: staat hier het ankerpunt van een entiteit?
+
+        Een lege cel heeft `anker == -1` en is dus nooit een anker.
+        """
+        return self.anker == self._cel_idx
+
     # ------------------------------------------------------------- bouwen
     def place(self, env_ids, ys, xs, ent_type, dirs):
-        """Plaats entiteiten. Alle argumenten zijn arrays van gelijke lengte."""
+        """Plaats entiteiten. Alle argumenten zijn arrays van gelijke lengte.
+
+        `(ys, xs)` is het **ankerpunt** = de linkerbovenhoek van de footprint
+        (S17). Een plaatsing is geldig als de hele footprint binnen het bord
+        valt en leeg is (S18), en voor een drill bovendien als minstens één
+        HOEKTEGEL op erts ligt (S19).
+
+        De loops hieronder gaan over de footprint (hooguit 3x3), niet over N.
+        Dat is toegestaan: ze werken op alle werelden tegelijk.
+
+        Let op: twee plaatsingen in dezelfde aanroep die elkaar overlappen
+        worden niet tegen elkaar gecontroleerd. `env.step()` doet er hooguit
+        één per wereld, dus dat komt niet voor.
+        """
         env_ids = np.asarray(env_ids)
         ys, xs = np.asarray(ys), np.asarray(xs)
         ent_type, dirs = np.asarray(ent_type), np.asarray(dirs)
 
-        legal = np.ones(len(env_ids), bool)
-        # drill mag alleen op erts; de rest mag overal (ook op erts)
-        on_ore = self.ore[env_ids, ys, xs]
-        legal &= (ent_type != DRILL) | on_ore
-        legal &= self.ent[env_ids, ys, xs] == EMPTY
+        h = GROOTTE_H[ent_type]
+        w = GROOTTE_W[ent_type]
 
-        e, y, x = env_ids[legal], ys[legal], xs[legal]
-        self.ent[e, y, x] = ent_type[legal]
-        self.dirn[e, y, x] = dirs[legal]
-        self.buf_in[e, y, x] = 0
-        self.buf_out[e, y, x] = 0
-        self.timer[e, y, x] = 0
-        if legal.any():
+        # -- 1. past de footprint op het bord?
+        legal = ((ys >= 0) & (xs >= 0)
+                 & (ys + h <= self.H) & (xs + w <= self.W))
+
+        # -- 2. is elke tegel van de footprint leeg?
+        for dy in range(MAX_GROOTTE):
+            for dx in range(MAX_GROOTTE):
+                doet_mee = legal & (dy < h) & (dx < w)
+                k = np.nonzero(doet_mee)[0]
+                if not len(k):
+                    continue
+                bezet = self.ent[env_ids[k], ys[k] + dy, xs[k] + dx] != EMPTY
+                legal[k[bezet]] = False
+
+        # -- 3. drill: minstens één hoek op erts
+        k = np.nonzero(legal & (ent_type == DRILL))[0]
+        if len(k):
+            e_, y_, x_ = env_ids[k], ys[k], xs[k]
+            hh, ww = h[k] - 1, w[k] - 1
+            hoek = (self.ore[e_, y_, x_]
+                    | self.ore[e_, y_, x_ + ww]
+                    | self.ore[e_, y_ + hh, x_]
+                    | self.ore[e_, y_ + hh, x_ + ww])
+            legal[k[~hoek]] = False
+
+        # -- 4. schrijven: type en richting op de hele footprint, buffers
+        #       alleen op het anker
+        k = np.nonzero(legal)[0]
+        if len(k):
+            e_, y_, x_ = env_ids[k], ys[k], xs[k]
+            t_, d_ = ent_type[k], dirs[k]
+            anker_idx = (y_ * self.W + x_).astype(np.int32)
+            hh, ww = h[k], w[k]
+            for dy in range(MAX_GROOTTE):
+                for dx in range(MAX_GROOTTE):
+                    j = np.nonzero((dy < hh) & (dx < ww))[0]
+                    if not len(j):
+                        continue
+                    yy, xx = y_[j] + dy, x_[j] + dx
+                    self.ent[e_[j], yy, xx] = t_[j]
+                    self.dirn[e_[j], yy, xx] = d_[j]
+                    self.anker[e_[j], yy, xx] = anker_idx[j]
+            self.buf_in[e_, y_, x_] = 0
+            self.buf_out[e_, y_, x_] = 0
+            self.timer[e_, y_, x_] = 0
             self._refresh_targets()
         return legal
 
@@ -179,12 +277,17 @@ class FactoSim:
     def _step_machines(self):
         cfg = self.cfg
         ent, timer = self.ent, self.timer
+
+        # Alleen het ANKER produceert. Zonder dit masker zou een 3x3-drill
+        # negen keer per `drill_ticks` erts opleveren (S15/S16).
+        anker = self.is_anker()
+
         busy = timer > 0
         timer[busy] -= 1
         done = busy & (timer == 0)
 
         # -- drills: erts uit de grond -> eigen outputbuffer
-        drill = ent == DRILL
+        drill = (ent == DRILL) & anker
         self.buf_out[done & drill] += 1
         start = drill & (timer == 0) & (self.buf_out < cfg.machine_out_cap)
         timer[start] = cfg.drill_ticks
@@ -193,7 +296,7 @@ class FactoSim:
             (FURNACE, cfg.furnace_ticks, cfg.furnace_recipe),
             (ASSEMBLER, cfg.assembler_ticks, cfg.assembler_recipe),
         ):
-            m = ent == kind
+            m = (ent == kind) & anker
             self.buf_out[done & m] += 1
             _, need, _ = recipe
             can_start = (m & (timer == 0) & (self.buf_in >= need)
@@ -201,16 +304,25 @@ class FactoSim:
             self.buf_in[can_start] -= need
             timer[can_start] = ticks
 
-        # -- drill duwt zelf op de belt ervoor (zoals in het spel)
-        self._machine_to_belt(DRILL, ORE)
+        # -- drill duwt zelf op zijn uitvoertegel (zoals in het spel)
+        self._machine_to_belt(DRILL, ORE, anker)
 
-    def _machine_to_belt(self, kind, item_type):
+    def _machine_to_belt(self, kind, item_type, anker=None):
+        """Een machine legt zelf een item op zijn uitvoertegel.
+
+        Die tegel is het midden van één zijde van de footprint (S22), niet de
+        cel voor het anker -- voor een 1x1 is dat hetzelfde, voor een 3x3 niet.
+        """
+        if anker is None:
+            anker = self.is_anker()
         flat_item = self.item.reshape(self.N, -1)
         flat_ent = self.ent.reshape(self.N, -1)
-        src = (self.ent == kind) & (self.buf_out > 0)
-        src = src.reshape(self.N, -1) & self.front_ok.reshape(self.N, -1)
-        tgt_free = (np.take_along_axis(flat_ent, self.front, 1) == BELT) & \
-                   (np.take_along_axis(flat_item, self.front, 1) == NO_ITEM)
+        tgt = self.uit
+
+        src = (self.ent == kind) & (self.buf_out > 0) & anker
+        src = src.reshape(self.N, -1) & self.uit_ok.reshape(self.N, -1)
+        tgt_free = (np.take_along_axis(flat_ent, tgt, 1) == BELT) & \
+                   (np.take_along_axis(flat_item, tgt, 1) == NO_ITEM)
         go = src & tgt_free
         if not go.any():
             return
@@ -218,10 +330,10 @@ class FactoSim:
         src_idx = np.broadcast_to(np.arange(self.HW), (self.N, self.HW))
         winner = np.full((self.N, self.HW), self.HW, np.int32)
         rows = np.broadcast_to(self._env_idx, (self.N, self.HW))
-        np.minimum.at(winner, (rows[go], self.front[go]), src_idx[go])
-        go &= np.take_along_axis(winner, self.front, 1) == src_idx
+        np.minimum.at(winner, (rows[go], tgt[go]), src_idx[go])
+        go &= np.take_along_axis(winner, tgt, 1) == src_idx
         e, s = np.nonzero(go)
-        flat_item[e, self.front[e, s]] = item_type
+        flat_item[e, tgt[e, s]] = item_type
         self.buf_out.reshape(self.N, -1)[e, s] -= 1
 
     # ------------------------------------------------------------ inserters
@@ -242,7 +354,17 @@ class FactoSim:
         src_ent = np.take_along_axis(flat_ent, src, 1)
         tgt_ent = np.take_along_axis(flat_ent, tgt, 1)
         src_item = np.take_along_axis(flat_item, src, 1)
-        src_out = np.take_along_axis(flat_out, src, 1)
+
+        # Buffers van een multi-tile machine staan op zijn ANKER, niet op de
+        # tegel waar de inserter tegenaan staat. Doorverwijzen dus -- daardoor
+        # kan een inserter een 2x2-furnace vanaf elke zijde bedienen (S26/S27).
+        flat_anker = self.anker.reshape(self.N, -1)
+        src_buf = np.take_along_axis(flat_anker, src, 1)
+        tgt_buf = np.take_along_axis(flat_anker, tgt, 1)
+        src_buf = np.where(src_buf >= 0, src_buf, src)
+        tgt_buf = np.where(tgt_buf >= 0, tgt_buf, tgt)
+
+        src_out = np.take_along_axis(flat_out, src_buf, 1)
 
         # Wat pakt hij op? Let op: NIET uit een drill. Die duwt alleen op zijn
         # eigen outputtegel; een inserter kan er in het spel niets uit halen
@@ -258,7 +380,7 @@ class FactoSim:
 
         # waar zet hij het neer?
         tgt_item = np.take_along_axis(flat_item, tgt, 1)
-        tgt_in = np.take_along_axis(flat_in, tgt, 1)
+        tgt_in = np.take_along_axis(flat_in, tgt_buf, 1)
         to_belt = (tgt_ent == BELT) & (tgt_item == NO_ITEM)
         to_chest = tgt_ent == CHEST
         to_furnace = (tgt_ent == FURNACE) & (carried == cfg.furnace_recipe[0]) \
@@ -271,17 +393,18 @@ class FactoSim:
 
         e, s = np.nonzero(go)
         si, ti = src[e, s], tgt[e, s]
+        si_buf, ti_buf = src_buf[e, s], tgt_buf[e, s]
         it = carried[e, s]
 
         take_belt = from_belt[e, s]
         flat_item[e[take_belt], si[take_belt]] = NO_ITEM
         take_mach = ~take_belt
-        flat_out[e[take_mach], si[take_mach]] -= 1
+        flat_out[e[take_mach], si_buf[take_mach]] -= 1
 
         put_belt = to_belt[e, s]
         flat_item[e[put_belt], ti[put_belt]] = it[put_belt]
         put_mach = (to_furnace | to_asm)[e, s]
-        flat_in[e[put_mach], ti[put_mach]] += 1
+        flat_in[e[put_mach], ti_buf[put_mach]] += 1
         put_chest = to_chest[e, s]
         np.add.at(self.chest, (e[put_chest], it[put_chest]), 1)
 

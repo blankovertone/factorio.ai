@@ -1,9 +1,10 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2026-08-06 (sessie 5)
-**Status:** ✅ Fase 1 — SC1 gehaald (F5.1), sim geijkt (F9), migratie
-geverifieerd. Q9 beantwoord: de policy memoriseert een coördinaat (F11).
-Volgende: t1-wijzigingen bundelen, dán hertrainen
+**Status:** 🔄 Fase 1 — curriculum herbouwd als basisladder B.001–B.013
+(DEC-15). Q9 beantwoord en negatief: de policy memoriseerde een coördinaat
+(F11). Nog niets getraind op v2.
+**Volgende:** §PRIORITEIT 0 hieronder — thema's A t/m D
 **Einddoel:** raketlancering in Factorio 1.1 (DEC-06, DEC-07)
 
 Fasering en het waarom van de volgorde: [`docs/ROADMAP.md`](../docs/ROADMAP.md).
@@ -87,6 +88,12 @@ tredes kloppen, mag er een geheugen op gebouwd worden.
       keten 25,4 erts waar de korte 26,0 haalt (transittijd?), en waarom
       levert B.005 met 24 beurten 49,3 op — is dat alleen de langere episode
       of gebeurt er meer?
+- [ ] **Q10 — entiteiten krijgen echte groottes.** Uit thema C gekomen: de
+      viewer met sprites maakte zichtbaar dat een mining drill als één vakje
+      getekend wordt terwijl hij er negen beslaat. Spec ligt klaar in
+      [`docs/SPEC-MULTITILE.md`](../docs/SPEC-MULTITILE.md), genummerd S1–S45.
+      **Wacht op goedkeuring van Koen**; S43/S44/S45 zijn open keuzes.
+      Nu doen omdat er nog niets getraind is op v2 — later is het duurder
 - [ ] Openstaande vragen van Koen: voegt B.010/B.011 (kist) iets toe boven
       B.008/B.009? Moet de plaatketen (furnace) er nu al bij?
 

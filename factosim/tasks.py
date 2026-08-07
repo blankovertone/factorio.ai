@@ -15,7 +15,8 @@ daarom `B.001`, `B.002`, ... zonder beschrijving erin (DEC-15).
 """
 
 import numpy as np
-from .sim import Config, BELT, CHEST, DRILL, INSERTER, ORE
+from .sim import (Config, BELT, CHEST, DRILL, FURNACE, GROOTTE_H, GROOTTE_W,
+                  INSERTER, MAX_GROOTTE, ORE)
 from .env import FactoEnv
 
 ORE_PATCH = (7, 1, 2, 2)
@@ -49,22 +50,84 @@ class Task(FactoEnv):
         return self.observe()
 
 
-BELT_X = range(2, 8)          # de belttegels van de vaste ertsketen
 NOORD, OOST, ZUID = 0, 1, 2
 
-# De vaste opzet: ertsveld op rij 7, kist op (7,9). B.001 en B.002 draaien
-# hierop en hun metingen mogen niet verschuiven.
+# De vaste opzet: ertsveld op rij 7, keten over rij 7.
 RIJ_VAST = 7
 KOL_ERTS = 1                  # linkerkolom van het 2x2-ertsveld
-KOL_KIST = 9
 RIJEN_VARIABEL = range(1, 10)  # marge houden t.o.v. de rand; erts is 2 hoog
 
+# --- geometrie die volgt uit de groottes (SPEC-MULTITILE S29) --------------
+#
+# De drill is 3x3 en zijn uitvoertegel is het midden van één zijde. Naar het
+# oosten is dat `(anker_y + 1, anker_x + 3)`. Wil je die tegel op RIJ_VAST
+# hebben -- zodat de keten een rechte lijn blijft -- dan moet het anker één
+# rij hoger liggen. Alles hieronder is afgeleid, niet los ingetypt: verandert
+# de grootte van de drill, dan schuift de keten vanzelf mee.
+DRILL_H = int(GROOTTE_H[DRILL])
+DRILL_W = int(GROOTTE_W[DRILL])
 
-def _base_line(gap=None):
-    cells = [(7, 1, DRILL, 1)]
-    cells += [(7, x, BELT, 1) for x in BELT_X if x != gap]
-    cells += [(7, 8, INSERTER, 1), (7, 9, CHEST, 1)]
+RIJ_DRILL_ANKER = RIJ_VAST - DRILL_H // 2   # 6 bij een 3x3
+KOL_BOCHT = KOL_ERTS + DRILL_W              # 4: hier komt het erts op de belt
+KOL_KIST = 10
+KOL_INS = KOL_KIST - 1
+BELT_X = range(KOL_BOCHT, KOL_INS)          # 4 t/m 8
+B001_GAT = 5                  # de vaste gatpositie van B.001
+
+
+def ertsketen(gap=None):
+    """De vaste ertsketen: drill -> belt -> inserter -> kist.
+
+    Dit is de **enige** definitie van die layout. `ScriptedAgent` haalt hem
+    hier op; er hoort nergens een tweede kopie te staan. Tot 2026-08-07 stond
+    die er wel, en toen de drill 3x3 werd bleef hij achter.
+
+    De drill is 3x3 en verankert op `(RIJ_VAST - 1, KOL_ERTS)`: dan ligt zijn
+    uitvoertegel -- het midden van de oostzijde -- precies op `RIJ_VAST`, en
+    blijft de keten een rechte lijn. Zie SPEC-MULTITILE S29.
+
+    Met `gap` laat je één belttegel weg; dat is B.001.
+    """
+    cells = [(RIJ_DRILL_ANKER, KOL_ERTS, DRILL, 1)]
+    cells += [(RIJ_VAST, x, BELT, 1) for x in BELT_X if x != gap]
+    cells += [(RIJ_VAST, KOL_INS, INSERTER, 1), (RIJ_VAST, KOL_KIST, CHEST, 1)]
     return cells
+
+
+def plaatketen():
+    """Erts -> plaat: de ertsketen met een furnace ertussen.
+
+    De furnace is 2x2 en verankert op `RIJ_VAST` (dus rijen 7-8). Een
+    inserter mag hem vanaf elke zijde bedienen (S27), dus de keten blijft op
+    één rij liggen.
+
+    Past **precies** op 12 kolommen (S30), en dus met minder belts dan de
+    ertsketen -- die heeft er vijf, deze drie:
+
+        drill 1-3 · belt 4-6 · inserter 7 · furnace 8-9 · inserter 10 · kist 11
+
+    De kolommen worden hier afgeleid uit de groottes, niet ingetypt. Verandert
+    de furnace ooit van formaat, dan schuift de rest mee in plaats van stil
+    van het bord te vallen.
+
+    Nog geen trede gebruikt dit; het is de bovengrens-referentie voor
+    `demo.py` en de opstap naar de plaat-tredes.
+    """
+    n_belts = 3
+    kol_ins1 = KOL_BOCHT + n_belts
+    kol_furnace = kol_ins1 + 1
+    kol_ins2 = kol_furnace + int(GROOTTE_W[FURNACE])
+    kol_kist = kol_ins2 + 1
+    return ([(RIJ_DRILL_ANKER, KOL_ERTS, DRILL, 1)]
+            + [(RIJ_VAST, x, BELT, 1) for x in range(KOL_BOCHT, kol_ins1)]
+            + [(RIJ_VAST, kol_ins1, INSERTER, 1),
+               (RIJ_VAST, kol_furnace, FURNACE, 1),
+               (RIJ_VAST, kol_ins2, INSERTER, 1),
+               (RIJ_VAST, kol_kist, CHEST, 1)])
+
+
+# Oude naam, nog gebruikt door b001/b002.
+_base_line = ertsketen
 
 
 # ---------------------------------------------------------------- de keten
@@ -84,15 +147,23 @@ def _keten(rij_drill, rij_kist, hoogte, kol_erts=KOL_ERTS, kol_kist=KOL_KIST):
     Het aantal belts is daarmee **niet constant**: het hangt af van hoe ver
     de rijen uit elkaar liggen.
 
+    `rij_drill` is de rij waar de drill zijn erts **aflevert**, niet waar zijn
+    anker staat. Bij een 3x3-drill ligt dat anker een rij hoger en drie
+    kolommen naar links van de uitvoertegel (S29); die omrekening gebeurt
+    hier, zodat de rest van het bestand over de keten kan praten in termen van
+    "waar komt het erts op de belt".
+
     Geeft (env, y, x, ent, dir), allemaal 1-D en even lang.
     """
     n = len(rij_drill)
     env = np.arange(n)
-    kol_bocht = kol_erts + 1          # de drill duwt hierheen
+    kol_bocht = kol_erts + DRILL_W    # de drill duwt hierheen
     kol_ins = kol_kist - 1
+    y_anker = rij_drill - DRILL_H // 2
 
-    # -- het verticale stuk: alle rijen tussen drill en kist, op kol_bocht.
-    #    Masker in plaats van loop, want de lengte verschilt per wereld.
+    # -- het verticale stuk: alle rijen tussen de uitvoertegel en de kist, op
+    #    kol_bocht. Masker in plaats van loop, want de lengte verschilt per
+    #    wereld.
     kandidaat = np.arange(hoogte)[None, :]
     lo = np.minimum(rij_drill, rij_kist)[:, None]
     hi = np.maximum(rij_drill, rij_kist)[:, None]
@@ -112,7 +183,7 @@ def _keten(rij_drill, rij_kist, hoogte, kol_erts=KOL_ERTS, kol_kist=KOL_KIST):
     return (
         np.concatenate([env,        e_v,                    e_h,
                         env,        env]),
-        np.concatenate([rij_drill,  y_v,                    y_h,
+        np.concatenate([y_anker,    y_v,                    y_h,
                         rij_kist,   rij_kist]),
         np.concatenate([np.full(n, kol_erts), np.full(len(y_v), kol_bocht), x_h,
                         np.full(n, kol_ins), np.full(n, kol_kist)]),
@@ -133,9 +204,25 @@ def _plaats(sim, env, y, x, ent, dirs):
     de doelcellen bij élke aanroep -- O(N·H·W) per cel, en een keten van 10
     cellen doet dat dan tien keer per reset. De taak bouwt per definitie een
     geldige wereld, dus die controle heeft hier geen werk te doen.
+
+    Wel moet de **footprint** hier uitgeschreven worden, net als in `place()`:
+    `(y, x)` is het ankerpunt, en een drill beslaat negen cellen. Vergeet je
+    `anker` te zetten, dan is de machine nergens zijn eigen anker en
+    produceert hij nooit -- stil, zonder foutmelding.
     """
-    sim.ent[env, y, x] = ent
-    sim.dirn[env, y, x] = dirs
+    ent = np.asarray(ent)
+    env, y, x = np.asarray(env), np.asarray(y), np.asarray(x)
+    h, w = GROOTTE_H[ent], GROOTTE_W[ent]
+    anker_idx = (y * sim.W + x).astype(np.int32)
+
+    for dy in range(MAX_GROOTTE):
+        for dx in range(MAX_GROOTTE):
+            j = np.nonzero((dy < h) & (dx < w))[0]
+            if not len(j):
+                continue
+            sim.ent[env[j], y[j] + dy, x[j] + dx] = ent[j]
+            sim.dirn[env[j], y[j] + dy, x[j] + dx] = dirs[j]
+            sim.anker[env[j], y[j] + dy, x[j] + dx] = anker_idx[j]
     sim._refresh_targets()
 
 
@@ -153,7 +240,7 @@ def _zet_erts(sim, rij, kol=KOL_ERTS, h=2, w=2):
             sim.ore[env, rij + dy, kol + dx] = True
 
 
-def b001(cfg=None, gap=5, **kw):
+def b001(cfg=None, gap=B001_GAT, **kw):
     """B.001 -- één ontbrekende belttegel op een vaste plek.
 
     De enige trede waar willekeurig bouwen af en toe per ongeluk scoort. Dat
@@ -190,14 +277,16 @@ def b002(cfg=None, **kw):
         # sim.rng loopt door over resets, dus elke episode een nieuwe trekking
         gat = e.sim.rng.integers(BELT_X.start, BELT_X.stop, size=n)
 
-        _line(e, [(7, 1, DRILL, OOST), (7, 8, INSERTER, OOST),
-                  (7, 9, CHEST, OOST)])
+        _line(e, [(RIJ_DRILL_ANKER, KOL_ERTS, DRILL, OOST),
+                  (RIJ_VAST, KOL_INS, INSERTER, OOST),
+                  (RIJ_VAST, KOL_KIST, CHEST, OOST)])
 
-        # Loop over 6 vaste posities, niet over de N werelden: per positie
-        # plaatsen we in één keer in alle envs waar die tegel niet het gat is.
+        # Loop over de vaste beltposities, niet over de N werelden: per
+        # positie plaatsen we in één keer in alle envs waar die tegel niet
+        # het gat is.
         for x in BELT_X:
             ids = np.nonzero(gat != x)[0]
-            e.sim.place(ids, np.full(len(ids), 7), np.full(len(ids), x),
+            e.sim.place(ids, np.full(len(ids), RIJ_VAST), np.full(len(ids), x),
                         np.full(len(ids), BELT), np.full(len(ids), OOST))
 
         # Bewaren zodat tests en de viewer kunnen nagaan waar het gat lag --

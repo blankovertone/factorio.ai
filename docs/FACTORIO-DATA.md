@@ -126,6 +126,27 @@ volgt uit recept ÷ crafting speed.
 | Footprint | 3×3 tegels | 1×1 | Q10 |
 | Stroom | 75 kW | geen | fase 4 |
 
+### Groottes — de invoer voor Q10
+
+Alle zes de plaatsbare entiteiten, opgezocht op de wiki (2026-08-07). Dit is
+de tabel waar de multi-tile-spec op gebouwd wordt.
+
+| Entiteit | Echt spel (1.1) | factosim nu |
+|---|---|---|
+| Transport belt | **1×1** | 1×1 ✅ |
+| Inserter | **1×1** | 1×1 ✅ |
+| Wooden chest | **1×1** | 1×1 ✅ |
+| Stone furnace | **2×2** | 1×1 ❌ |
+| Electric mining drill | **3×3** | 1×1 ❌ |
+| Assembling machine 1 | **3×3** | 1×1 ❌ |
+
+Drie van de zes kloppen dus al. Alleen furnace, drill en assembler moeten
+groeien — en die drie hebben **onderling verschillende** groottes, wat
+uitlijning zelf onderdeel van het probleem maakt (N7).
+
+De drill heeft daarnaast een mijngebied van 5×5 dat we bewust **niet**
+overnemen; zie `SPELREGELS.md` N4.
+
 ### De verhoudingen — dit is wat telt
 
 factosim draait **4× sneller dan Factorio, uniform**. Dat is een keuze van

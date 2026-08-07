@@ -63,12 +63,41 @@ def baselines(task, n_envs, seed, device, episodes=8):
     return {"random": rnd, "scripted": scr}
 
 
+def laad_init(pad, seed):
+    """Startgewichten voor een warm start.
+
+    `pad` mag naar één checkpoint wijzen, of naar een runmap -- dan pakt hij
+    `seed<n>/checkpoint.pt` van dezelfde seed. Zo blijft
+    `--init experiments/runs/<vorige-trede>` genoeg voor drie seeds.
+    """
+    p = Path(pad)
+    if p.is_dir():
+        kandidaat = p / f"seed{seed}" / "checkpoint.pt"
+        if not kandidaat.exists():
+            raise SystemExit(
+                f"--init {p} is een map maar {kandidaat} bestaat niet. "
+                f"Wijs naar een checkpoint of naar een runmap met seed{seed}/.")
+        p = kandidaat
+    if not p.exists():
+        raise SystemExit(f"--init: {p} bestaat niet")
+
+    ckpt = torch.load(p, map_location="cpu", weights_only=False)
+    return ckpt["model"], {"pad": str(p), "taak": ckpt.get("task"),
+                           "seed": ckpt.get("seed")}
+
+
 def run_one(args, seed, out_dir, device):
     env = build_env(args.task, args.n_envs, seed)
     cfg = PPOConfig(total_steps=args.total_steps, num_steps=args.num_steps,
                     lr=args.lr, ent_coef=args.ent_coef, gamma=args.gamma,
                     num_minibatches=args.num_minibatches,
                     update_epochs=args.update_epochs, policy_seed=seed)
+
+    init_state, init_info = (None, None)
+    if args.init:
+        init_state, init_info = laad_init(args.init, seed)
+        print(f"[seed {seed}] warm start vanaf {init_info['pad']} "
+              f"(taak {init_info['taak']}, seed {init_info['seed']})")
 
     seed_dir = out_dir / f"seed{seed}"
     seed_dir.mkdir(parents=True, exist_ok=True)
@@ -93,11 +122,13 @@ def run_one(args, seed, out_dir, device):
                   f"{sps:,.0f} steps/s")
 
     print(f"[seed {seed}] trainen op {args.task}, {args.total_steps:,} env-steps")
-    net, history = train(env, cfg, device=device, on_iteration=log)
+    net, history = train(env, cfg, device=device, on_iteration=log,
+                         init_state=init_state)
     fh.close()
 
     torch.save({"model": net.state_dict(), "ppo_config": config_dict(cfg),
-                "task": args.task, "seed": seed}, seed_dir / "checkpoint.pt")
+                "task": args.task, "seed": seed, "init": init_info},
+               seed_dir / "checkpoint.pt")
 
     eval_env = build_env(args.task, args.n_envs, seed + 10_000)
     final = {"sampled": evaluate(eval_env, net, args.eval_episodes, device),
@@ -107,6 +138,7 @@ def run_one(args, seed, out_dir, device):
           f"{final['sampled']['frac_nonzero']:.4f}  "
           f"greedy {final['greedy']['frac_nonzero']:.4f}")
     return {"seed": seed, "config": config_dict(cfg), "final_eval": final,
+            "init": init_info,
             "last_iteration": history[-1] if history else None}
 
 
@@ -130,6 +162,10 @@ def main():
     p.add_argument("--out", default=str(ROOT / "experiments" / "runs"),
                    help="default staat buiten de OneDrive-sync")
     p.add_argument("--name", default=None, help="mapnaam; default is datum+taak")
+    p.add_argument("--init", default=None, metavar="PAD",
+                   help="warm start: checkpoint.pt, of een runmap waarin "
+                        "seed<n>/checkpoint.pt staat. Zonder dit begint elke "
+                        "run met een leeg geheugen")
     p.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     p.add_argument("--smoke", action="store_true",
                    help="korte lus om te zien dat alles draait -- geen leerclaim")

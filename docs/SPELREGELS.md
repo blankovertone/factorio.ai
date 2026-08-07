@@ -326,8 +326,17 @@ elkaar passen zonder te overlappen):
 | 2×2 (nu) | 0 · 0 | 12 · 2 | 24 · 4 |
 | 3×3 | 1 · 1 | 20 · 4 | 35 · 6 |
 
-**Besluit: de sim houdt de strenge regel** (drill alleen op erts, R6), en dat
-wordt bij Q10 "alle negen footprint-tegels op erts". Reden: onze regel is
+**Besluit: de sim houdt een regel die strenger is dan het spel** (drill alleen
+op erts, R6). Bij Q10 wordt dat: **alle negen footprint-tegels vrij, en
+minstens één hoektegel op erts** — de regel uit N1.
+
+> **Vastgesteld 2026-08-07.** Hier stond eerst "alle negen tegels op erts",
+> wat N1 tegensprak. Koen: de echte regel gaat over het 5×5-mijngebied, niet
+> over de footprint; voor de training laten we die 5×5 vallen omdat strenger
+> beter is, maar de hoekregel op de 3×3 is wat we aanhouden. Op een
+> 3×3-ertsveld geeft "alles op erts" precies één legale positie en "een hoek"
+> er ongeveer twintig — dat verschil bepaalt de moeilijkheid van elke trede
+> met een drill erin. Reden: onze regel is
 **strikter dan het echte spel**, en dat is de veilige kant op. Alles wat de
 agent onder een strenge regel bouwt, is in het spel plaatsbaar — omgekeerd
 niet. Een te ruime regel laat de agent layouts leren die niet bestaan, en dat
@@ -471,6 +480,10 @@ wijziging in `sim.py`), en t4 opnieuw meten.
 Koen: bij een 3×3-drill zit de outputtegel altijd in het **midden van één
 zijde**, en de rotatie bepaalt welke zijde. Rotatie is dus wel degelijk
 betekenisvol voor een drill — anders dan voor furnace en assembler (§7A).
+
+Op het wiki-icoon (`data/sprites/drill.png`) zit de uitvoerbak boven in het
+midden: het plaatje staat dus naar het **noorden** getekend. De viewer draait
+hem daarop mee; zie `NATIEF` in `factosim/viewer.py`.
 
 Ons 1×1-model is daar het gedegenereerde geval van: één tegel in de kijkrichting.
 Het principe klopt, alleen de schaal niet. Bij Q10 wordt dit concreet: van de

@@ -78,6 +78,32 @@ class ActorCritic(nn.Module):
         return action, dist.log_prob(action), dist.entropy(), value
 
 
+def laad_warm_start(net, state, streng=True):
+    """Gewichten van een vorige trede in een vers netwerk zetten.
+
+    Alle tredes van de basisladder delen dezelfde netwerkvorm (2162 acties,
+    18 kanalen), dus dit is één `load_state_dict`. Verandert die vorm ooit,
+    dan hoort dit met een duidelijke fout te stoppen en niet met een
+    cryptische shape-mismatch -- vandaar de check vooraf.
+    """
+    eigen = net.state_dict()
+    fout = [(k, tuple(v.shape), tuple(eigen[k].shape))
+            for k, v in state.items()
+            if k in eigen and v.shape != eigen[k].shape]
+    if fout:
+        regels = "\n".join(f"  {k}: checkpoint {a}, netwerk {b}"
+                           for k, a, b in fout)
+        raise ValueError(
+            "checkpoint past niet op dit netwerk:\n" + regels +
+            "\n\nDe actieruimte of de observatie is veranderd sinds dit "
+            "checkpoint. Zie factosim/train/migrate.py.")
+    ontbreekt = set(eigen) - set(state)
+    if ontbreekt and streng:
+        raise ValueError(f"checkpoint mist lagen: {sorted(ontbreekt)}")
+    net.load_state_dict(state, strict=streng)
+    return net
+
+
 def _init(layer, std):
     """Kleine std op de action-head: begin dicht bij uniform, zodat de policy
     niet meteen op één willekeurige actie vastklapt."""
@@ -86,11 +112,21 @@ def _init(layer, std):
     return layer
 
 
-def train(env, cfg: PPOConfig, device="cuda", on_iteration=None):
+def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
+          init_state=None):
     """Draai PPO en geef de metriek per iteratie terug.
 
     `on_iteration(metrics: dict)` wordt na elke update aangeroepen -- daar
     hangt scripts/train.py zijn csv- en tensorboard-logging aan.
+
+    `init_state` is een `state_dict` om mee te beginnen in plaats van een
+    vers netwerk: de **warm start**. Dat is geen versnelling maar een
+    voorwaarde -- op vier van de dertien tredes is de random vloer exact
+    nul (F13), en daar is de gradient nul zolang je from scratch begint.
+
+    De optimizer begint wél schoon. Adam's momenten horen bij de vorige
+    taak en de vorige reward-schaal; die meeslepen maakt de eerste updates
+    onvoorspelbaar. Alleen de gewichten reizen mee.
     """
     torch.manual_seed(cfg.policy_seed)
     device = torch.device(device)
@@ -103,6 +139,8 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None):
     n_iters = max(1, cfg.total_steps // batch)
 
     net = ActorCritic(env.n_channels, env.n_actions, H, W, cfg.channels).to(device)
+    if init_state is not None:
+        laad_warm_start(net, init_state)
     opt = optim.Adam(net.parameters(), lr=cfg.lr, eps=1e-5)
 
     obs_buf = torch.zeros((T, N, env.n_channels, H, W), device=device)

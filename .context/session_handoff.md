@@ -136,4 +136,4 @@ drie v2-checkpoints van de SC1-run (229 MB) plus de administratie.
 
 ---
 
-**Niets gecommit.** De werkkopie bevat de hele sessie.
+**Gecommit** als `3f45d72` na het afsluiten van de sessie.

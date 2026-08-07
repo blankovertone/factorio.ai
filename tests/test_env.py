@@ -12,7 +12,8 @@ from factosim.sim import (Config, N_ENT, N_ITEM, PLACEABLE, BELT, DRILL,
                           CHEST, FURNACE, INSERTER, ORE)
 from factosim.env import (FactoEnv, GERICHT, ONGERICHT, N_GERICHT,
                           N_ONGERICHT, KLAAR, NOOP, EERSTE_PLAATSING)
-from factosim.tasks import TASKS, ORE_PATCH
+from factosim.tasks import (B001_GAT, BELT_X, DRILL_H, RIJ_VAST,
+                            TASKS, ORE_PATCH)
 
 
 def make_env(n_envs=4, h=8, w=8, **kw):
@@ -341,7 +342,14 @@ def test_b005_heeft_geen_vast_aantal_belts():
     env.reset()
     mist = _ontbreekt(env)
     assert mist.min() != mist.max()
-    assert mist.min() >= 6
+
+    # De ondergrens is de rechte keten: geen bocht, dus geen verticaal stuk.
+    # Afgeleid en niet ingetypt -- toen de drill 3x3 werd, schoof de keten op
+    # en klopte een vast getal hier niet meer.
+    recht = mist[env.rij_drill == env.rij_kist]
+    assert len(recht), "geen enkele wereld met drill en kist op dezelfde rij"
+    assert mist.min() == recht.min()
+    assert (mist >= recht.min()).all(), "een bocht kan de keten niet korter maken"
 
 
 def test_b008_laat_het_ertsveld_meeverspringen():
@@ -373,7 +381,9 @@ def test_b008_de_keten_beweegt_mee_met_het_ertsveld():
     # en de keten begint waar het erts ligt, niet op een vaste rij
     rij = np.arange(env.sim.N)
     k = (env.doel_ent == DRILL).argmax(axis=1)
-    assert (env.doel_y[rij, k] == env.rij_drill).all()
+    # doel_y is het ANKER van de 3x3-drill; zijn uitvoertegel ligt een rij
+    # lager, en dat is de rij waar de keten begint (SPEC-MULTITILE S29).
+    assert (env.doel_y[rij, k] == env.rij_drill - DRILL_H // 2).all()
     assert env.sim.ore[rij, env.rij_drill, 1].all()
 
 
@@ -400,7 +410,7 @@ def test_b002_laat_precies_een_gat_per_wereld():
     """De hele bestaansreden van B.002: één gat, maar niet overal hetzelfde."""
     env = _b002()
     env.reset()
-    leeg = (env.sim.ent[:, 7, 2:8] == 0).sum(axis=1)
+    leeg = (env.sim.ent[:, RIJ_VAST, BELT_X.start:BELT_X.stop] == 0).sum(axis=1)
     assert (leeg == 1).all(), f"verwacht 1 gat per wereld, kreeg {set(leeg)}"
 
 
@@ -409,14 +419,14 @@ def test_b002_gat_ligt_waar_gat_x_zegt():
     env = _b002()
     env.reset()
     rijen = np.arange(env.sim.N)
-    assert (env.sim.ent[rijen, 7, env.gat_x] == 0).all()
+    assert (env.sim.ent[rijen, RIJ_VAST, env.gat_x] == 0).all()
 
 
-def test_b002_gebruikt_alle_zes_de_posities():
+def test_b002_gebruikt_alle_beltposities():
     """Zou de trekking vastzitten op één x, dan is dit stilletjes B.001."""
     env = _b002(n=512)
     env.reset()
-    assert set(np.unique(env.gat_x)) == set(range(2, 8))
+    assert set(np.unique(env.gat_x)) == set(BELT_X)
 
 
 def test_b002_trekt_bij_elke_reset_opnieuw():
@@ -454,21 +464,21 @@ def test_b002_straft_de_vaste_zet_van_b001_af():
         _, _, _, info = env.step(a)
     scoort = info["produced"] > 0
     assert not scoort.all()
-    # precies de werelden waar het gat toevallig op 5 lag, en geen andere
-    assert (scoort == (env.gat_x == 5)).all()
+    # precies de werelden waar het gat toevallig op de B.001-plek lag
+    assert (scoort == (env.gat_x == B001_GAT)).all()
 
 
-@pytest.mark.parametrize("gap", [2, 3, 4, 5, 6, 7])
+@pytest.mark.parametrize("gap", list(BELT_X))
 def test_t1_is_oplosbaar_op_elke_gatpositie(gap):
     """Q9 verschuift het gat over de belt. Als niet elke positie even
     oplosbaar is, meet die meting de taak in plaats van de policy."""
     env = TASKS["B.001"](Config(n_envs=2, height=12, width=12,
                                  ore_patch=ORE_PATCH), gap=gap)
     env.reset()
-    assert env.sim.ent[0, 7, gap] == 0, f"het gat hoort op x={gap} te zitten"
-    assert int((env.sim.ent[0, 7, 2:8] == 0).sum()) == 1
+    assert env.sim.ent[0, RIJ_VAST, gap] == 0, f"het gat hoort op x={gap} te zitten"
+    assert int((env.sim.ent[0, RIJ_VAST, BELT_X.start:BELT_X.stop] == 0).sum()) == 1
 
-    _, _, _, info = env.step(np.full(env.sim.N, env.encode(7, gap, BELT, 1)))
+    _, _, _, info = env.step(np.full(env.sim.N, env.encode(RIJ_VAST, gap, BELT, 1)))
     assert not info["illegal"].any()
     for _ in range(env.build_steps - 1):
         _, _, _, info = env.step(np.zeros(env.sim.N, int))

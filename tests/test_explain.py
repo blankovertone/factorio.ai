@@ -16,7 +16,7 @@ from factosim.explain import (DIR_NAAM, ENT_NAAM, beschrijf_kist,
                               cell_code, describe_action, grid_rows,
                               render_grid)
 from factosim.sim import BELT, CHEST, Config, DRILL, FURNACE, ORE, PLACEABLE
-from factosim.tasks import ORE_PATCH, TASKS
+from factosim.tasks import BELT_X, ORE_PATCH, RIJ_VAST, TASKS
 from factosim.trace import episode_trace
 
 
@@ -39,11 +39,12 @@ def test_trace_startpositie_hoort_bij_de_gespeelde_episode():
     tr = episode_trace(env, ScriptedAgent(env), n=0)
 
     start_ent = np.array(tr["stappen"][0]["ent"])
-    gat = np.nonzero(start_ent[7, 2:8] == 0)[0]
+    strook = start_ent[RIJ_VAST, BELT_X.start:BELT_X.stop]
+    gat = np.nonzero(strook == 0)[0]
     assert len(gat) == 1, "de startpositie hoort precies één gat te hebben"
 
     _, y, x, ent, _ = env.decode(np.array([tr["stappen"][1]["actie"]]))
-    assert (int(y[0]), int(x[0])) == (7, int(gat[0]) + 2)
+    assert (int(y[0]), int(x[0])) == (RIJ_VAST, int(gat[0]) + BELT_X.start)
     assert int(ent[0]) == BELT
 
 
