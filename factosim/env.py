@@ -62,7 +62,8 @@ class FactoEnv:
                  settle_ticks=600, target_item=PLATE, first_item_bonus=5.0,
                  illegal_penalty=0.05, palette=None, klaar_bonus=0.0,
                  transport_bonus=0.0, dode_belt_straf=0.0,
-                 nabij_bonus=0.0, dyn_masker=False, frontier=False):
+                 nabij_bonus=0.0, dyn_masker=False, frontier=False,
+                 instroom=False):
         self.cfg = cfg
         self.sim = FactoSim(cfg)
         self.build_steps = build_steps
@@ -112,7 +113,14 @@ class FactoEnv:
         #     volgt uit anker + richting + grootte + de zijde-middenformule,
         #     en die rekensom hoeft de agent niet zelf te ontdekken
         #    
-        self.n_channels = N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 1 + 1
+        #  +1 doelkanaal -- welke kist de bestemming is (F41)
+        self.n_channels = N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 1 + 1 + 1
+        # De laatste twee bij naam, niet als `n_channels - 1`. Toen het
+        # doelkanaal erbij kwam wees die uitdrukking stilletjes naar het
+        # verkeerde kanaal, en drie tests keken naar de verkeerde kaart.
+        self.k_beurt = N_ENT + 4 + 1 + (N_ITEM - 1) + 2
+        self.k_uitvoer = self.k_beurt + 1
+        self.k_doel = self.k_uitvoer + 1
 
         # Het palette: welke entiteitstypes deze task laat plaatsen. None =
         # alles. De actieruimte blijft er even groot van -- zie action_mask().
@@ -138,9 +146,23 @@ class FactoEnv:
         # "bouw voort aan wat er staat".
         self.dyn_masker = dyn_masker
         self.frontier = frontier
+        # `instroom` is de strengste van de drie, en alleen voor BELTS: een
+        # belt mag alleen waar er IETS naartoe duwt -- de kop van een keten.
+        #
+        # Koens vraag (2026-08-09): waarom mag hij op een willekeurige lege cel
+        # bouwen? Bij `frontier` groeit de keuzeruimte mee met zijn eigen
+        # rommel (gemeten 66 -> 101 acties binnen één episode), want elke
+        # nutteloze belt maakt vier nieuwe cellen legaal. Met instroom zijn er
+        # bij de eerste zet 0,97 cellen beschikbaar: praktisch precies één, en
+        # de enige fout die overblijft is de RICHTING.
+        #
+        # Dat maakt een fout wel onherstelbaar. Wijst de belt de verkeerde
+        # kant op, dan loopt de keten dood en is er geen geldige zet meer --
+        # random legt daardoor 2,5 belts in plaats van 16.
+        self.instroom = instroom
         # (n_actions,) ontleding, één keer -- de hot path indexeert ermee.
-        self._a_place, self._a_y, self._a_x, self._a_ent, _ = self.decode(
-            np.arange(self.n_actions))
+        (self._a_place, self._a_y, self._a_x, self._a_ent,
+         self._a_dir) = self.decode(np.arange(self.n_actions))
 
     # ------------------------------------------------------------------
     def action_mask(self):
@@ -183,6 +205,11 @@ class FactoEnv:
 
         kan = self._plaatsbaar()                       # (N, N_ENT, H, W)
         uit = kan[:, self._a_ent, self._a_y, self._a_x]
+        if self.cfg.fast_replace:
+            # `_plaatsbaar()` werkt per TYPE en kent de richting niet, terwijl
+            # fast replace daar juist van afhangt. Die check hoort dus hier,
+            # waar elke actie zijn eigen richting heeft.
+            uit |= self._vervangbaar()
         uit &= basis                                   # palette blijft leidend
         uit[:, NOOP] = True
         uit[:, KLAAR] = True
@@ -236,6 +263,10 @@ class FactoEnv:
 
         if self.frontier:
             uit &= self._frontier()[:, None]
+        if self.instroom:
+            # Alleen op belts. Een inserter of chest heeft geen "instroom" in
+            # deze zin, en die zou de regel dus onplaatsbaar maken.
+            uit[:, BELT] &= self._instroom()
         return uit
 
     # ------------------------------------------------------------------
@@ -256,6 +287,62 @@ class FactoEnv:
         b[:, :, 1:] |= bezet[:, :, :-1]
         b[:, :, :-1] |= bezet[:, :, 1:]
         return b & ~bezet
+
+    # ------------------------------------------------------------------
+    def _vervangbaar(self):
+        """(N, n_actions): welke acties een bestaande belt mogen omdraaien.
+
+        Exact de regel uit `sim.place()`: belt op belt, en alleen als de
+        richting verschilt. Gelijke richting is geen vervanging maar een
+        verspilde beurt, en die hoort er niet legaal uit te zien.
+
+        Met `instroom` erbij komt daar nog bij dat de cel instroom moet hebben
+        -- anders zou omdraaien een uitweg zijn om overal te bouwen, en is de
+        hele instroom-regel omzeild.
+        """
+        s = self.sim
+        staat = s.ent[:, self._a_y, self._a_x]
+        d_nu = s.dirn[:, self._a_y, self._a_x]
+        uit = ((self._a_ent == BELT)[None] & (staat == BELT)
+               & (d_nu != self._a_dir[None]))
+        if self.instroom:
+            uit &= self._instroom(alleen_leeg=False)[:, self._a_y, self._a_x]
+        return uit
+
+    # ------------------------------------------------------------------
+    def _instroom(self, alleen_leeg=True):
+        """(N,H,W): lege cellen waar iets naartoe duwt -- de kop van een keten.
+
+        Een belt duwt naar `sim.front`, een drill legt neer op `sim.uit`.
+        Alleen op die cellen kan een nieuwe belt iets ontvangen; overal elders
+        is hij per constructie dood (`sim._step_belts` verplaatst uitsluitend
+        naar `front`).
+
+        Dit is géén spelregel -- in Factorio mag je overal een belt neerleggen.
+        Het is de scherpste vorm van dezelfde nuttigheidsregel als `frontier`,
+        en hij snijdt wél oplossingen weg: de keten kan niet meer van achteren
+        of in losse stukken gebouwd worden, alleen van bron naar doel. Voor de
+        ketens in dit curriculum is dat de volgorde die `ScriptedAgent` ook
+        aanhoudt, dus het plafond blijft haalbaar.
+        """
+        s = self.sim
+        heeft = np.zeros((s.N, s.HW), bool)
+        flat_ent = s.ent.reshape(s.N, -1)
+
+        e, cel = np.nonzero((flat_ent == BELT) & s.front_ok.reshape(s.N, -1))
+        if len(e):
+            heeft[e, s.front[e, cel]] = True
+
+        duwt = ((flat_ent == DRILL) & s.is_anker().reshape(s.N, -1)
+                & s.uit_ok.reshape(s.N, -1))
+        e, cel = np.nonzero(duwt)
+        if len(e):
+            heeft[e, s.uit[e, cel]] = True
+
+        heeft = heeft.reshape(s.N, s.H, s.W)
+        # `alleen_leeg=False` voor de fast-replace-check: daar gaat het om
+        # cellen die instroom hebben maar al bezet zijn.
+        return heeft & (s.ent == EMPTY) if alleen_leeg else heeft
 
     # ------------------------------------------------------------------
     def build_actions(self):
@@ -311,6 +398,16 @@ class FactoEnv:
         # furnace of assembler wordt leeggehaald door een inserter en heeft
         # dus geen enkele uitvoertegel.
         obs[:, c] = self._uitvoerkanaal(); c += 1
+
+        # WAAR MOET HET NAARTOE. Zonder dit staat de kist wel in het
+        # CHEST-kanaal, maar zegt niets dat hij het doel is -- en dan gaat de
+        # agent zoeken. Gemeten op C.002 (F41): een rechte lijn lukt in 89 %
+        # van de werelden, vier rijen verschil in 13 %, en de trace laat een
+        # keten zien die het doel op vier tegels afstand passeert en doorloopt.
+        #
+        # Een BRON-kist telt niet mee: die levert juist aan (de coal-toevoer
+        # van B.004) en is het tegenovergestelde van een bestemming.
+        obs[:, c] = (s.ent == CHEST) & (s.chest_bron == 0); c += 1
         return obs
 
     # ------------------------------------------------------------------

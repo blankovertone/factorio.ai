@@ -147,3 +147,33 @@ def test_v4_checkpoint_blijft_ongemoeid():
     al_v4 = {"body.0.weight": torch.randn(32, 20, 3, 3)}
     nieuw, _ = migreer_v3_naar_v4(al_v4)
     assert nieuw["body.0.weight"].shape == (32, 20, 3, 3)
+
+
+def test_v4_naar_v5_voegt_het_doelkanaal_op_nul_toe():
+    """Het nieuwe kanaal komt met gewicht nul binnen, dus het netwerk doet
+    direct na de migratie exact wat het daarvoor deed."""
+    import torch
+    from factosim.train.migrate import DOEL_KANAAL, migreer_v4_naar_v5
+
+    w = torch.randn(32, 20, 3, 3)
+    sd, _ = migreer_v4_naar_v5({"body.0.weight": w})
+    nieuw = sd["body.0.weight"]
+    assert nieuw.shape == (32, 21, 3, 3)
+    assert torch.allclose(nieuw[:, DOEL_KANAAL], torch.zeros(32, 3, 3))
+    assert torch.allclose(nieuw[:, :DOEL_KANAAL], w)
+
+
+def test_v4_naar_v5_laat_een_nieuw_checkpoint_ongemoeid():
+    import torch
+    from factosim.train.migrate import migreer_v4_naar_v5
+    w = torch.randn(32, 21, 3, 3)
+    sd, _ = migreer_v4_naar_v5({"body.0.weight": w})
+    assert torch.allclose(sd["body.0.weight"], w)
+
+
+def test_migreer_naar_nu_doet_v3_in_een_keer():
+    """Een v3-checkpoint (19 kanalen) moet in één aanroep op 21 uitkomen."""
+    import torch
+    from factosim.train.migrate import migreer_naar_nu
+    sd, _ = migreer_naar_nu({"body.0.weight": torch.randn(32, 19, 3, 3)})
+    assert sd["body.0.weight"].shape == (32, 21, 3, 3)

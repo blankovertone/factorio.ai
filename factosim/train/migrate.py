@@ -248,3 +248,51 @@ def migreer_v3_naar_v4(state_dict, opt_state=None):
                 moment[sleutel] = voeg_kanaal_toe(moment[sleutel])
         opt["state"][0] = moment
     return sd, opt
+
+
+# Het doelkanaal staat ACHTERAAN: 7 entiteiten + 4 richtingen + erts + 4 items
+# + buf_in + buf_out + beurtnummer + uitvoertegel = 20, dus index 20.
+DOEL_KANAAL = 20
+
+
+def migreer_v4_naar_v5(state_dict, opt_state=None):
+    """Een v4-checkpoint (20 kanalen) bruikbaar maken op v5 (21).
+
+    v5 voegt het **doelkanaal** toe: welke kist de bestemming is. Zonder dat
+    kanaal ging de agent zoeken -- op C.002 lukte een rechte lijn in 89 % van
+    de werelden en vier rijen verschil in 13 % (F41).
+
+    Zelfde truc als v3 -> v4: het nieuwe kanaal komt op gewicht nul binnen, dus
+    het netwerk gedraagt zich direct na de migratie exact zoals daarvoor. Ook
+    de optimizer-momenten gaan mee; zonder dat breekt `--resume` op een
+    shape-mismatch.
+    """
+    sd = dict(state_dict)
+    w = sd.get("body.0.weight")
+    if w is None or w.shape[1] != 20:
+        return sd, opt_state
+
+    sd["body.0.weight"] = voeg_kanaal_toe(w, DOEL_KANAAL)
+    if opt_state is None:
+        return sd, None
+
+    opt = {k: (dict(v) if k == "state" else v) for k, v in opt_state.items()}
+    moment = opt.get("state", {}).get(0)
+    if moment is not None:
+        moment = dict(moment)
+        for sleutel in ("exp_avg", "exp_avg_sq"):
+            if sleutel in moment and moment[sleutel].shape[1] == 20:
+                moment[sleutel] = voeg_kanaal_toe(moment[sleutel], DOEL_KANAAL)
+        opt["state"][0] = moment
+    return sd, opt
+
+
+def migreer_naar_nu(state_dict, opt_state=None):
+    """Alle migraties op volgorde -- v3 -> v4 -> v5.
+
+    Eén ingang, zodat wie een oud checkpoint laadt niet hoeft te weten van
+    welke generatie het is. Elke stap laat een checkpoint dat al nieuw genoeg
+    is ongemoeid.
+    """
+    sd, opt = migreer_v3_naar_v4(state_dict, opt_state)
+    return migreer_v4_naar_v5(sd, opt)

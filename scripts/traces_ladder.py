@@ -24,7 +24,7 @@ import numpy as np
 
 from factosim.agents import ScriptedAgent
 from factosim.sim import BELT, Config
-from factosim.tasks import CURRICULUM, ORE_PATCH, TASKS
+from factosim.tasks import CURRICULUM, CURRICULUM_C, ORE_PATCH, TASKS
 from factosim.trace import episode_trace
 from factosim.viewer import to_html
 
@@ -89,20 +89,33 @@ INDEX = """<!doctype html>
  a{{color:#0b5cad;text-decoration:none;margin-right:.5rem}}
  a:hover{{text-decoration:underline}}
  .var{{background:#fff3cd;padding:.05rem .35rem;border-radius:3px}}
+ tr.ladder td{{padding-top:1.4rem;font-weight:600;border-bottom:2px solid #333}}
+ tr.ladder small{{font-weight:400;color:#666}}
  @media(prefers-color-scheme:dark){{
    body{{background:#161616;color:#e8e8e8}} th{{color:#aaa}}
    th,td{{border-color:#333}} td.num{{color:#bbb}} a{{color:#6cb6ff}}
-   .var{{background:#4a3f13}}}}
+   .var{{background:#4a3f13}} tr.ladder td{{border-color:#777}}
+   tr.ladder small{{color:#aaa}}}}
 </style>
-<h1>factosim — de basisladder</h1>
+<h1>factosim — de leerladders</h1>
 <p class=sub>De scripted oplossing per task. Klik een seed om de bouwstappen
 te doorlopen. Wat elke task vraagt en waarom staat in
-<code>docs/CURRICULUM.md</code>.</p>
+<code>docs/CURRICULUM.md</code>. Wat getrainde runs ervan <i>gemaakt</i> hebben staat in <a href="runs.html">het runoverzicht</a>.</p>
 <table>
 <tr><th>Task<th>De agent plaatst<th>Zetten<th>Beurten<th>Wat varieert<th>Bekijk</tr>
 {rijen}
 </table>
 """
+
+# De ladders die deze index toont. De C-ladder staat er apart in en niet
+# achter de B-ladder aan: hij is op het gerepareerde actiemasker gebouwd
+# (F37), dus zijn getallen zijn niet met die van de B-ladder te vergelijken.
+LADDERS = [
+    ("de basisladder", "gemeten op het oude masker (alleen entiteitstype)",
+     CURRICULUM),
+    ("de C-ladder", "op het dynamische masker — F37; getallen staan náást "
+     "de B-ladder, niet erachter", CURRICULUM_C),
+]
 
 
 def main():
@@ -115,14 +128,22 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     rijen = []
 
-    for task in CURRICULUM:
+    for titel, toelichting, ladder in LADDERS:
+      rijen.append(f'<tr class=ladder><td colspan=6>{titel} '
+                   f'<small>— {html.escape(toelichting)}</small></tr>')
+      print(f"\n{titel}")
+      for task in ladder:
         def bouw(seed, n=1):
             return TASKS[task](cfg=Config(n_envs=n, height=12, width=12,
                                            ore_patch=ORE_PATCH, seed=seed))
 
         f = feiten(bouw(a.seeds[0], n=256))
+        # Ligt de opzet vast, dan geeft elke seed exact dezelfde wereld. Dan
+        # is één trace de hele waarheid en zijn drie identieke bestanden
+        # alleen maar misleidend -- ze suggereren variatie die er niet is.
+        seeds = a.seeds if f["opzet"] != "niets" else a.seeds[:1]
         links = []
-        for seed in a.seeds:
+        for seed in seeds:
             env = bouw(seed)
             tr = episode_trace(env, ScriptedAgent(env), task=task,
                                agent_naam="scripted")
@@ -140,7 +161,7 @@ def main():
             f'<tr><td class=naam>{task}<td>{html.escape(f["types"])}'
             f'<td class=num>{f["zetten"]}<td class=num>{f["beurten"]}'
             f'<td>{opzet}<td>{"".join(links)}</tr>')
-        print(f"{task}: {f['types']} · {f['zetten']} zetten · {f['opzet']}")
+        print(f"  {task}: {f['types']} · {f['zetten']} zetten · {f['opzet']}")
 
     (out / "index.html").write_text(INDEX.format(rijen="\n".join(rijen)),
                                     encoding="utf-8")

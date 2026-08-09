@@ -85,6 +85,19 @@ class Config:
     seed: int = 0
     ore_patch: tuple = field(default=(2, 2, 4, 4))  # y, x, h, w
 
+    # Mag een belt een belt met een ANDERE richting vervangen? In Factorio wel
+    # -- dat heet fast replace, en je hoeft er niets voor op te pakken. Onze
+    # regel "de footprint moet leeg zijn" is dus strenger dan het spel, en dat
+    # is een versimpeling die het resultaat beïnvloedt (ARCHITECTURE.md §6).
+    #
+    # Het raakt precies wat deze taak mist ten opzichte van bijvoorbeeld
+    # racing-RL: herstelbaarheid. Zonder dit is één verkeerde bocht definitief,
+    # en met `instroom` erbij meteen fataal -- de keten loopt dood en er is
+    # geen geldige zet meer.
+    #
+    # Default uit: elke meting tot en met F44 is zonder gedaan.
+    fast_replace: bool = False
+
 
 class FactoSim:
     """Batched simulator. Alle publieke arrays hebben leading dim N."""
@@ -208,7 +221,17 @@ class FactoSim:
                 k = np.nonzero(doet_mee)[0]
                 if not len(k):
                     continue
-                bezet = self.ent[env_ids[k], ys[k] + dy, xs[k] + dx] != EMPTY
+                staat = self.ent[env_ids[k], ys[k] + dy, xs[k] + dx]
+                bezet = staat != EMPTY
+                if self.cfg.fast_replace:
+                    # Fast replace, en alleen belt-op-belt: een 1x1 vervangen
+                    # door een 1x1 laat geen half bedekte footprint achter. Bij
+                    # een gelijke richting is er niets te vervangen -- dat zou
+                    # een verspilde beurt zijn die eruitziet als een geldige.
+                    d_nu = self.dirn[env_ids[k], ys[k] + dy, xs[k] + dx]
+                    vervangt = ((staat == BELT) & (ent_type[k] == BELT)
+                                & (d_nu != dirs[k]))
+                    bezet &= ~vervangt
                 legal[k[bezet]] = False
 
         # -- 3. drill: minstens één hoek op erts

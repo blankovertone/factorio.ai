@@ -51,14 +51,21 @@ class CheckpointAgent:
         self.net.load_state_dict(ckpt["model"])
         self.net.eval()
         # Dezelfde beperking als tijdens de training, anders laat de trace
-        # gedrag zien dat de policy nooit gehad heeft.
-        self.mask = torch.as_tensor(env.action_mask())
+        # gedrag zien dat de policy nooit gehad heeft. Met een dynamisch
+        # masker verandert die beperking per beurt, dus dan moet hij bij
+        # elke zet opnieuw opgehaald worden -- één keer bij aanmaak was
+        # precies de fout die deze regel wilde voorkomen.
+        self.env = env
+        self.dyn = getattr(env, "dyn_masker", False)
+        self.mask = None if self.dyn else torch.as_tensor(env.action_mask())
 
     def act(self, obs):
         torch = self.torch
+        mask = (torch.as_tensor(np.ascontiguousarray(self.env.geldige_acties()))
+                if self.dyn else self.mask)
         with torch.no_grad():
             logits, _ = self.net(torch.as_tensor(obs))
-            logits = self._apply_mask(logits, self.mask)
+            logits = self._apply_mask(logits, mask)
             if self.greedy:
                 return logits.argmax(-1).numpy()
             probs = torch.distributions.Categorical(logits=logits)
@@ -125,6 +132,15 @@ def main():
                    choices=["mislukt", "gelukt", "willekeurig"],
                    help="welke wereld je wil zien. 'mislukt' is de nuttigste: "
                         "daar zie je wát er misging in plaats van dat het lukte")
+    p.add_argument("--dyn-masker", action="store_true",
+                   help="speel met het dynamische actiemasker (F37). Zet dit "
+                        "aan als het checkpoint ermee getraind is -- anders "
+                        "speelt de policy in een andere env dan hij kent")
+    p.add_argument("--frontier", action="store_true",
+                   help="bovenop --dyn-masker: alleen cellen die aan iets "
+                        "grenzen")
+    p.add_argument("--instroom", action="store_true",
+                   help="bovenop --dyn-masker: alleen de kop van een keten")
     p.add_argument("--out", default="experiments/traces")
     p.add_argument("--alle-stappen", action="store_true",
                    help="elke bouwstap in ASCII, niet alleen begin en eind")
@@ -137,7 +153,8 @@ def main():
 
     cfg = Config(n_envs=n_envs, height=12, width=12, ore_patch=ORE_PATCH,
                  seed=args.seed)
-    env = TASKS[args.task](cfg=cfg)
+    env = TASKS[args.task](cfg=cfg, dyn_masker=args.dyn_masker,
+                           frontier=args.frontier, instroom=args.instroom)
     agent, agent_naam = maak_agent(args.agent, env, args.checkpoint, args.seed)
 
     wereld, samenvatting = 0, None
@@ -150,6 +167,19 @@ def main():
                 f"Geen wereld die '{args.kies}' is. Probeer een andere "
                 f"--seed, meer --n-envs, of --kies willekeurig.")
         print(f"getoond: wereld {wereld} van {n_envs}\n")
+        # `kies_wereld` heeft al een episode gespeeld en `episode_trace`
+        # speelt er zo nog een. Bij een task waar elke reset nieuwe werelden
+        # trekt (B.002, B.003, B.005, C.002) is wereld `n` in die tweede
+        # episode een ANDERE wereld -- dan toont de trace een mislukking
+        # terwijl er "gelukt" boven staat. Een verse env met dezelfde seed
+        # geeft bij reset exact de werelden waaruit gekozen is.
+        env = TASKS[args.task](cfg=Config(n_envs=n_envs, height=12, width=12,
+                                          ore_patch=ORE_PATCH, seed=args.seed),
+                               dyn_masker=args.dyn_masker,
+                               frontier=args.frontier,
+                               instroom=args.instroom)
+        agent, agent_naam = maak_agent(args.agent, env, args.checkpoint,
+                                       args.seed)
 
     tr = episode_trace(env, agent, n=wereld, task=args.task,
                        agent_naam=agent_naam)
@@ -168,7 +198,10 @@ def main():
     # dezelfde seed geeft wél exact de wereld die hierboven gespeeld is.
     start_env = TASKS[args.task](cfg=Config(n_envs=1, height=12, width=12,
                                             ore_patch=ORE_PATCH,
-                                            seed=args.seed))
+                                            seed=args.seed),
+                                 dyn_masker=args.dyn_masker,
+                                 frontier=args.frontier,
+                                 instroom=args.instroom)
     start_env.reset()
     print(render_grid(start_env.sim, 0,
                       kop="STARTPOSITIE (voorgebouwd door de task)"))

@@ -139,9 +139,10 @@ def test_obs_vorm_en_kanaalaantal():
     obs = env.reset()
     assert obs.shape == (env.sim.N, env.n_channels, 9, 11)
     assert obs.dtype == np.float32
-    # +2 t.o.v. v1: beurtnummer (N16) en uitvoertegel
-    assert env.n_channels == N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 2
-    assert env.n_channels == 20
+    # +3 t.o.v. v1: beurtnummer (N16), uitvoertegel, en het doelkanaal (F41)
+    assert env.n_channels == N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 3
+    assert env.n_channels == 21
+    assert env.k_doel == env.n_channels - 1
 
 
 def test_obs_bevat_het_beurtnummer():
@@ -150,7 +151,7 @@ def test_obs_bevat_het_beurtnummer():
     afmaken (N16)."""
     env = make_env(build_steps=4)
     obs = env.reset()
-    beurt = env.n_channels - 2
+    beurt = env.k_beurt
     assert obs[:, beurt].max() == 0.0
 
     env.step(np.zeros(env.sim.N, int))
@@ -166,7 +167,7 @@ def test_obs_wijst_aan_waar_de_drill_zijn_erts_neerlegt():
     env.reset()
     env.sim.place([0], [1], [1], [DRILL], [1])   # 3x3 rijen 1-3, oost
     obs = env.observe()
-    kanaal = obs[0, env.n_channels - 1]
+    kanaal = obs[0, env.k_uitvoer]
 
     assert kanaal[2, 4] == 1.0, "midden van de oostzijde"
     assert kanaal.sum() == 1.0, "precies één tegel, niet de hele zijde"
@@ -175,7 +176,7 @@ def test_obs_wijst_aan_waar_de_drill_zijn_erts_neerlegt():
 def test_uitvoerkanaal_is_leeg_zonder_drill():
     env = FactoEnv(Config(n_envs=2, height=8, width=8, ore_patch=(1, 1, 2, 2)))
     env.reset()
-    assert env.observe()[:, env.n_channels - 1].sum() == 0.0
+    assert env.observe()[:, env.k_uitvoer].sum() == 0.0
 
 
 def test_obs_geeft_geen_richting_aan_een_furnace():
@@ -745,3 +746,30 @@ def test_te_vroeg_klaar_levert_niets_op():
     assert (info["klaar_beurt"] == 2).all()
     assert not (info["produced"] > 0).any(), "een halve keten hoort niets op te leveren"
     assert np.allclose(beloning, 0.0, atol=1e-6)
+
+
+def test_doelkanaal_wijst_de_verzamelkist_aan():
+    """Welke kist is de bestemming? Zonder dit gaat de agent zoeken: op C.002
+    lukte een rechte lijn in 89% van de werelden en vier rijen verschil in
+    13% (F41)."""
+    from factosim.sim import CHEST
+    env = FactoEnv(Config(n_envs=1, height=12, width=12, ore_patch=(2, 1, 2, 2)))
+    env.reset()
+    env.sim.place([0], [5], [7], [CHEST], [0])
+    kanaal = env.observe()[0, env.k_doel]
+    assert kanaal[5, 7] == 1.0
+    assert kanaal.sum() == 1.0, "precies één cel"
+
+
+def test_doelkanaal_negeert_een_bronkist():
+    """Een bron-kist levert juist aan -- de coal-toevoer van B.004 -- en is
+    het tegenovergestelde van een bestemming."""
+    from factosim.sim import CHEST, COAL
+    env = FactoEnv(Config(n_envs=1, height=12, width=12, ore_patch=(2, 1, 2, 2)))
+    env.reset()
+    env.sim.place([0], [5], [7], [CHEST], [0])     # doel
+    env.sim.place([0], [8], [3], [CHEST], [0])     # bron
+    env.sim.chest_bron[0, 8, 3] = COAL
+    kanaal = env.observe()[0, env.k_doel]
+    assert kanaal[5, 7] == 1.0
+    assert kanaal[8, 3] == 0.0, "een bron-kist is geen doel"

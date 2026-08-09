@@ -217,6 +217,15 @@ def _keten(rij_drill, rij_kist, hoogte, kol_erts=KOL_ERTS, kol_kist=KOL_KIST,
     hi = np.maximum(rij_drill, rij_kist)[:, None]
     e_v, y_v = np.nonzero((kandidaat >= lo) & (kandidaat <= hi))
 
+    # In STROOMVOLGORDE zetten, niet op rijnummer. `nonzero` geeft oplopende
+    # rijen; ligt de kist bóven de drill, dan is dat precies andersom dan het
+    # erts loopt. Wie de keten in arrayvolgorde bouwt -- ScriptedAgent doet
+    # dat -- legt dan eerst de cel het verst van de bron, en dat is met de
+    # instroomregel verboden. Het eindresultaat was altijd hetzelfde, dus dit
+    # viel tot 2026-08-09 niet op.
+    orde = np.lexsort((np.abs(y_v - rij_drill[e_v]), e_v))
+    e_v, y_v = e_v[orde], y_v[orde]
+
     # omlaag of omhoog; de hoekcel op de kistrij wijst naar rechts
     omlaag = rij_kist >= rij_drill
     d_v = np.where(omlaag[e_v], ZUID, NOORD)
@@ -657,6 +666,39 @@ def b004(cfg=None, budget=6, **kw):
 
 
 
+def _ketenbouw(tabel):
+    """Prebuild voor een task waar de agent de BELTS zelf legt.
+
+    Alles staat er behalve de belts -- op de eerste na, die op de uitvoertegel
+    van de drill ligt. Die uitzondering is geen detail: een item dat nergens
+    heen kan beweegt niet, dus zonder die belt levert ook een verder correcte
+    keten nog nul op.
+
+    `tabel` is het enige verschil tussen B.005 en C.001: een vaste opzet of
+    een die per wereld verspringt. Callable, zodat een tabel die van de
+    bordgrootte afhangt pas bij de reset uitgerekend wordt.
+    """
+    def prebuild(e):
+        n, H, W = e.sim.N, e.cfg.height, e.cfg.width
+        t = tabel(H, W) if callable(tabel) else tabel
+        keuze = t[e.sim.rng.integers(0, len(t), size=n)]
+        rij_d, kol_e, rij_k, kol_k = (keuze[:, 0], keuze[:, 1],
+                                      keuze[:, 2], keuze[:, 3])
+        _zet_erts(e.sim, rij_d, kol_e)
+        env, y, x, ent, d = _keten(rij_d, rij_k, H, kol_e, kol_k, W)
+
+        eerste = (ent == BELT) & (y == rij_d[env]) & (x == (kol_e + DRILL_W)[env])
+        weg = (ent == BELT) & ~eerste
+
+        _plaats(e.sim, env[~weg], y[~weg], x[~weg], ent[~weg], d[~weg])
+        (e.doel_y, e.doel_x, e.doel_ent, e.doel_dir,
+         e.doel_geldig) = _groepeer(n, env, y, x, ent, d)
+        e.rij_drill, e.rij_kist = rij_d, rij_k
+        e.kol_erts, e.kol_kist = kol_e, kol_k
+        zet_doel_afstand(e.sim, rij_k, kol_k)
+    return prebuild
+
+
 def b005(cfg=None, budget=16, **kw):
     """B.005 -- bouw de keten zelf: drill, eerste belt, inserter en kist staan.
 
@@ -676,31 +718,66 @@ def b005(cfg=None, budget=16, **kw):
     twee horen bij elkaar.
     """
     kw.setdefault("palette", {BELT})
-
-    def prebuild(e):
-        n, H, W = e.sim.N, e.cfg.height, e.cfg.width
-        rng = e.sim.rng
-        keuze = opzetten_voor(H, W)[rng.integers(0, len(opzetten_voor(H, W)), size=n)]
-        rij_d, kol_e, rij_k, kol_k = (keuze[:, 0], keuze[:, 1],
-                                      keuze[:, 2], keuze[:, 3])
-        _zet_erts(e.sim, rij_d, kol_e)
-        env, y, x, ent, d = _keten(rij_d, rij_k, H, kol_e, kol_k, W)
-
-        # Wat blijft staan: alles behalve de belts -- plus de EERSTE belt,
-        # die op de uitvoertegel van de drill ligt.
-        eerste = (ent == BELT) & (y == rij_d[env]) & (x == (kol_e + DRILL_W)[env])
-        weg = (ent == BELT) & ~eerste
-
-        _plaats(e.sim, env[~weg], y[~weg], x[~weg], ent[~weg], d[~weg])
-        (e.doel_y, e.doel_x, e.doel_ent, e.doel_dir,
-         e.doel_geldig) = _groepeer(n, env, y, x, ent, d)
-        e.rij_drill, e.rij_kist = rij_d, rij_k
-        e.kol_erts, e.kol_kist = kol_e, kol_k
-        zet_doel_afstand(e.sim, rij_k, kol_k)
-
-    return Task(prebuild, budget=budget, doelplan=True, target_item=ORE,
+    return Task(_ketenbouw(opzetten_voor), budget=budget, doelplan=True,
+                target_item=ORE,
                 cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
                 **kw)
+
+
+# ------------------------------------------------------------- de C-ladder
+#
+# De B-ladder is gemeten met een masker dat alleen op entiteitstype keek. Dat
+# bleek de policy zijn eigen zetten te laten herhalen tot het budget op was
+# (F37). De C-ladder begint opnieuw op het gerepareerde masker, dus C-getallen
+# en B-getallen zijn niet onderling vergelijkbaar -- de random vloer verschilt
+# al met een factor 5 op B.003.
+
+def c001(cfg=None, budget=8, **kw):
+    """C.001 -- de vaste keten, vier ontbrekende belts op een rij.
+
+    Koens opzet (2026-08-09). B.001 met één verschil: niet één belttegel
+    ontbreekt maar vier. Drill, de eerste belt op zijn uitvoertegel, inserter
+    en kist staan er; de agent legt (7,5) tot en met (7,8).
+
+    **Waarom dit een andere vraag stelt dan B.001.** Daar is één zet goed of
+    fout en bestaat er niets tussenin -- één tegel ernaast scoort even veel
+    als de verste hoek (F34). Hier brengt elke belt het erts een tegel verder,
+    dus er is een helling. Maar alleen in één richting: een belt op (7,8)
+    zonder (7,5) t/m (7,7) vervoert nog steeds niets, dus de agent moet van
+    links naar rechts bouwen.
+
+    De opzet ligt vast, dus er valt niets te generaliseren. Dat is opzet: de
+    enige vraag is of hij een KETEN leert bouwen in plaats van één cel te
+    raden. Verspringt de opzet ook nog, dan zijn dat twee vragen tegelijk.
+
+    Budget 8 voor 4 zetten -- dubbel, net als B.001 zes geeft voor één.
+    """
+    kw.setdefault("palette", {BELT})
+    return Task(_ketenbouw(VASTE_OPZET), budget=budget, doelplan=True,
+                target_item=ORE,
+                cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
+                **kw)
+
+
+def c002(cfg=None, budget=16, **kw):
+    """C.002 -- C.001 met een opzet die per wereld verspringt.
+
+    **Dit is dezelfde task als B.005**, en dat is geen slordigheid maar de
+    kern van het experiment: B.005 kwam op het oude masker niet boven 0,06 uit
+    (F35), en de vraag is of dezelfde opgave mét het gerepareerde masker en
+    een dichte beloning wél leerbaar is. Dezelfde task, andere omstandigheden
+    -- zo is het verschil toewijsbaar.
+
+    De aparte naam staat er omdat de ladders los meten: B-getallen komen van
+    het oude masker, C-getallen van het nieuwe. Ze in één rij zetten zou
+    suggereren dat ze vergelijkbaar zijn, en de random vloer alleen al
+    verschilt met een factor twee.
+
+    Waarom dit ná C.001 komt: daar ligt de wereld vast, dus een policy kan hem
+    memoriseren -- en dat deed hij ook, gemeten 0,043 op een variabele opzet
+    tegen een vloer van 0,082 (F39). Hier moet hij de observatie lezen.
+    """
+    return b005(cfg=cfg, budget=budget, **kw)
 
 
 # De basisladder (DEC-15). Namen zonder beschrijving: wat een task doet
@@ -709,12 +786,17 @@ def b005(cfg=None, budget=16, **kw):
 TASKS = {
     "B.001": b001, "B.002": b002, "B.003": b003, "B.004": b004,
     "B.005": b005,
+    "C.001": c001, "C.002": c002,
 }
 
 # De volgorde waarin getraind wordt. Elke task voegt precies één ding toe
 # ten opzichte van de vorige; loopt er een mis, dan is toewijsbaar welke.
 #
 CURRICULUM = ["B.001", "B.002", "B.003", "B.004", "B.005"]
+
+# De C-ladder loopt apart: hij is op het gerepareerde masker gebouwd (F37) en
+# zijn getallen staan dus naast die van de B-ladder, niet erachter.
+CURRICULUM_C = ["C.001", "C.002"]
 
 
 def make(name, cfg=None, **kw):

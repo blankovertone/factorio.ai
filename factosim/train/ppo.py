@@ -18,6 +18,12 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 
+from ..env import EERSTE_PLAATSING, N_GERICHT, N_ONGERICHT
+
+# Zoveel logits hangen er aan één cel: drie gerichte types x vier richtingen,
+# plus drie ongerichte. Precies de indeling van env.encode().
+N_PER_CEL = N_GERICHT * 4 + N_ONGERICHT          # 15
+
 
 @dataclass
 class PPOConfig:
@@ -39,6 +45,15 @@ class PPOConfig:
     norm_adv: bool = True
     target_kl: float = 0.0      # 0 = uit
     channels: tuple = (32, 64)
+    # Actor-head: Linear(c2*H*W -> n_actions) of een conv over de
+    # cellen. De conv deelt gewichten tussen cellen en werkt op elk
+    # bord; de Linear zit aan 12x12 vast. Zie ActorCritic.
+    conv_head: bool = False
+    # Dilated lagen vóór de actor-conv. Leeg = één 3x3, receptief veld 7 --
+    # en dat is kleiner dan het bord, waardoor de kop blind is voor alles
+    # verderop (F43: exact 0 % zodra het doel 2 rijen weg ligt). (2, 4) tilt
+    # het naar 19 en dekt daarmee een 12x12 bord volledig.
+    head_dilations: tuple = ()
     policy_seed: int = 0        # los van Config.seed, die stuurt de sim
 
 
@@ -55,20 +70,62 @@ class ActorCritic(nn.Module):
     v1-gewichten om in plaats van ze weg te gooien.
     """
 
-    def __init__(self, n_channels, n_actions, h, w, channels=(32, 64)):
+    def __init__(self, n_channels, n_actions, h, w, channels=(32, 64),
+                 conv_head=False, head_dilations=()):
         super().__init__()
         c1, c2 = channels
+        # Geen Flatten in de body: de conv-head heeft de ruimtelijke vorm
+        # nodig. De parameters zitten op index 0 en 2 en Flatten had er geen,
+        # dus oude checkpoints laden hier gewoon op.
         self.body = nn.Sequential(
             nn.Conv2d(n_channels, c1, 3, padding=1), nn.ReLU(),
             nn.Conv2d(c1, c2, 3, padding=1), nn.ReLU(),
-            nn.Flatten(),
         )
-        self.actor = _init(nn.Linear(c2 * h * w, n_actions), std=0.01)
+        self.conv_head = conv_head
+        if conv_head:
+            # Eén 3x3-kernel per (type, richting), gedeeld over alle cellen.
+            # Daarmee blijft de translatie-equivariantie van de body overeind
+            # die Flatten + Linear juist weggooit: "een gat vullen" is dan
+            # dezelfde bewerking op elke cel in plaats van 144 losse dingen.
+            #
+            # 8.640 parameters tegen 19,9M -- en, belangrijker voor later:
+            # deze kop werkt op ELK bord. De Linear-kop is aan 12x12 vast
+            # geklonken, dus daar is opschalen een compleet nieuw netwerk.
+            if head_dilations:
+                # Dilated lagen groeien het receptieve veld exponentieel in
+                # plaats van met 2 per laag: (2, 4) geeft 19 en dekt daarmee
+                # een 12x12 bord helemaal. Zonder dit ziet elke logit 7x7 en
+                # bestaat de rest van het bord niet voor hem (F43).
+                lagen = []
+                for d in head_dilations:
+                    lagen += [nn.Conv2d(c2, c2, 3, padding=d, dilation=d),
+                              nn.ReLU()]
+                lagen.append(_init(nn.Conv2d(c2, N_PER_CEL, 3, padding=1),
+                                   std=0.01))
+                self.actor_ruimte = nn.Sequential(*lagen)
+            else:
+                # Kale Conv2d en geen Sequential van één laag: anders heten de
+                # gewichten `actor_ruimte.0.weight` en past het E1-checkpoint
+                # niet meer.
+                self.actor_ruimte = _init(nn.Conv2d(c2, N_PER_CEL, 3,
+                                                    padding=1), std=0.01)
+            # NOOP en KLAAR hangen aan geen enkele cel, dus die komen uit
+            # gemiddelde features -- ook dat is bordonafhankelijk.
+            self.actor_speciaal = _init(nn.Linear(c2, EERSTE_PLAATSING),
+                                        std=0.01)
+        else:
+            self.actor = _init(nn.Linear(c2 * h * w, n_actions), std=0.01)
         self.critic = _init(nn.Linear(c2 * h * w, 1), std=1.0)
 
     def forward(self, x):
-        z = self.body(x)
-        return self.actor(z), self.critic(z).squeeze(-1)
+        z = self.body(x)                       # (N, c2, H, W)
+        plat = z.flatten(1)
+        if self.conv_head:
+            logits = naar_actievolgorde(self.actor_ruimte(z),
+                                        self.actor_speciaal(z.mean((2, 3))))
+        else:
+            logits = self.actor(plat)
+        return logits, self.critic(plat).squeeze(-1)
 
     def act_and_value(self, x, action=None, mask=None):
         logits, value = self(x)
@@ -76,6 +133,69 @@ class ActorCritic(nn.Module):
         if action is None:
             action = dist.sample()
         return action, dist.log_prob(action), dist.entropy(), value
+
+
+def receptief_veld(head_dilations=(), body_lagen=2):
+    """Breedte van het receptieve veld van één actie-logit, in tegels.
+
+    Elke 3x3-conv telt `2 * dilation` op. De body is twee gewone 3x3-lagen
+    (RF 5), daarna de dilated lagen, daarna de uitvoerconv (+2).
+
+    **Let op de factor twee.** Dit is de BREEDTE; het bereik naar één kant is
+    `(rf - 1) // 2`. Voor een bord van 12 is dus RF 12 niet genoeg -- vanuit
+    een hoekcel ligt de verste cel 11 tegels weg, en dat vraagt RF 23. Zie
+    `bereik()`, en gebruik die en niet dit getal om te bepalen of een kop ver
+    genoeg kijkt.
+
+    Is het bereik kleiner dan de afstand tot het doel, dan is de kop **blind**
+    -- precies wat F43 mat: exact 0 % zodra het doel twee rijen weg lag,
+    terwijl hij binnen bereik 100 % haalde.
+    """
+    rf = 1 + 2 * body_lagen
+    for d in head_dilations:
+        rf += 2 * d
+    return rf + 2
+
+
+def bereik(head_dilations=(), body_lagen=2):
+    """Hoeveel tegels naar ÉÉN kant een actie-logit kijkt.
+
+    Dit is het getal dat telt bij de vraag "kan deze kop het doel zien". Op
+    een bord van H x W moet het minstens `max(H, W) - 1` zijn om vanuit elke
+    cel elke andere cel te bereiken.
+    """
+    return (receptief_veld(head_dilations, body_lagen) - 1) // 2
+
+
+def naar_actievolgorde(ruimte, speciaal):
+    """(N, 15, H, W) + (N, 2) -> (N, n_actions), in de volgorde van `env.encode()`.
+
+    Dit is de plek waar een off-by-one de agent stil laat falen, dus hier
+    staat geen eigen formule maar exact de indeling die `env.py` documenteert:
+
+        a = 0, 1                        niets doen / klaar -- hangen niet aan
+                                        een cel en komen uit `speciaal`
+        a in [2, 2 + HW*12)             GERICHT, cel-major:
+                                        2 + (cel * 3 + type) * 4 + richting
+        a in [2 + HW*12, 2 + HW*15)     ONGERICHT, cel-major:
+                                        2 + HW*12 + cel * 3 + type
+
+    Twee dingen die fout gaan als je er niet op let. Ten eerste zijn het **twee
+    aparte blokken**, niet vijftien logits per cel achter elkaar -- alle
+    gerichte acties van het hele bord komen vóór de eerste ongerichte. Ten
+    tweede is `Tensor.flatten` kanaal-major: dat zet k0 van elke cel achter
+    elkaar, terwijl `encode()` cel-major is. Vandaar de permute.
+
+    Kanaalindeling binnen `ruimte`: 0-11 gericht (`type * 4 + richting`, met
+    type uit `GERICHT`), 12-14 ongericht (type uit `ONGERICHT`).
+
+    Bewaakt door `test_conv_head_volgt_de_actievolgorde_van_encode`.
+    """
+    n = ruimte.shape[0]
+    knip = N_GERICHT * 4
+    gericht = ruimte[:, :knip].permute(0, 2, 3, 1).reshape(n, -1)
+    ongericht = ruimte[:, knip:].permute(0, 2, 3, 1).reshape(n, -1)
+    return torch.cat([speciaal, gericht, ongericht], dim=1)
 
 
 def apply_mask(logits, mask):
@@ -157,7 +277,9 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
     minibatch = batch // cfg.num_minibatches
     n_iters = max(1, (cfg.total_steps - start_step) // batch)
 
-    net = ActorCritic(env.n_channels, env.n_actions, H, W, cfg.channels).to(device)
+    net = ActorCritic(env.n_channels, env.n_actions, H, W, cfg.channels,
+                      conv_head=cfg.conv_head,
+                      head_dilations=tuple(cfg.head_dilations)).to(device)
     if init_state is not None:
         laad_warm_start(net, init_state)
     opt = optim.Adam(net.parameters(), lr=cfg.lr, eps=1e-5)

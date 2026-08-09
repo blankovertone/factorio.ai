@@ -1806,6 +1806,639 @@ stijgt. Dat is nog onverklaard en verdient een aparte meting.
 
 ---
 
+## F37 — De policy herhaalde zijn eigen zetten; het masker wist niets van de wereld
+
+**2026-08-09** · diagnose op bestaande checkpoints, geen nieuwe training
+
+`action_mask()` maskeerde uitsluitend op **entiteitstype**. `sim.place()`
+weigert op drie gronden — footprint over de rand, cel al bezet, drill niet op
+erts — en geen daarvan zat in het masker. De agent mocht dus onbeperkt mikken
+op cellen waar al iets stond.
+
+| | illegal | mikt op eigen cel | unieke cellen |
+|---|---|---|---|
+| B.005 8×8, random | 27,6 % | 8,7 % | 14,3 van 16 |
+| B.005 8×8, **getraind** | **59,6 %** | **33,6 %** | **8,5 van 16** |
+| B.003 12×12, random | 13,2 % | 1,4 % | 5,9 van 6 |
+| B.003 12×12, **getraind** | **39,6 %** | **11,2 %** | **4,8 van 6** |
+
+**De getrainde policy plaatste slechter dan random**, en dat is geen ruis maar
+een mechanisme: hij convergeert op een goede cel, vult die, en blijft er de
+rest van de episode op mikken. Zijn effectieve budget kromp van 16 naar 8,5
+zetten — en het werd **erger naarmate de entropie zakte**, dus precies wanneer
+hij begon te leren. Dit verklaart de oplopende `illegal_rate` die bij F36 nog
+onverklaard was.
+
+### De ingreep, en wat hij met de vloer doet
+
+`--dyn-masker` maskeert per wereld per beurt wat `place()` toch zou weigeren.
+`--frontier` snijdt daarbovenop alles weg dat nergens aan grenst — geen
+spelregel (in Factorio mag je overal bouwen) maar een nuttigheidsregel: een
+losse belt kan niets vervoeren. Geen oplossing verdwijnt, want een werkende
+keten is aaneengesloten; alleen de volgorde ligt vast op "bouw voort".
+
+Keuzeruimte op B.005 12×12: 144 cellen → 132 (leegte) → **16,5** (frontier).
+Belt-acties 576 → 528 → **66**.
+
+Random vloer, 512 werelden × 4 episodes:
+
+| task | nu | +dyn | +frontier |
+|---|---|---|---|
+| B.001 12×12 | 0,0098 | 0,0122 | **0,0576** |
+| B.003 12×12 | 0,0176 | 0,0171 | **0,0977** |
+| B.005 12×12 | 0,0391 | 0,0435 | **0,0820** |
+| B.005 8×8 | 0,1484 | 0,1636 | **0,2515** |
+
+`illegal_rate` gaat naar exact 0,0 %. Doorvoerkosten 2–4 % (2162 → 2065
+env-steps/s), verwaarloosbaar.
+
+> **De vloer stijgt mee, dus elke vergelijking met F27–F36 vervalt.** Een run
+> met masker hoort tegen de nieuwe vloer in deze tabel, niet tegen de oude.
+> Op B.003 gaat random van 1,8 % naar 9,8 % — dat is vijf keer meer
+> reward-variatie per batch, en dat is precies wat F3 als voorwaarde noemde.
+
+Beide staan default uit; alle metingen tot en met F36 blijven reproduceerbaar.
+Bewaakt door `tests/test_masker.py::test_masker_komt_overeen_met_place`, die
+per actie per wereld toetst dat masker en `place()` het eens zijn — twee
+kopieën van dezelfde regels lopen anders stil uiteen.
+
+---
+
+## F38 — C.001 wordt van koud opgelost tot het scripted plafond
+
+**2026-08-09** · C.001, 1M steps, seed 0, `--dyn-masker --frontier
+--transport-bonus 0.3 --klaar-bonus 3.0`
+
+Eerste task van de C-ladder, en de eerste keer dat een task met een random
+vloer van **exact nul** vanaf koud wordt opgelost.
+
+| | |
+|---|---|
+| `frac_nonzero` | 0,0000 (random) → **1,0000** (scripted plafond) |
+| entropie | 4,39 → **0,37** |
+| `illegal_rate` | **0,000 de hele run** |
+| klaar-beurt | **5,0** — één na de vierde zet, het vroegst mogelijke |
+| erts geproduceerd | **29,0** — gelijk aan scripted |
+
+Iteratie 20 (82k steps) zat al op 0,998. De policy is op 256 werelden
+niet van de scripted oplossing te onderscheiden.
+
+### Zonder dichte beloning was dit onmogelijk geweest
+
+Vier belts precies goed raden gebeurt niet. Random, 512 werelden:
+
+| conditie | mean_r | std | werelden met signaal |
+|---|---|---|---|
+| frontier, geen bonus | 0,000 | 0,000 | **0,0 %** |
+| dyn + transport 0,3 | 0,012 | 0,059 | 4,1 % |
+| **frontier + transport 0,3** | 0,088 | 0,159 | **27,1 %** |
+
+**De frontier maakt de transport-bonus pas bruikbaar** — 27 % tegen 4 %, een
+factor 6,6. Zonder bonus is de reward volstrekt vlak (std 0,000) en is geen
+enkele hyperparameter de oorzaak van niet-leren (F3).
+
+### Wat dit wel en niet zegt
+
+**Wel:** de aanname dat een vloer van nul een warme start *vereist* klopt niet.
+Een dichte beloning is een tweede weg naar hetzelfde. Dat raakt de redenering
+onder SC2 — al is dit géén SC2, want daar gaat het om een task zónder
+reward-variatie, en die is er hier wel via `transport`.
+
+**Niet:** welk van de drie ingrepen het doet. `dyn_masker`, `frontier` en
+`transport_bonus` stonden alle drie tegelijk aan. Voor een eerste run op een
+nieuwe task is dat verdedigbaar — de vraag was "werkt het überhaupt" — maar de
+ablatie moet nog. Ook: één seed (bewuste keuze), en een vaste opzet, dus er is
+niets over generalisatie bewezen.
+
+### Bijvangst: een bug in `CheckpointAgent`
+
+`scripts/trace_episode.py` haalde het masker één keer op bij aanmaak, via het
+statische `env.action_mask()`. Een policy die met het dynamische masker
+getraind is speelde in de trace dus zonder dat masker — hij koos een bezette
+cel, kreeg die geweigerd en herhaalde hem. Diezelfde trace toonde 0 erts
+terwijl de training 1,0000 rapporteerde. Opgelost door het masker per zet op
+te halen.
+
+---
+
+## F39 — C.001 is gememoriseerd, niet geleerd: onder de vloer op een nieuwe opzet
+
+**2026-08-09** · de C.001-policy uit F38, greedy, 256 werelden, seed 777
+
+Koens vraag na F38: is er iets geleerd of is het vooral gememoriseerd? Te
+meten door dezelfde policy op een verspringende opzet los te laten.
+
+| getest op | scoort | random vloer |
+|---|---|---|
+| C.001 zelf (vaste opzet) | **1,0000** | 0,0000 |
+| B.005 (opzet + plek verspringen) | **0,0430** | 0,0820 |
+
+**Niet alleen geen transfer — actief slechter dan willekeurig.** De policy
+draait zijn ingesleten zetten af op cellen waar in deze wereld niets hoort,
+en verbruikt daarmee budget dat random aan bruikbare plekken besteedt.
+
+Dat is geen tegenvaller maar precies wat een vaste opzet oplevert: één wereld,
+elke episode identiek, dus "leg belts op (7,5) t/m (7,8) en zeg klaar" is de
+volledige oplossing. Er valt niets te generaliseren omdat er niets varieert.
+
+**Wat F38 dan wél waard is:** het was een systeemtest, geen leertest. Hij
+toont aan dat de machinerie werkt — masker, klaar-actie, dichte beloning,
+`illegal_rate` op nul — en dat was op de B-ladder aantoonbaar niet zo (F37).
+Zonder die bevestiging is een run op een moeilijkere task niet te duiden.
+
+**Gevolg voor de warme start:** van C.001 warm starten op C.002 brengt een
+policy mee die op die task ónder de vloer presteert. C.002 gaat daarom koud.
+
+---
+
+## F40 — C.002 leert wél op een variabele opzet, maar haalt het plafond niet
+
+**2026-08-09** · C.002, 1M steps, seed 0, koud, `--dyn-masker --frontier
+--transport-bonus 0.3 --klaar-bonus 3.0`
+
+C.002 **is dezelfde task als B.005** — variabele opzet, eerste belt staat, de
+agent legt de rest. Alleen de omstandigheden verschillen, dus het verschil is
+toewijsbaar aan de ingreep.
+
+| | B.005 (oud masker) | **C.002 (nieuw)** |
+|---|---|---|
+| `frac_nonzero` | 0,0518 | **0,2095** |
+| vloer | 0,0344 | 0,0750 |
+| **factor boven vloer** | 1,5× | **2,8×** |
+| entropie | 5,33 (vlak) | **4,43 → 2,61** |
+| `illegal_rate` | ~0,20 | **0,000** |
+
+De entropie is het overtuigendst: op B.005 bleef die in vier reward-varianten
+boven 5,3 (F35), hier zakt hij door tot 2,61 en blijft dalen aan het eind van
+de run. `frac_nonzero` klimt monotoon van 0,080 (de vloer) naar 0,21.
+
+### Wat er nog niet goed gaat
+
+- **Het plafond is 1,0 en we zitten op 0,21.** Ver weg.
+- **`klaar_rate` is 0,004** tegen 1,000 op C.001. Hij zegt vrijwel nooit dat
+  hij klaar is, dus hij bouwt zijn budget van 16 vol met rommel. De trace
+  bevestigt dat: een werkende keten plus een stuk of acht losse belts.
+- Eén seed, en de run was nog niet uitgeleerd toen hij stopte.
+
+### Bug: de baseline werd zonder masker gemeten
+
+`baselines()` in `scripts/train.py` bouwde zijn env zonder de maskervlaggen
+door te geven. De vloer in `config.json` van deze run (0,0344) komt dus uit
+een ándere env dan waarin getraind is; de juiste is **0,0750**. Daarmee zou de
+winst als 6,1× gelezen worden in plaats van 2,8× — meer dan twee keer te
+gunstig. Opgelost; runs vanaf nu meten de vloer in dezelfde env.
+
+Dezelfde klasse fout als in F38 (`CheckpointAgent`): het masker toevoegen
+raakt elk punt waar een env gebouwd wordt, en elke plek die het vergeet meet
+stilletjes iets anders.
+
+---
+
+## F41 — De instroomregel verdubbelt de score, maar de policy leert "naar rechts"
+
+**2026-08-09** · C.002, 1M steps, seed 0, koud · Koens voorstel: een belt mag
+alleen waar iets naartoe **duwt** — de kop van een keten.
+
+Bij `frontier` groeit de keuzeruimte mee met de eigen rommel: binnen één
+episode van 66 naar 101 acties, want elke nutteloze belt maakt vier nieuwe
+cellen legaal. De instroomregel snijdt dat af bij de bron.
+
+| | `frontier` | **+ `instroom`** |
+|---|---|---|
+| cellen bij de eerste zet | 16,5 | **0,97** |
+| random vloer C.002 | 0,0750 | **0,1501** |
+| random vloer C.001 | 0,0000 | **0,0296** |
+| belts die random legt | 16,0 | **2,5** |
+| `frac_nonzero` na 1M | 0,2095 | **0,4377** |
+| factor boven vloer | 2,8× | 2,9× |
+| `klaar_rate` | 0,004 | **0,67** |
+| helling laatste kwart | +0,108/1M | **−0,012/1M** |
+
+**De absolute score verdubbelt; de factor boven de vloer niet.** De regel maakt
+de task makkelijker voor iedereen — random verdubbelt mee. Wat er wél bij komt:
+`klaar_rate` van 0,004 naar 0,67, en de verspilling verdwijnt.
+
+Bij de eerste zet is er praktisch één cel beschikbaar, dus de enige fout die
+overblijft is de **richting** — en die is meteen fataal: wijst de belt verkeerd,
+dan loopt de keten dood en bestaat er geen geldige zet meer.
+
+### Waar hij op vastloopt
+
+De curve is afgevlakt (helling −0,012 per 1M tegen +0,108 zonder instroom), dus
+méér steps helpen hier niet. De reden:
+
+| kist t.o.v. drill | aandeel | scoort |
+|---|---|---|
+| zelfde rij (rechte lijn) | 12,7 % | **89,2 %** |
+| 1 rij verschil | 21,5 % | 66,4 % |
+| 2 rijen | 19,5 % | 45,0 % |
+| 3 rijen | 13,5 % | 34,8 % |
+| 4 rijen of meer | 24,8 % | 12–22 % |
+
+**De policy heeft "bouw naar rechts" geleerd, niet "bouw naar de kist".** Een
+rechte lijn lukt bijna altijd; elke bocht is een gok.
+
+### De volgende ingreep volgt hieruit
+
+De agent ziet de chest wél als entiteitstype, maar niets in de observatie zegt
+*dit is je doel*. `sim.doel_afstand` bestaat al, is per wereld gevuld, en wordt
+nu uitsluitend voor de transport-bonus gebruikt — nooit aan de agent getoond.
+Dat is de tweede helft van Koens voorstel van 2026-08-09 en het sluit precies
+aan op deze meting.
+
+Kosten: `n_channels` gaat van 20 naar 21 en dat **breekt elk bestaand
+checkpoint**; migratie zoals bij coal (`migrate.py`, nieuw kanaal op
+gewicht nul).
+
+### Bijvangst: een fout in `_keten()`
+
+Het verticale stuk werd teruggegeven op oplopend rijnummer. Ligt de kist bóven
+de drill, dan is dat de omgekeerde stroomrichting, en bouwde `ScriptedAgent`
+van doel naar bron. Dat viel nooit op omdat het eindresultaat gelijk is — met
+de instroomregel liep de helft van de werelden erop vast. Nu in stroomvolgorde,
+bewaakt door `test_instroom_houdt_de_scripted_oplossing_haalbaar`.
+
+---
+
+## F42 — Ablatie: de maskers doen het werk, de transport-bonus schaadt
+
+> **Te kort gemeten (F45).** Alle vijf condities kregen 1M steps = 1952
+> gradient-stappen; D4 bleek op 3M door te groeien van 3,06x naar 4,80x.
+> De volgorde van de ingrepen kan kloppen, de niveaus niet.
+
+**2026-08-09** · C.002, 1M steps, seed 0, koud, allemaal **mét doelkanaal**
+(v5, 21 kanalen). Koens vraag: als we de eindlocatie meegeven, zijn de andere
+ingrepen van vandaag dan nog nodig?
+
+| conditie | score | vloer | ×vloer | entropie | `klaar` | helling/1M |
+|---|---|---|---|---|---|---|
+| D1 kaal | 0,0532 | 0,0344 | 1,55× | 5,13 | 0,04 | +0,037 |
+| D2 +dyn_masker | 0,0664 | 0,0369 | 1,80× | 4,69 | 0,03 | +0,053 |
+| D3 +frontier | 0,1843 | 0,0750 | 2,46× | 3,24 | 0,01 | +0,067 |
+| **D4 +instroom** | 0,4592 | 0,1501 | **3,06×** | 0,55 | **0,94** | **+0,135** |
+| D5 +transport 0,3 | 0,4373 | 0,1501 | 2,91× | 0,30 | 0,54 | +0,087 |
+| *zonder doelkanaal (F41)* | *0,4377* | *0,1501* | *2,92×* | *0,38* | *0,67* | *−0,012* |
+
+**Ja, de maskers zijn nodig.** Het doelkanaal alléén (D1) geeft 1,55× — niet
+meer dan B.005 op het oude masker haalde. Elke maskerstap voegt toe, en
+`instroom` is de grootste sprong: 2,46× → 3,06×.
+
+**Nee, de transport-bonus niet meer.** D4 tegen D5 verschilt in precies één
+variabele en de bonus **kost** 0,15× en een derde van de `klaar_rate`
+(0,94 → 0,54). Hypothese: doelkanaal en transport-bonus dragen dezelfde
+informatie, en de bonus beloont *bewegen* waar het doel *aankomen* is.
+Niet los getoetst.
+
+### Het doelkanaal werkt precies waar de diagnose zei
+
+Greedy, 512 werelden, seed 4242, naar verticale afstand tussen drill en kist:
+
+| rijverschil | aandeel | zonder doelkanaal | **met** |
+|---|---|---|---|
+| 0 (rechte lijn) | 12,7 % | 89,2 % | **98,5 %** |
+| 1 | 21,5 % | 66,4 % | **87,3 %** |
+| 2 | 19,5 % | 45,0 % | 37,0 % |
+| 3 | 13,5 % | 34,8 % | 39,1 % |
+| 4 | 10,4 % | 13,2 % | **37,7 %** |
+| 5 | 8,2 % | 11,9 % | **33,3 %** |
+| 6 | 6,2 % | 21,9 % | **31,2 %** |
+
+Bij een rechte lijn was het doel niet nodig; bij een verre bocht wel. Daar
+bijna een verdrievoudiging. Totaal 43,4 % → 53,3 %, en de belts per episode
+van 10,2 naar 8,0. (Rijverschil 2 gaat omlaag — één seed, dus dat kan ruis
+zijn.)
+
+> **Let op bij het lezen van D5 tegen F41.** Beide 2,9×, wat suggereert dat het
+> doelkanaal niets doet. Dat is de verkeerde vergelijking: in béide staat de
+> transport-bonus aan, en die maskeert het effect. Zonder bonus (D4) is het
+> verschil er wel.
+
+### D4 is nog niet uitgeleerd
+
+Helling +0,135 per 1M over het laatste kwart, tegen −0,012 voor de run van
+F41. Die was afgevlakt; deze niet. **Hier helpen meer steps wél** — de eerste
+conditie vandaag waarvoor dat geldt.
+
+### Bijvangst: kanalen bij naam
+
+Drie tests wezen het uitvoerkanaal aan als `n_channels - 1`. Toen het
+doelkanaal erachter kwam keken ze stil naar de verkeerde kaart. Nu
+`k_beurt` / `k_uitvoer` / `k_doel`. Dezelfde klasse fout als bij het masker
+(F38, F40): een positie-afhankelijkheid die pas breekt als er iets bijkomt.
+
+---
+
+## F43 — De conv-head is perfect binnen zijn receptieve veld en blind erbuiten
+
+> **Te kort gemeten (F45).** De conv-koppen kregen 1952 gradient-stappen
+> en werden afgezet tegen een Linear die zelf nog niet klaar was. Wat een
+> conv-kop op 3M doet is niet gemeten.
+
+**2026-08-09** · C.002, 1M steps, seed 0, koud, `--dyn-masker --frontier
+--instroom --klaar-bonus 3.0`. Alleen de actor gewijzigd; de critic blijft
+`Linear(9216 → 1)`. Vergelijkingspunt D4 (F42).
+
+| | D4 Linear-head | **E1 conv-head** |
+|---|---|---|
+| actor-parameters | 19.927.154 | **8.640** (2306× kleiner) |
+| `frac_nonzero` | 0,4592 | 0,3005 |
+| boven vloer (0,1501) | **3,06×** | 2,00× |
+| entropie | 0,55 | 0,58 |
+| `klaar_rate` | 0,94 | **1,00** |
+| helling laatste kwart | +0,135/1M | +0,006/1M |
+
+Volgens de vooraf vastgelegde drempels valt 2,00× in "onder 3,1× → de head is
+het niet". **Maar dat is de verkeerde conclusie**, en de uitsplitsing laat
+zien waarom.
+
+### Een muur, geen helling
+
+Greedy, 512 werelden, seed 4242, naar verticale afstand drill–kist:
+
+| rijverschil | aandeel | Linear | **conv** |
+|---|---|---|---|
+| 0 | 12,7 % | 98,5 % | **100,0 %** |
+| 1 | 21,5 % | 87,3 % | **100,0 %** |
+| 2 | 19,5 % | 37,0 % | **0,0 %** |
+| 3 | 13,5 % | 39,1 % | **0,0 %** |
+| 4 | 10,4 % | 37,7 % | **0,0 %** |
+| 5–7 | 20,5 % | 16–33 % | **0,0 %** |
+
+**Binnen bereik is de conv-head perfect en beter dan de Linear; erbuiten scoort
+hij exact nul.** Geen degradatie maar een harde grens — de handtekening van een
+receptief veld:
+
+```
+body:         Conv3x3 -> 3,  Conv3x3 -> 5
+actor_ruimte: + Conv3x3 -> 7x7 rond elke cel
+Linear-head:  alle 144 cellen tegelijk
+```
+
+Wat buiten die 7×7 ligt bestaat voor de conv-kop niet. De `Linear(9216 →
+2162)` ziet het hele bord — precies de eigenschap die we als verspilling
+zagen.
+
+> De exacte grens is niet nagerekend: waarom de muur bij afstand 2 valt en niet
+> bij 3 hangt af van waar de ketenkop staat als de richting beslist wordt.
+> Het patroon (exact 0,0 % vanaf 2) is scherp genoeg om structureel te zijn.
+
+### Wat dit betekent
+
+**De gewichtsdeling wérkt** — 100 % tegen 87 % waar beide kunnen zien, met
+2306× minder parameters, en `klaar_rate` 1,00. De hypothese dat de Linear-kop
+per cel opnieuw moet leren wat een gat is, klopt.
+
+> **De verklaring hieronder is met F44 weerlegd.** Het receptieve veld is
+> *niet* de oorzaak: bereik 9 en 17 geven exact dezelfde 34,2 % en dezelfde
+> muur op dezelfde plek. Laat staan als voorbeeld van een plausibele
+> hypothese die de meting niet overleefde.
+
+~~Maar de kop moet ook globaal kunnen kijken. Voor deze taak is "waar staat de
+kist" niet lokaal af te leiden; het doelkanaal helpt alleen als de kop het kan
+zíen. Volgende stap is een kop die beide heeft.~~
+
+**Dit blijft hoe dan ook staan:** de conv-head werkt op elk bord. Vastgelegd in
+`test_conv_head_werkt_op_elk_bord_met_dezelfde_gewichten` — 8×8-gewichten
+laden op 12×12, alles past behalve de critic.
+
+---
+
+## F44 — Niet het receptieve veld: de conv-head kán het, PPO vindt het niet
+
+> **Te kort gemeten (F45)** voor het RL-deel. De gedragskloning aan het
+> eind blijft wel staan: die traint supervised tot convergentie.
+
+**2026-08-09** · C.002, 1M steps, seed 0, koud, verder identiek aan D4.
+Alleen het bereik van de actor-head verschilt.
+
+| run | bereik | params (actor) | score | ×vloer | helling/1M |
+|---|---|---|---|---|---|
+| D4 Linear | heel bord | 19,9M | 0,4592 | **3,06×** | +0,135 |
+| E1 conv | 3 | 8.640 | 0,3005 | 2,00× | +0,006 |
+| E2 conv `(2,4)` | 9 | 82.511 | 0,3057 | 2,04× | −0,041 |
+| E3 conv `(2,4,8)` | 17 | 119.439 | 0,3037 | 2,02× | −0,044 |
+
+**Het bereik maakt niets uit.** Sterker: de drie conv-varianten scoren tot op
+de procent hetzelfde en hebben dezelfde muur op dezelfde plek:
+
+| rijverschil | D4 | E1 (3) | E2 (9) | E3 (17) |
+|---|---|---|---|---|
+| 0–1 | 87–99 % | **100 %** | **100 %** | **100 %** |
+| 2 en verder | 16–39 % | **0,0 %** | **0,0 %** | **0,0 %** |
+| totaal | 53,3 % | 34,2 % | 34,2 % | 34,2 % |
+
+Drie architecturen met bereik 3, 9 en 17 die identiek leren, sluit het
+receptieve veld uit. **F43's verklaring is hiermee weerlegd.**
+
+### Gedragskloning scheidt capaciteit van exploratie
+
+De scripted agent laten spelen, `(observatie → actie)` vastleggen, en beide
+koppen daar supervised op trainen. Dat haalt exploratie volledig uit de
+vergelijking — het antwoord staat in de data. 49.152 paren, 30 epochs:
+
+| kop | params | accuracy | afstand 0–1 | **afstand 2+** |
+|---|---|---|---|---|
+| Linear | 19.951.730 | 100,0 % | 100,0 % | 100,0 % |
+| conv bereik 3 | 33.361 | 98,6 % | 98,8 % | **98,4 %** |
+| conv bereik 9 | 107.217 | 100,0 % | 100,0 % | **100,0 %** |
+| conv bereik 17 | 144.145 | 100,0 % | 100,0 % | **100,0 %** |
+
+**De conv-head kan de juiste policy exact representeren**, ook op afstand 2+,
+en zelfs met bereik 3 (98,4 %). Het is geen capaciteitsprobleem en geen
+zichtprobleem. **PPO vindt de oplossing niet die het netwerk moeiteloos kan
+uitdrukken.**
+
+### Hypothese, niet gemeten
+
+Gewichtsdeling maakt het lokale optimum stabieler. Elke gradient-stap
+verandert het gedrag op álle cellen tegelijk; werkt "rechtdoor bouwen" op
+34 % van de werelden, dan is elke afwijking daar schadelijk en duwt de
+gradient terug. De Linear-kop kan op cel X iets nieuws leren zonder cel Y te
+verstoren, en zo geval voor geval bijleren.
+
+Als dat klopt is het een exploratieprobleem, en dan zijn er twee ingangen die
+allebei nog te meten zijn: meer entropie (hogere `ent_coef`) om uit het
+optimum te komen, of een warme start vanaf gedragskloning zodat PPO niet zelf
+hoeft te vinden wat het netwerk al kan.
+
+### Wat hoe dan ook blijft staan
+
+De conv-head werkt op elk bord — 8×8-gewichten laden op 12×12, alles past
+behalve de critic. Voor alles wat groter is dan dit speelbord is dat geen
+detail maar een voorwaarde, ongeacht deze uitkomst.
+
+---
+
+## F45 — Alle runs van 2026-08-09 waren te kort; 3M geeft 4,80× waar 1M 3,06× gaf
+
+**2026-08-09** · C.002, seed 0, `--resume` van D4 naar 3M totaal. Verder
+identiek: `--dyn-masker --frontier --instroom --klaar-bonus 3.0`.
+
+| stap | ×vloer | entropie | `klaar` | lr |
+|---|---|---|---|---|
+| 1,0M (= einde D4) | 3,03× | 0,55 | 0,95 | 1,67e-4 |
+| 1,6M | 4,02× | 0,50 | 0,96 | 1,16e-4 |
+| 2,4M | 4,64× | 0,46 | 0,98 | 4,7e-5 |
+| 2,9M | **5,14×** | 0,43 | 0,98 | 1,3e-5 |
+| **eind (3M)** | **4,80×** | 0,45 | 0,97 | 8,3e-7 |
+
+`frac_nonzero` 0,4592 → **0,7202**. Per venster: 3,65× → 4,29× → 4,71×.
+Helling over de laatste 400k: **+0,285× per 1M** — nog altijd stijgend.
+
+### Waarom dit alle conclusies van die dag raakt
+
+Een run van 1M env-steps is **1952 gradient-stappen**:
+
+```
+batch      = 512 envs x 16 beurten = 8.192
+iteraties  = 1.000.000 / 8.192     = 122
+updates    = 122 x 4 epochs x 4 minibatches = 1.952
+```
+
+Een standaard CleanRL-run op Atari doet er ~39.000. Elf hypotheses zijn die
+dag getest met 1952 stappen elk, en na elke test is een oordeel geveld. Dat
+D4 aan het eind nog +0,135/1M steeg stond in F42 — en is genegeerd ten gunste
+van de volgende hypothese.
+
+**Wat hierdoor op losse schroeven staat:**
+
+- **F42** (ablatie D1–D5): alle vijf te kort. De volgorde kan kloppen, de
+  niveaus niet.
+- **F43 / F44** (conv-head): de conv-koppen kregen 1952 stappen en werden
+  afgezet tegen een Linear die zelf nog lang niet klaar was. De meting
+  "conv 2,0× tegen Linear 3,1×" is juist; de conclusie eruit niet. Wat een
+  conv-kop op 3M doet is onbekend.
+- **F41** (instroom): idem, al is daar het verschil zo groot dat de richting
+  waarschijnlijk standhoudt.
+
+De gedragskloning van F44 blijft wél staan: die traint supervised tot
+convergentie en heeft geen last van te weinig PPO-stappen.
+
+### Wat dit niet zegt
+
+Niet dat de andere ingrepen overbodig zijn — D1 (kaal, geen maskers) kreeg
+evenveel steps als D4 en bleef op 1,39×. Ook niet dat 3M genoeg is: de curve
+stijgt nog, en de lr was aan het eind uitgedoofd (8,3e-7), wat de dip van
+5,14× naar 4,80× in de laatste 150k verklaart.
+
+> **Werkafspraak vanaf nu:** een conclusie over leerbaarheid vraagt een run
+> die is uitgevlakt, niet één van vaste lengte. Staat er nog helling op het
+> laatste kwart, dan is het resultaat een tussenstand.
+
+---
+
+## F46 — Waar de winst van 3M zit: de bochten, en leren waar de vloer nul is
+
+**2026-08-09** · D4-3M tegen D4 op 1M, 1024 werelden, seed 4242, greedy.
+`python scripts/c002_per_afstand.py --run <map> --vergelijk <map>`
+
+Uitgesplitst naar verticale afstand tussen drill-uitvoer en kist. Ligt de kist
+op dezelfde rij, dan is het een rechte lijn; anders moet de keten een bocht
+maken. `frac_nonzero` is hier een telling — een wereld produceert of niet — en
+de klaar-bonus telt niet mee.
+
+| rijen | aandeel | random | scripted | **D4-3M** | D4-1M |
+|---|---|---|---|---|---|
+| 0 | 13,3 % | 46,3 % | 100 % | 98,5 % | 97,8 % |
+| 1 | 19,3 % | 35,9 % | 100 % | 97,0 % | 87,9 % |
+| 2 | 17,9 % | 16,4 % | 100 % | **76,0 %** | 42,6 % |
+| 3 | 14,8 % | 3,3 % | 100 % | **69,1 %** | 35,5 % |
+| 4 | 11,1 % | 0,9 % | 100 % | **61,4 %** | 35,1 % |
+| 5 | 9,4 % | **0,0 %** | 100 % | **65,6 %** | 38,5 % |
+| 6 | 6,2 % | 1,6 % | 100 % | 51,6 % | 26,6 % |
+| 7 | 5,3 % | **0,0 %** | 100 % | 53,7 % | 24,1 % |
+| 8 | 2,6 % | 0,0 % | 100 % | 25,9 % | 11,1 % |
+| **totaal** | | 16,7 % | 100 % | **75,4 %** | 53,6 % |
+
+**De kloof recht-tegen-bocht is gehalveerd**: +62,7 % op 1M, +33,9 % op 3M.
+Daar zit vrijwel de hele winst — bij 4 rijen van 35 % naar 61 %, bij 5 rijen
+van 39 % naar 66 %. Rechte lijnen waren al bijna perfect en konden niet veel
+beter.
+
+Ook zuiniger geworden: `klaar_rate` 77,1 % → 90,7 %, belts gelegd 8,0 → 6,7
+(scripted heeft er 4,9 nodig).
+
+### Leren waar de vloer exact nul is
+
+Bij 5 en 7 rijen scoort random **0,0 %** en de policy 65,6 % en 53,7 %. Dat is
+precies de situatie die SC2 als onleerbaar-zonder-warme-start beschrijft: geen
+reward-variatie, dus geen gradient.
+
+Het werkt hier omdat die werelden **in dezelfde batch zitten als de makkelijke**.
+De rechte lijnen leveren het signaal waarmee de bochten worden opgelost — een
+impliciet curriculum binnen één task, zonder dat we het hebben ingebouwd.
+
+> Dit is géén SC2: dat vraagt een task waar de vloer over de héle verdeling
+> nul is, en hier is de vloer over alle werelden 16,7 %. Maar het nuanceert
+> de aanname eronder — een deelverzameling met vloer nul is wél leerbaar
+> zolang er iets naast ligt dat wel signaal geeft.
+
+### Wat overblijft
+
+8 rijen verschil staat op 25,9 %, goed voor 2,6 % van de werelden. De helling
+op het laatste kwart was nog +0,285×/1M, dus 3M is ook hier geen eindpunt.
+
+---
+
+## F47 — De conv-head loopt vast op 2,0×, en budget lost dat niet op
+
+**2026-08-09** · C.002, 3M steps, seed 0, koud, verder identiek aan D4-3M.
+De herkansing na F45: met `--total-steps 3000000` daalt de lr driemaal zo
+langzaam, dus dit is geen budgetknop maar een ander hyperparameter-schema.
+
+| kop | 1M | 3M | winst | helling einde |
+|---|---|---|---|---|
+| **Linear** | 3,06× | **4,80×** | +1,74× | +0,396/1M |
+| **conv** | 2,00× | **2,04×** | **+0,04×** | +0,045/1M |
+
+De conv-head piekte op 2,19× rond 1,65M en zakte daarna. Drie keer het budget
+en een driemaal tragere lr-afbouw veranderen niets.
+
+### Dezelfde muur, na drie miljoen steps
+
+| rijen | aandeel | random | **conv 3M** | Linear 3M |
+|---|---|---|---|---|
+| 0 | 13,3 % | 46,3 % | **100,0 %** | 98,5 % |
+| 1 | 19,3 % | 35,9 % | **100,0 %** | 97,0 % |
+| 2 | 17,9 % | 16,4 % | **0,0 %** | 76,0 % |
+| 3–8 | 49,4 % | 0–3 % | **0,0 %** | 26–69 % |
+| totaal | | 16,7 % | 32,6 % | 75,4 % |
+
+Kloof recht-tegen-bocht: **+100,0 %** voor de conv, +33,9 % voor de Linear.
+`klaar_rate` 21,8 % tegen 90,7 %.
+
+### De verklaring is nu sluitend
+
+Vier dingen zijn nu uitgesloten:
+
+| | uitgesloten door |
+|---|---|
+| te weinig budget | dit resultaat: 3M verandert niets |
+| te klein receptief veld | F44: bereik 3, 9 en 17 geven identiek 34,2 % |
+| te weinig capaciteit | F44: gedragskloning haalt 100 % op afstand 2+ |
+| lr-schema te snel uitgedoofd | dit resultaat: 3× trager, zelfde uitkomst |
+
+**Wat overblijft is de optimalisatie.** De conv-head kán de juiste policy
+uitdrukken en PPO vindt hem niet, ook niet met vijf keer zoveel
+gradient-stappen als F45 als ondergrens aanwees.
+
+Hypothese, nog niet getoetst: met gedeelde gewichten verandert elke
+gradient-stap het gedrag op álle cellen tegelijk. "Rechtdoor plus één bocht"
+werkt op 32 % van de werelden, en om bochten te leren moet de policy daar
+eerst slechter worden — die kosten vallen meteen, de opbrengst pas veel later.
+De Linear-kop kan op cel X bijleren zonder cel Y te verstoren en hoeft die
+tussenstap niet te maken.
+
+### Wat dit betekent voor bordonafhankelijkheid
+
+De reden om de conv-head te willen blijft staan: hij werkt op elk bord, de
+Linear-kop niet. Maar hij is met PPO-vanaf-nul niet te trainen op deze taak.
+De route die daar wél op wijst is **gedragskloning als warme start** — F44
+laat zien dat de kop de policy dan wel oppikt (100 % accuracy), en PPO hoeft
+daarna alleen te verbeteren in plaats van te vinden. Nog niet gemeten.
+
+---
+
 ## Meetregels
 
 - Elke meting hier is reproduceerbaar met het commando dat erbij staat.

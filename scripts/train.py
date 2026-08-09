@@ -31,7 +31,7 @@ import torch
 from factosim.agents import RandomAgent, ScriptedAgent
 from factosim.sim import Config
 from factosim.tasks import ORE_PATCH, TASKS, make
-from factosim.train.migrate import migreer_v3_naar_v4
+from factosim.train.migrate import migreer_naar_nu
 from factosim.train.ppo import PPOConfig, config_dict, evaluate, train
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -53,17 +53,19 @@ def git_hash():
 
 def build_env(task, n_envs, seed, klaar_bonus=0.0, grid=12,
               transport_bonus=0.0, dode_belt_straf=0.0, nabij_bonus=0.0,
-              dyn_masker=False, frontier=False):
+              dyn_masker=False, frontier=False, instroom=False,
+              fast_replace=False):
     # Het ertsveld moet op het bord passen; bij een klein grid schuift het mee.
     # Voor een variabele task doet de startplek er niet toe -- die wordt bij
     # elke reset toch overschreven -- maar hij mag niet buiten het bord vallen.
     y, x, h, w = ORE_PATCH
     patch = (min(y, grid - h), min(x, grid - w), h, w)
     return make(task, Config(n_envs=n_envs, height=grid, width=grid,
-                             ore_patch=patch, seed=seed),
+                             ore_patch=patch, seed=seed,
+                             fast_replace=fast_replace),
                 klaar_bonus=klaar_bonus, transport_bonus=transport_bonus,
                 dode_belt_straf=dode_belt_straf, nabij_bonus=nabij_bonus,
-                dyn_masker=dyn_masker, frontier=frontier)
+                dyn_masker=dyn_masker, frontier=frontier, instroom=instroom)
 
 
 def _palette_info(env):
@@ -75,11 +77,26 @@ def _palette_info(env):
             "n_actions": int(env.n_actions)}
 
 
-def baselines(task, n_envs, seed, device, episodes=8, grid=12):
-    """Vloer en plafond, met dezelfde evaluatiefunctie als de policy zelf."""
-    env = build_env(task, n_envs, seed, grid=grid)
+def baselines(task, n_envs, seed, device, episodes=8, grid=12,
+              dyn_masker=False, frontier=False, instroom=False,
+              fast_replace=False):
+    """Vloer en plafond, met dezelfde evaluatiefunctie als de policy zelf.
+
+    **En in dezelfde env.** Een masker dat ongeldige zetten wegneemt tilt de
+    vloer mee omhoog -- op C.002 van 0,034 naar 0,082. Zou de baseline zonder
+    masker gemeten worden, dan telt die winst als prestatie van de agent en
+    lijkt elk resultaat ruim twee keer zo goed als het is.
+    """
+    def mk():
+        return build_env(task, n_envs, seed, grid=grid,
+                         dyn_masker=dyn_masker, frontier=frontier,
+                         instroom=instroom, fast_replace=fast_replace)
+    # Agent en evaluatie op dezelfde env-instantie: een RandomAgent leest het
+    # masker van de env die hij meekreeg, en dat moet de wereld zijn waarin
+    # hij ook speelt.
+    env = mk()
     rnd = evaluate(env, RandomAgent(env, seed=seed), episodes, device)
-    env = build_env(task, n_envs, seed, grid=grid)
+    env = mk()
     scr = evaluate(env, ScriptedAgent(env), episodes, device)
     return {"random": rnd, "scripted": scr}
 
@@ -137,7 +154,7 @@ def laad_init(pad, seed):
         raise SystemExit(f"--init: {p} bestaat niet")
 
     ckpt = torch.load(p, map_location="cpu", weights_only=False)
-    model, _ = migreer_v3_naar_v4(ckpt["model"])
+    model, _ = migreer_naar_nu(ckpt["model"])
     return model, {"pad": str(p), "task": ckpt.get("task"),
                    "seed": ckpt.get("seed")}
 
@@ -171,7 +188,7 @@ def laad_resume(pad, seed, task):
     # Een checkpoint van vóór COAL heeft 19 observatiekanalen; migreren zet
     # het nieuwe kanaal op nul, óók in de optimizer-momenten. Zonder dat
     # breekt de resume op een shape-mismatch (DEC-23).
-    model, opt = migreer_v3_naar_v4(ckpt["model"], ckpt["optimizer"])
+    model, opt = migreer_naar_nu(ckpt["model"], ckpt["optimizer"])
     if model["body.0.weight"].shape[1] != ckpt["model"]["body.0.weight"].shape[1]:
         print(f"[seed {seed}] checkpoint gemigreerd: "
               f"{ckpt['model']['body.0.weight'].shape[1]} -> "
@@ -184,11 +201,14 @@ def laad_resume(pad, seed, task):
 def run_one(args, seed, out_dir, device):
     env = build_env(args.task, args.n_envs, seed, args.klaar_bonus, args.grid,
                     args.transport_bonus, args.dode_belt_straf,
-                    args.nabij_bonus, args.dyn_masker, args.frontier)
+                    args.nabij_bonus, args.dyn_masker, args.frontier,
+                    args.instroom, args.fast_replace)
     cfg = PPOConfig(total_steps=args.total_steps, num_steps=args.num_steps,
                     lr=args.lr, ent_coef=args.ent_coef, gamma=args.gamma,
                     num_minibatches=args.num_minibatches,
-                    update_epochs=args.update_epochs, policy_seed=seed)
+                    update_epochs=args.update_epochs, policy_seed=seed,
+                    conv_head=args.conv_head,
+                    head_dilations=tuple(args.head_dilations))
 
     init_state, init_info = (None, None)
     opt_state, start_step = None, 0
@@ -252,7 +272,8 @@ def run_one(args, seed, out_dir, device):
 
     eval_env = build_env(args.task, args.n_envs, seed + 10_000, args.klaar_bonus,
                          args.grid, args.transport_bonus, args.dode_belt_straf,
-                         args.nabij_bonus, args.dyn_masker, args.frontier)
+                         args.nabij_bonus, args.dyn_masker, args.frontier,
+                         args.instroom, args.fast_replace)
     final = {"sampled": evaluate(eval_env, net, args.eval_episodes, device),
              "greedy": evaluate(eval_env, net, args.eval_episodes, device,
                                 greedy=True)}
@@ -306,6 +327,29 @@ def main():
                         "Snijdt ~89 %% van de bouwacties weg (576 -> 66 op "
                         "B.005) zonder een oplossing te verliezen: een "
                         "werkende keten is aaneengesloten")
+    p.add_argument("--conv-head", action="store_true",
+                   help="vervang de actor Linear(9216 -> 2162) door een 3x3 "
+                        "conv over de cellen: 8.640 parameters in plaats van "
+                        "19,9M, gewichten gedeeld tussen cellen, en werkt op "
+                        "elk bord. De critic blijft Linear -- één variabele")
+    p.add_argument("--head-dilations", type=int, nargs="*", default=[],
+                   metavar="D",
+                   help="dilated lagen in de conv-head, bv. --head-dilations "
+                        "2 4. Zonder dit is het receptieve veld 7 en is de kop "
+                        "blind voor alles verderop (F43); met 2 4 wordt het 19 "
+                        "en dekt hij een 12x12 bord helemaal")
+    p.add_argument("--fast-replace", action="store_true",
+                   help="een belt mag een belt met ANDERE richting vervangen, "
+                        "zoals fast replace in het spel. Zonder dit is een "
+                        "verkeerde bocht definitief en met --instroom meteen "
+                        "fataal; hiermee kan de agent bijsturen")
+    p.add_argument("--instroom", action="store_true",
+                   help="bovenop --dyn-masker: een belt mag alleen waar iets "
+                        "naartoe DUWT -- de kop van een keten. Bij de eerste "
+                        "zet is dat precies één cel, dus alleen de richting "
+                        "valt nog fout te kiezen. Snijdt wél oplossingen weg: "
+                        "de keten kan alleen van bron naar doel gebouwd "
+                        "worden, niet van achteren of in losse stukken")
     p.add_argument("--nabij-bonus", type=float, default=0.0, metavar="X",
                    help="beloning naar NABIJHEID: 1,0 op de juiste cel, 0,5 in "
                         "de ring eromheen, 0,25 daarbuiten -- per ontbrekende "
@@ -392,7 +436,9 @@ def main():
           f"({'groot, op de share' if op_share else 'groot, lokaal'})")
     print("baselines meten...")
     base = baselines(args.task, args.n_envs, args.seeds[0], args.device,
-                     grid=args.grid)
+                     grid=args.grid, dyn_masker=args.dyn_masker,
+                     frontier=args.frontier, instroom=args.instroom,
+                     fast_replace=args.fast_replace)
     print(f"  random   frac_nonzero {base['random']['frac_nonzero']:.4f}")
     print(f"  scripted frac_nonzero {base['scripted']['frac_nonzero']:.4f}")
 
@@ -416,6 +462,8 @@ def main():
                        "nabij_bonus": args.nabij_bonus,
                        "dyn_masker": args.dyn_masker,
                        "frontier": args.frontier,
+                       "instroom": args.instroom,
+                       "fast_replace": args.fast_replace,
                        # Zonder dit is achteraf niet te zien over hoeveel
                        # acties deze run gesampeld heeft -- en dan is de
                        # vloer waar hij tegen afgezet is niet meer te plaatsen.
