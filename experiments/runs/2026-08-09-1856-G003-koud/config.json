@@ -1,0 +1,133 @@
+{
+  "task": "G.003",
+  "seeds": [
+    1
+  ],
+  "n_envs": 512,
+  "total_steps": 1000000,
+  "device": "cuda",
+  "git_hash": "742a2b2ad96ee1a6958d5b334db93c7385c30d82+dirty",
+  "smoke": false,
+  "grid": 12,
+  "env_config": {
+    "n_envs": 512,
+    "height": 12,
+    "width": 12,
+    "belt_period": 8,
+    "inserter_ticks": 18,
+    "drill_ticks": 30,
+    "furnace_ticks": 48,
+    "coal_ticks": 667,
+    "assembler_ticks": 15,
+    "machine_out_cap": 8,
+    "machine_in_cap": 8,
+    "furnace_recipe": [
+      1,
+      1,
+      2
+    ],
+    "assembler_recipe": [
+      2,
+      2,
+      3
+    ],
+    "seed": 0,
+    "ore_patch": [
+      7,
+      1,
+      2,
+      2
+    ],
+    "fast_replace": false
+  },
+  "env_params": {
+    "build_steps": 12,
+    "ticks_per_step": 40,
+    "settle_ticks": 600,
+    "first_item_bonus": 5.0,
+    "illegal_penalty": 0.05,
+    "klaar_bonus": 3.0,
+    "transport_bonus": 0.0,
+    "dode_belt_straf": 0.0,
+    "nabij_bonus": 0.0,
+    "dyn_masker": true,
+    "frontier": true,
+    "instroom": true,
+    "fast_replace": false,
+    "palette": {
+      "types": [
+        "belt"
+      ],
+      "build_actions": 576,
+      "n_actions": 2162
+    }
+  },
+  "baselines": {
+    "random": {
+      "frac_nonzero": 0.005126953125,
+      "mean_produced": 0.16650390625
+    },
+    "scripted": {
+      "frac_nonzero": 1.0,
+      "mean_produced": 34.0
+    }
+  },
+  "runs": [
+    {
+      "seed": 1,
+      "config": {
+        "total_steps": 1000000,
+        "num_steps": 0,
+        "lr": 0.00025,
+        "anneal_lr": true,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "update_epochs": 4,
+        "num_minibatches": 4,
+        "clip_coef": 0.2,
+        "ent_coef": 0.01,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "norm_adv": true,
+        "target_kl": 0.0,
+        "channels": [
+          32,
+          64
+        ],
+        "conv_head": true,
+        "head_dilations": [],
+        "policy_seed": 1
+      },
+      "final_eval": {
+        "sampled": {
+          "frac_nonzero": 0.240966796875,
+          "mean_produced": 8.19287109375
+        },
+        "greedy": {
+          "frac_nonzero": 0.248779296875,
+          "mean_produced": 8.45849609375
+        }
+      },
+      "init": null,
+      "last_iteration": {
+        "iteration": 162,
+        "global_step": 995328,
+        "mean_reward": 9.823827743530273,
+        "frac_nonzero": 0.234375,
+        "entropy": 0.7345269918441772,
+        "illegal_rate": 0.0,
+        "klaar_rate": 0.98828125,
+        "klaar_beurt": 4.466403162055336,
+        "policy_loss": -2.9337283194763586e-05,
+        "value_loss": 0.03886265680193901,
+        "approx_kl": 1.5046874750623829e-06,
+        "clipfrac": 0.0,
+        "explained_var": 0.9996028657910981,
+        "lr": 2.704000000000012e-06,
+        "early_stop_kl": 0
+      }
+    }
+  ],
+  "frac_nonzero_mean": 0.240966796875,
+  "frac_nonzero_std": 0.0
+}

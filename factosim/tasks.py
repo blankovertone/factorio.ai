@@ -759,6 +759,153 @@ def c001(cfg=None, budget=8, **kw):
                 **kw)
 
 
+# ------------------------------------------------------------- de G-ladder
+#
+# De C-ladder legt de kist ergens op het bord en zegt "bouw ernaartoe". Dat is
+# een NIET-LOKALE taak: om te weten welke kant je op moet, moet je het hele
+# bord zien. De Linear-kop kan dat en de conv-kop niet, en daar loopt de
+# conv-kop op vast (F47: 2,04x, muur op afstand 2, ongeacht budget of bereik).
+#
+# Maar die niet-lokaliteit is een eigenschap van onze opzet, niet van het
+# spel. In Factorio kies je zelf waar de kist komt; je bouwt lokaal omdat je
+# het lokaal maakt. De G-ladder is daarop gebouwd: het doel ligt altijd op
+# vaste, korte afstand, en de agent hoeft alleen zijn directe omgeving te
+# lezen. Daarmee wordt de conv-kop bruikbaar -- en die is de enige die
+# schaalt: 19,9M parameters op 12x12 wordt 5,1 miljard op 48x48, tegen 8.640
+# voor de conv, ongeacht bordgrootte.
+
+# Verschuiving per richting: noord, oost, zuid, west.
+_DY = np.array([-1, 0, 1, 0], np.int64)
+_DX = np.array([0, 1, 0, -1], np.int64)
+
+
+def _drill_uitvoer(anker_y, anker_x, richting):
+    """Waar een 3x3-drill zijn erts neerlegt: het midden van zijn voorzijde.
+
+    Afgeleid, niet ingetypt: verandert de grootte van de drill, dan schuift
+    dit mee. Gecontroleerd tegen `sim.uit` in
+    `test_g001_uitvoer_klopt_met_de_simulator`.
+    """
+    mid = DRILL_H // 2
+    y = anker_y + np.where(richting == 0, -1,
+                           np.where(richting == 2, DRILL_H, mid))
+    x = anker_x + np.where(richting == 3, -1,
+                           np.where(richting == 1, DRILL_W, mid))
+    return y, x
+
+
+def g_opzetten(hoogte=12, breedte=12, afstand=3):
+    """Alle (anker_y, anker_x, richting) waar de hele keten op past.
+
+    De keten loopt vanaf de uitvoertegel `afstand + 2` cellen door: de belts
+    die de agent legt, dan de inserter, dan de kist. Alles moet op het bord
+    liggen, en het ertsveld komt onder het anker zodat de hoekvoorwaarde van
+    `place()` altijd gehaald wordt.
+    """
+    uit = []
+    for d in range(4):
+        for ay in range(hoogte - DRILL_H + 1):
+            for ax in range(breedte - DRILL_W + 1):
+                uy, ux = _drill_uitvoer(np.int64(ay), np.int64(ax), np.int64(d))
+                ey = uy + _DY[d] * (afstand + 2)
+                ex = ux + _DX[d] * (afstand + 2)
+                if (0 <= uy < hoogte and 0 <= ux < breedte
+                        and 0 <= ey < hoogte and 0 <= ex < breedte):
+                    uit.append((ay, ax, d))
+    return np.array(uit, np.int64)
+
+
+def g001(cfg=None, budget=6, afstand=3, **kw):
+    """G.001 -- drie tegels rechtdoor, in alle vier de richtingen.
+
+    Koens opzet (2026-08-09). Drill, de belt op zijn uitvoertegel, de inserter
+    en de kist staan er; de agent legt de drie belts ertussen. De hele keten
+    ligt op één lijn in de richting waar de drill naar wijst.
+
+    **Alle vier de richtingen vanaf de eerste stap, gelijk verdeeld.** Dat is
+    niet uitstelbaar: de C-reeks liet zien dat een policy "bouw naar rechts"
+    leert zodra dat statistisch loont, en afleren is duur -- de overgang
+    B.001 -> B.002 kostte 250k steps aan het afbreken van precies zo'n
+    vuistregel.
+
+    Een convolutie is translatie-equivariant maar **niet rotatie-equivariant**,
+    dus vier richtingen zijn voor de conv-kop vier patronen om te leren. Dat is
+    hier bewust niet weggenomen met augmentatie of canonicalisatie: eerst meten
+    of het nodig is. Blijkt het dat wel, dan is dat een aparte wijziging met
+    een eigen meting -- en het terugdraaien van een gecanonicaliseerde actie is
+    precies waar een off-by-one stil faalt.
+
+    `afstand` is de as om later aan te draaien (3 -> 4 -> 6), één tegelijk.
+    """
+    kw.setdefault("palette", {BELT})
+
+    def prebuild(e):
+        n, H, W = e.sim.N, e.cfg.height, e.cfg.width
+        rng = e.sim.rng
+        tabel = g_opzetten(H, W, afstand)
+
+        # Richting eerst en uniform, dan pas een anker daarbinnen: uit de hele
+        # tabel trekken zou de richtingen ongelijk verdelen zodra er van de ene
+        # meer plekken passen dan van de andere.
+        d = rng.integers(0, 4, size=n)
+        keuze = np.empty((n, 3), np.int64)
+        for r in range(4):
+            groep = tabel[tabel[:, 2] == r]
+            k = d == r
+            if k.any():
+                keuze[k] = groep[rng.integers(0, len(groep), size=int(k.sum()))]
+        ay, ax, d = keuze[:, 0], keuze[:, 1], keuze[:, 2]
+
+        _zet_erts(e.sim, ay, ax)
+        uy, ux = _drill_uitvoer(ay, ax, d)
+        env = np.arange(n)
+
+        # -- wat er staat: drill, de eerste belt, inserter, kist -------------
+        y = [ay, uy, uy + _DY[d] * (afstand + 1), uy + _DY[d] * (afstand + 2)]
+        x = [ax, ux, ux + _DX[d] * (afstand + 1), ux + _DX[d] * (afstand + 2)]
+        ent = [np.full(n, t, np.int8) for t in (DRILL, BELT, INSERTER, CHEST)]
+        _plaats(e.sim, np.tile(env, 4), np.concatenate(y), np.concatenate(x),
+                np.concatenate(ent), np.tile(d, 4))
+
+        # -- het doelplan: alles, inclusief wat de agent nog moet leggen ------
+        stap = np.arange(1, afstand + 1)
+        by = uy[:, None] + _DY[d][:, None] * stap[None]
+        bx = ux[:, None] + _DX[d][:, None] * stap[None]
+        e.doel_y = np.concatenate([np.stack(y, 1), by], axis=1)
+        e.doel_x = np.concatenate([np.stack(x, 1), bx], axis=1)
+        e.doel_ent = np.concatenate(
+            [np.stack([np.full(n, t, np.int8)
+                       for t in (DRILL, BELT, INSERTER, CHEST)], 1),
+             np.full((n, afstand), BELT, np.int8)], axis=1)
+        e.doel_dir = np.repeat(d[:, None], 4 + afstand, axis=1)
+        e.doel_geldig = np.ones_like(e.doel_ent, bool)
+
+        e.rij_drill, e.kol_erts = ay, ax
+        e.rij_kist = y[3]
+        e.kol_kist = x[3]
+        e.richting = d
+        zet_doel_afstand(e.sim, y[3], x[3])
+
+    return Task(prebuild, budget=budget, doelplan=True, target_item=ORE,
+                cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
+                **kw)
+
+
+def g002(cfg=None, **kw):
+    """G.002 -- als G.001, maar vier tegels in plaats van drie.
+
+    Eén as opgerekt en verder niets. Elke as kost: C.001 met vaste opzet haalde
+    0,9995, C.002 met verspringende opzet 0,7202. Twee assen tegelijk maakt het
+    verschil niet toewijsbaar.
+    """
+    return g001(cfg=cfg, budget=8, afstand=4, **kw)
+
+
+def g003(cfg=None, **kw):
+    """G.003 -- zes tegels. Dezelfde as, verder opgerekt."""
+    return g001(cfg=cfg, budget=12, afstand=6, **kw)
+
+
 def c002(cfg=None, budget=16, **kw):
     """C.002 -- C.001 met een opzet die per wereld verspringt.
 
@@ -787,6 +934,7 @@ TASKS = {
     "B.001": b001, "B.002": b002, "B.003": b003, "B.004": b004,
     "B.005": b005,
     "C.001": c001, "C.002": c002,
+    "G.001": g001, "G.002": g002, "G.003": g003,
 }
 
 # De volgorde waarin getraind wordt. Elke task voegt precies één ding toe
@@ -797,6 +945,12 @@ CURRICULUM = ["B.001", "B.002", "B.003", "B.004", "B.005"]
 # De C-ladder loopt apart: hij is op het gerepareerde masker gebouwd (F37) en
 # zijn getallen staan dus naast die van de B-ladder, niet erachter.
 CURRICULUM_C = ["C.001", "C.002"]
+
+# De G-ladder: LOKAAL bouwen. Het doel ligt altijd op vaste, korte
+# afstand, dus de agent hoeft alleen zijn directe omgeving te lezen --
+# en daarmee wordt de conv-kop bruikbaar, die als enige met de
+# bordgrootte meeschaalt.
+CURRICULUM_G = ["G.001", "G.002", "G.003"]
 
 
 def make(name, cfg=None, **kw):

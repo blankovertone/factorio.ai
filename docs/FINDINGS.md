@@ -2439,6 +2439,182 @@ daarna alleen te verbeteren in plaats van te vinden. Nog niet gemeten.
 
 ---
 
+## F48 — De conv-head lost G.001 volledig op: de taakopzet was het probleem
+
+**2026-08-09** · G.001, 1M steps, seed 0, koud, `--dyn-masker --frontier
+--instroom --klaar-bonus 3.0 --conv-head`. Start van de G-ladder.
+
+| | C.002 (niet-lokaal) | **G.001 (lokaal)** |
+|---|---|---|
+| conv-head | 2,04× (32,6 % van plafond) | **11,98× (100 %)** |
+| Linear-head | 4,80× (75,4 %) | niet gedraaid |
+
+**De conv-head haalt het plafond**, met 8.640 parameters in de actor tegen
+19,9M voor de Linear. Bereikt rond 556k steps; het budgetprotocol gaf daarna
++0,002× over de laatste twee vensters — uitgeconvergeerd.
+
+### Per richting, en zonder verspilling
+
+| richting | aandeel | random | policy | klaar-beurt | belts |
+|---|---|---|---|---|---|
+| noord | 25,9 % | 6,8 % | **100,0 %** | 4,00 | 3,00 |
+| oost | 26,4 % | 7,8 % | **100,0 %** | 4,00 | 3,00 |
+| zuid | 22,4 % | 9,8 % | **100,0 %** | 4,00 | 3,00 |
+| west | 25,3 % | 8,7 % | **100,0 %** | 4,00 | 3,00 |
+
+Exact drie belts — het minimum — en klaar op beurt vier, de vroegst mogelijke.
+Geen enkele verspilde zet, in geen enkele richting.
+
+### Wat dit omkeert
+
+F47 concludeerde dat de conv-head vastloopt op 2,0× en dat budget, bereik,
+capaciteit en lr-schema dat niet oplossen. Dat klopt allemaal — **voor een
+niet-lokale taak**. C.002 zet de kist willekeurig op het bord en vraagt "bouw
+ernaartoe"; om te weten welke kant je op moet, moet je het hele bord zien, en
+dat kan een conv-kop per constructie niet.
+
+Die niet-lokaliteit is een eigenschap van onze opzet, niet van Factorio. Daar
+kies je zelf waar de kist komt. Zet het doel op vaste korte afstand en de
+beperking verdwijnt volledig.
+
+**Rotatie-equivariantie bleek niet nodig.** Een convolutie is translatie- maar
+niet rotatie-equivariant, dus vier richtingen zijn vier patronen om te leren
+— en dat lukt zonder augmentatie of canonicalisatie, met een gelijk resultaat
+per richting.
+
+### Waarom dit meer is dan een score
+
+De Linear-kop schaalt kwadratisch met het bord: 19,9M parameters op 12×12,
+319M op 24×24, 5,1 miljard op 48×48. Een echte Factorio-kaart is duizenden
+tegels breed. De conv-kop kost 8.640 parameters **ongeacht bordgrootte**, en
+`test_conv_head_werkt_op_elk_bord_met_dezelfde_gewichten` legt vast dat de
+gewichten overdraagbaar zijn.
+
+### Voorwaarde: `instroom` is hier geen optimalisatie
+
+| conditie | vloer | acties/beurt |
+|---|---|---|
+| kaal | **0,0000** | 576 |
+| dyn + frontier | **0,0000** | 72 |
+| + instroom | 0,0863 | 2,1 |
+
+Zonder `instroom` is de random vloer exact nul en is er geen gradient (F3).
+Op deze task is die vlag dus een voorwaarde en geen keuze.
+
+---
+
+## F49 — Op G.002 is één seed niet genoeg: 75 % en 100 % op dezelfde opzet
+
+**2026-08-09** · G.002 (afstand 4), 1M steps, `--dyn-masker --frontier
+--instroom --klaar-bonus 3.0 --conv-head`. Twee seeds, verder identiek.
+
+| seed | totaal | noord | oost | zuid | west |
+|---|---|---|---|---|---|
+| 0 | 74,7 % | 100 % | 100 % | 100 % | **0,0 %** |
+| 1 | **100,0 %** | 100 % | 100 % | 100 % | **100 %** |
+| 2 | 77,6 % | 100 % | 100 % | **0,0 %** | 100 % |
+
+**Mediaan 77,6 %, gemiddeld 84,1 % ± 11,3 %.** Twee van de drie seeds laten
+één richting volledig vallen, en **welke richting dat is verschilt per seed**
+— west bij seed 0, zuid bij seed 2. Dat sluit een systematische fout in de
+encoding of de geometrie uit. Verlengen hielp niet: seed 0 kreeg er 2M bij (G002-r2) en ging van
+75,0 % naar 75,3 %, met een entropie van 0,02 — volledig vastgelopen.
+
+### Waarom de spreiding hier zo groot is
+
+De uitkomst is per richting bijna binair: je leert hem of niet. Met vier
+richtingen kan de score in de praktijk maar vijf waarden aannemen — 0, 25, 50,
+75 of 100 %. Eén seed die één richting mist scheelt meteen 25 procentpunt.
+
+Dat is dezelfde val als bij B.002, waar `frac_nonzero` over vijf gatposities
+ook een telling was en geen schaal (zie `scripts/b002_per_gat.py`).
+
+> **De meetregel "één seed volstaat" geldt niet op de G-ladder.** Op C.002
+> gaven twee identieke runs 0,4377 en 0,4373 — daar is de score fijnkorrelig
+> genoeg. Hier is hij dat niet, en een gemiddelde over te weinig seeds leest
+> als een structureel tekort terwijl het een verloren muntworp is.
+
+### Wat hierdoor NIET aan de hand is
+
+Alle drie de verdachten zijn uitgesloten:
+
+| verdachte | uitgesloten door |
+|---|---|
+| de taak is kapot in het westen | scripted haalt 100 % in alle vier de richtingen, bij afstand 3, 4 én 6 |
+| de opzettabel is scheef | exact 30 opzetten per richting bij afstand 4 (40 bij 3, 10 bij 6) |
+| rotatie-equivariantie | seed 1 leert alle vier de richtingen met dezelfde architectuur |
+
+**Canonicaliseren of augmenteren is dus niet nodig.** Rotatie-augmentatie zou
+hier sowieso niets doen: de richting wordt uniform getrokken, dus de data is
+al gebalanceerd over alle vier de oriëntaties.
+
+Wat overblijft is een lokaal optimum waar seed 0 in valt en seed 1 niet —
+hetzelfde mechanisme als bij de conv-head op C.002 (F47), maar daar viel élke
+seed erin en hier niet.
+
+---
+
+## F50 — Transfer op G.003: warm 100 %, koud 26 % — het sterkste transferbewijs tot nu toe
+
+**2026-08-09** · G.003 (afstand 6), 1M steps, seed 1, `--dyn-masker --frontier
+--instroom --klaar-bonus 3.0 --conv-head`. Warm via
+`--init` vanaf G.002-seed1; koud is dezelfde run zonder die vlag.
+
+| | vloer | eind | % plafond | entropie |
+|---|---|---|---|---|
+| **warm** | 0,0051 | 0,9998 | **100,0 %** | 0,04 |
+| **koud** | 0,0051 | 0,2410 | **24,1 %** | 0,73 |
+
+Per richting, greedy op 2048 werelden:
+
+| | totaal | noord | oost | zuid | west | belts |
+|---|---|---|---|---|---|---|
+| warm | **100 %** | 100 % | 100 % | 100 % | 100 % | 6,00 |
+| koud | 25,9 % | **100 %** | 0 % | 0 % | 0 % | 3,13 |
+
+**Koud leert precies één richting.** Warm brengt alle vier mee en legt exact
+zes belts — het minimum, geen enkele verspilde zet.
+
+### De koude run had 80k steps lang geen enkel signaal
+
+`frac_nonzero` stond de eerste 80.000 steps op **exact 0,0 %**: in geen van de
+512 werelden per batch kwam ook maar één erts aan. Geen reward-variatie, geen
+gradient — precies de klif van F13. Pas daarna vond hij één richting en bleef
+daarop steken.
+
+De warme run stond bij de **eerste meting** (6.144 steps) al op 95,7 %. De
+policy kende de vorm van de taak; alleen de langere keten moest erbij.
+
+### De ladder in één beeld
+
+| task | afstand | vloer | plafond | resultaat |
+|---|---|---|---|---|
+| G.001 | 3 | 0,0863 | 11,6× | 100 % (koud) |
+| G.002 | 4 | 0,0247 | 40,5× | 100 % (koud, seed 1) |
+| G.003 | 6 | 0,0051 | 195× | **100 % warm** · 26 % koud |
+
+Drie tredes, één conv-head van 8.640 parameters in de actor, elk 1M steps. Wat
+de Linear-head op C.002 in 3M niet lukte.
+
+### Is dit SC2?
+
+**Nee, maar het scheelt weinig.** SC2 vraagt een task waar de random vloer
+*exact* nul is; hier is hij 0,0051. De facto had de koude run 80k steps lang
+niets, maar "bijna nul" is niet "nul", en dat onderscheid is precies waarom
+SC2 zo scherp geformuleerd staat.
+
+Wat er wél staat: op een task met een vloer van een half procent haalt een
+warme start het plafond en een koude start een kwart daarvan. Dat is de
+kernaanname van het curriculum — geleerd gedrag draagt over — voor het eerst
+gemeten met een duidelijk verschil.
+
+> **Voorbehoud: één seed.** F49 liet dezelfde dag zien dat de spreiding op
+> deze ladder 25 procentpunt kan zijn, want een gemiste richting is meteen een
+> kwart. Drie seeds per conditie zijn nodig voordat dit meer is dan een
+> aanwijzing.
+
+---
+
 ## Meetregels
 
 - Elke meting hier is reproduceerbaar met het commando dat erbij staat.
