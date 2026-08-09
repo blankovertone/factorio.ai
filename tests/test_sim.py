@@ -309,9 +309,41 @@ def test_furnace_smelt_erts_naar_plaat():
     sim = make_sim()
     place1(sim, 2, 2, FURNACE, 1)
     sim.buf_in[0, 2, 2] = 4
+    sim.fuel[0, 2, 2] = sim.cfg.coal_ticks      # burner: zonder dit geen vuur
     sim.step(sim.cfg.furnace_ticks + 2)
     assert sim.buf_out[0, 2, 2] >= 1
     assert sim.buf_in[0, 2, 2] < 4
+
+
+def test_furnace_zonder_brandstof_smelt_niet():
+    """Een stone furnace is een burner (DEC-23). Zonder coal blijft het erts
+    staan, hoeveel er ook in zit -- en dat moet zichtbaar zijn, want anders
+    lijkt een task onoplosbaar terwijl alleen de brandstof ontbreekt."""
+    sim = make_sim()
+    place1(sim, 2, 2, FURNACE, 1)
+    sim.buf_in[0, 2, 2] = 4
+    sim.step(sim.cfg.furnace_ticks * 4)
+    assert sim.buf_out[0, 2, 2] == 0, "hij smelt zonder brandstof"
+    assert sim.buf_in[0, 2, 2] == 4, "en verbruikt ook geen erts"
+
+
+def test_een_coal_is_goed_voor_dertien_platen():
+    """4 MJ / 90 kW = 44,4 s = 667 ticks, en een plaat kost 48 ticks. Dat is
+    de verhouding uit het spel; hij mag niet stilletjes verschuiven.
+
+    De outputbuffer wordt elke tick geleegd, anders meet deze test
+    `machine_out_cap` (8) in plaats van de brandstof -- dat gebeurde bij het
+    schrijven ervan.
+    """
+    sim = make_sim(machine_out_cap=1000, machine_in_cap=1000)
+    place1(sim, 2, 2, FURNACE, 1)
+    sim.buf_in[0, 2, 2] = 100
+    sim.fuel[0, 2, 2] = sim.cfg.coal_ticks
+    sim.step(sim.cfg.coal_ticks + sim.cfg.furnace_ticks * 2)
+    verwacht = sim.cfg.coal_ticks // sim.cfg.furnace_ticks     # 13
+    assert sim.buf_out[0, 2, 2] == verwacht, (
+        f"{sim.buf_out[0, 2, 2]} platen uit een coal, verwacht {verwacht}")
+    assert sim.fuel[0, 2, 2] < sim.cfg.furnace_ticks, "brandstof niet op"
 
 
 def test_furnace_zonder_input_produceert_niets():
@@ -475,11 +507,12 @@ def test_demo_keten_levert_24_platen():
 
     De layout komt uit `tasks.plaatketen()` en staat hier niet nog een keer:
     een tweede kopie is precies wat er bij de vorige wijziging achterbleef."""
-    from factosim.tasks import ORE_PATCH, plaatketen
+    from factosim.tasks import ORE_PATCH, plaatketen, zet_coal_bron
 
     sim = FactoSim(Config(n_envs=2, height=12, width=12, ore_patch=ORE_PATCH))
     for (y, x, ent, d) in plaatketen():
         assert place1(sim, y, x, ent, d)[0], f"{ent} op ({y},{x}) mislukte"
+    zet_coal_bron(sim)
 
     sim.step(1200)
     assert sim.chest[0, PLATE] == 24
@@ -506,6 +539,8 @@ def test_met_alle_groottes_op_1x1_gedraagt_de_sim_zich_als_vroeger(monkeypatch):
     place1(sim, 4, 9, FURNACE, 1)
     place1(sim, 4, 10, INSERTER, 1)
     place1(sim, 4, 11, CHEST, 1)
+    # Ruim brandstof: deze test gaat over de GROOTTES, niet over de burner.
+    sim.fuel[0, 4, 9] = sim.cfg.coal_ticks * 10
 
     sim.step(1200)
     assert sim.chest[0, PLATE] == 23, "de 1x1-terugval reproduceert F1 niet meer"

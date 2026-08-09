@@ -58,18 +58,25 @@ def test_b001_geeft_alleen_belts():
     assert int(env.action_mask().sum()) == 578
 
 
-@pytest.mark.parametrize("task,verwacht", [
-    ("B.002", {BELT}),
-    ("B.006", {INSERTER}),
-    ("B.008", {DRILL}),
-    ("B.010", {CHEST}),
-    ("B.012", {BELT, INSERTER}),
+@pytest.mark.parametrize("opties,verwacht", [
+    ({"weglaten": {BELT}}, {BELT}),
+    ({"weglaten": {INSERTER}}, {INSERTER}),
+    ({"weglaten": {DRILL}, "variabel": "erts"}, {DRILL}),
+    ({"weglaten": {CHEST}}, {CHEST}),
+    ({"weglaten": {BELT}, "extra": {INSERTER}}, {BELT, INSERTER}),
 ])
-def test_palette_volgt_uit_de_task(task, verwacht):
+def test_palette_volgt_uit_de_task(opties, verwacht):
     """Het palette wordt afgeleid uit `weglaten`/`extra`, niet apart ingesteld.
     Zou het los staan, dan kan iemand een task verbreden en het palette
-    vergeten -- precies de onoplosbare task uit de docstring hierboven."""
-    assert maak(task).palette == frozenset(verwacht)
+    vergeten -- precies de onoplosbare task uit de docstring hierboven.
+
+    Getest op `_task_factory` zelf en niet op namen uit de ladder: die
+    combinaties moeten blijven kloppen voor tasks die nog geschreven worden.
+    """
+    from factosim.tasks import _task_factory
+    env = _task_factory(**opties)(Config(n_envs=4, height=12, width=12,
+                                         ore_patch=ORE_PATCH))
+    assert env.palette == frozenset(verwacht)
 
 
 # ---------------------------------------------- de invariant die er echt toe doet

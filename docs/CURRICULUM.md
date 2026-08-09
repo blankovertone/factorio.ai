@@ -56,7 +56,8 @@ warm start meteen zichtbaar is dat hij niet in aanmerking komt.
 |---|---|---|---|
 | **E.001** | Coördinaat of concept? Het gat van B.001 verschuiven en kijken of de policy meegaat | `scripts/q9_gap.py` | ✅ gedaan — uitkomst **F11**, en negatief: de policy had (7,5) gememoriseerd |
 | **E.002** | Klaar-bonus op B.002, warm vanaf B.001 | `train.py --klaar-bonus 3.0` | ❌ **mislukt, en leerzaam** — `klaar_rate` bleef 0,0000. Niet de bonus was te klein: de warm start had P(KLAAR) op 2,8 × 10⁻¹⁰ gedrukt, dus de actie werd nooit gesampled (**F25**). Bijvangst: **F26** |
-| **E.003** | Zelfde bonus, maar **vanaf B.001** en from scratch — dan is de policy nog bijna uniform en wordt `KLAAR` wél geprobeerd | `train.py --task B.001 --klaar-bonus 3.0` | 🔄 draait — baseline is F19 (**1,000 ± 0,000** zonder bonus) |
+| **E.003** | Zelfde bonus, maar **vanaf B.001** en from scratch — dan is de policy nog bijna uniform en wordt `KLAAR` wél geprobeerd | `train.py --task B.001 --klaar-bonus 3.0` | ✅ **werkt** — 2 van 3 seeds bij 200k, 3 van 3 bij 400k met `klaar_beurt` op het minimum (**F27**) |
+| **E.004** | Klaar-bonus proportioneel aan de opbrengst in plaats van een drempel | — | ❌ **niet uitgevoerd**: de opbrengst op B.002 is `[0]` of `26`, ook met `settle_ticks=0`, dus proportioneel = drempel (**F28**). De controlerun die eruit voortkwam staat in **F29** |
 
 > Het oorspronkelijke E.002 (transfer warm versus koud) is vervallen met
 > DEC-18 en had nooit een meting; het nummer is daarom hergebruikt.
@@ -71,28 +72,34 @@ met terugwerkende kracht. Een nummer ligt vast zodra er een meting aan hangt.
 Bijwerken na elke afgeronde run. "Beste resultaat" is `frac_nonzero` over
 minstens 3 seeds, met de runmap erbij.
 
-De ladder telt sinds [DEC-19](../.context/decisions.md) **tien** tasks. Elke
-task wordt warm gestart vanaf de vorige (DEC-18); koude runs zijn er niet meer.
+De ladder telt **vier** tasks. Elke task wordt warm gestart vanaf de vorige
+(DEC-18); koude runs zijn er niet meer.
 
 | Task | Werelden | Status | Vloer & plafond | Beste resultaat | Run |
 |---|---|---|---|---|---|
-| B.001 | 1 | ✅ **gehaald** | [F19](FINDINGS.md) | **1,000 ± 0,000** (3 seeds, 200k) | `2026-08-07-B.001-v3-palette` |
-| B.002 | 5 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
+| B.001 | 1 | ✅ **gehaald** | [F27](FINDINGS.md) | **0,998** (3 seeds, 400k, mét klaar-bonus) | `2026-08-07-B.001-klaar-400k` |
+| B.002 | 5 | ✅ **gehaald** | [F30](FINDINGS.md) | **14/15 posities** (3 seeds, 1M, warm) | `2026-08-07-B.002-klaar-1M` |
 | B.003 | 10 603 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
-| B.005 | 2 268 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
-| B.007 | 2 268 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
-| B.008 | 54 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
-| B.009 | 2 268 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
-| B.011 | 2 268 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
-| B.012 | 5 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
-| B.013 | 10 603 | 🔨 gebouwd | [F21](FINDINGS.md) | — | — |
-| B.014 | 2 268 × 3 soorten | 🔨 gebouwd | [F23](FINDINGS.md) | — | — |
+| B.004 | 185 × 2 uitgangen | 🔨 gebouwd | [F32](FINDINGS.md) | — | — |
+| B.005 | 2 268 opzetten | 🔨 gebouwd | vloer 0,038 · plafond 1,000 | — | — |
 
-**Buiten de ladder** (DEC-19), maar nog in `TASKS` omdat er metingen aan
-hangen: **B.004, B.006, B.010** — die hebben elk **één** wereld (F20), dus
-drie seeds meten daar alleen de netwerkinitialisatie. Hun component wordt
-gedekt door de variabele tegenhanger: B.005 (alle belts), B.007 (inserter),
-B.011 (chest).
+> **B.003 loopt vast op ~0,3** en dat is niet met budget, warm start,
+> bordgrootte of een dichter signaal op te lossen (F31, F33, F34). De kern:
+> B.001 t/m B.003 zijn *intrinsiek binair* — één tegel ernaast is even
+> waardeloos als de verste hoek. **B.005 is de eerste opbouwtaak**: daar
+> brengt elke correcte belt het erts een tegel verder, dus daar bestaat wél
+> een tussentoestand om te belonen.
+
+**De ladder groeit taak voor taak** ([DEC-22](../.context/decisions.md)). Tot
+2026-08-08 stonden B.004 t/m B.013 hier al kant-en-klaar, gebouwd vóór er één
+van getraind was. Ze zijn weggehaald: welke task ná B.004 zinvol is, hangt af
+van wat B.003 en B.004 opleveren. Een ladder die vooruitloopt op zijn eigen
+resultaten is geen ladder maar een gok.
+
+De metingen aan die verdwenen tasks blijven in `FINDINGS.md` staan (F13, F15,
+F18, F21) — ze zijn nog steeds waar over de wereld zoals die toen was, en ze
+onderbouwen waarom bepaalde ontwerpkeuzes gemaakt zijn. **Let op: `B.004`
+betekende daar iets anders dan nu**; zie de noot bij F18.
 
 De cijfers zelf staan in `FINDINGS.md` en worden hier niet herhaald: één
 getal op twee plekken is één getal dat gaat afwijken.
@@ -260,127 +267,84 @@ task bepaalt of dat resultaat betekenis had. Er verandert precies één ding
 ten opzichte van B.001 — waar het gat zit — dus een mislukking is
 ondubbelzinnig toe te wijzen.
 
-### B.003 t/m B.013 🔨
-
-Gebouwd op 2026-08-06, vloer en plafond gemeten, wachten op training.
-Allemaal dezelfde ertsketen; wat verschilt staat in de tabel.
-
-| Task | De agent plaatst | Opzet | Beurten |
-|---|---|---|---|
-| **B.003** | één belt, plek varieert | erts- én kistrij variëren | 6 |
-| **B.004** | **alle** belts | vast | 12 |
-| **B.005** | alle belts | erts- én kistrij variëren | 24 |
-| **B.006** | de inserter | vast | 6 |
-| **B.007** | de inserter | erts- én kistrij variëren | 6 |
-| **B.008** | de drill | **alleen de ertsrij** varieert | 6 |
-| **B.009** | de drill | erts- én kistrij variëren | 6 |
-| **B.010** | de kist | vast | 6 |
-| **B.011** | de kist | erts- én kistrij variëren | 6 |
-| **B.012** | één belt **en** de inserter | vast | 8 |
-| **B.013** | één belt en de inserter | erts- én kistrij variëren | 8 |
-
-Drie dingen die tijdens het uitwerken bleken, en die de tabel van het
-oorspronkelijke voorstel wijzigen:
-
-**B.005 heeft geen vast aantal zetten.** Zodra de ertsrij en de kistrij
-verschillen moet de keten een bocht maken, en dan zijn er meer of minder dan
-zes belts nodig — Koens correctie. Gemeten spreiding: 6 tot 14. Het budget
-van 24 beurten is daarop gezet, niet op het gemiddelde. Vastgelegd in
-`test_b005_heeft_geen_vast_aantal_belts`.
-
-**B.008 varieert het ertsveld — en daarmee de hele keten.** Met een vast
-ertsveld is er precies één legale drillplek en leert de agent opnieuw een
-coördinaat, precies wat F11 afstrafte. Maar de kist óók laten verspringen
-zou er twee tegelijk zijn. Daarom een derde stand op de opzet-as: vast ·
-alleen erts · beide.
-
-> **Let op wat "alleen erts" wél betekent.** Als het ertsveld verspringt,
-> verspringt de voorgebouwde **belt-structuur mee** — anders komt het erts
-> nergens aan. Ligt het erts op rij 8 en de kist op rij 7, dan zit er een
-> verticaal stuk belt in de startpositie dat er bij gelijke rijen niet is.
-> Dat is **geen tweede variabele maar een gevolg van de eerste**, en dat
-> geldt voor elke task met een variabele opzet.
->
-> "Eén variabele per task" betekent hier dus één *vrijheidsgraad*, niet
-> één tegel verschil. Wie dat verwart, verwacht bij B.008 een startpositie
-> die er in elke wereld hetzelfde uitziet op één drill na — en die bestaat
-> niet. Vastgelegd in `test_b008_de_keten_beweegt_mee_met_het_ertsveld`.
-
-**De keten is nu parametrisch** (`tasks._keten`). Vorm: drill op het
-ertsveld, meteen omhoog of omlaag naar de rij van de kist, dan horizontaal
-naar de inserter. Met gelijke rijen valt het verticale stuk vanzelf weg en
-houd je exact de layout van B.001 over — vastgelegd in
-`test_keten_met_vaste_rijen_is_de_oude_layout`, want anders zouden F3, F5,
-F11 en F12 niet meer met nieuwe metingen te vergelijken zijn.
-
-### B.014 🔨 — belt of inserter?
+### B.003 🔨
 
 | | |
 |---|---|
-| **Wat deze test doet** | de keten staat er, één stuk ontbreekt, en de agent krijgt **belt én inserter** in zijn palette. Wat daar werkt hangt af van wáár het gat ligt |
-| **Palette** | belt, inserter — 1 152 acties in plaats van 576 |
-| **Opzet** | variabel, en alleen opzetten **met een bocht** (drill en kist op verschillende rijen) |
-| **Het gat** | gelijk verdeeld over drie soorten: recht stuk · de bocht · naast de kist |
+| **Wat deze test doet** | zelfde opgave als B.002, maar nu verspringt de hele opzet: ertsveld én kist staan op een willekeurige rij **én kolom** |
+| **Palette** | belt |
+| **Werelden** | **10 603** — hier past geen tabel meer in (F20, F21) |
+| **De agent moet** | één belt, op de plek die per wereld verschilt |
 | **Juiste zetten** | 1 · **Budget** 6 |
-| **Assen** | component belt **én** inserter · er ontbreekt er één · variabele opzet · ertsketen |
-| **Vloer & plafond** | [F23](FINDINGS.md) — vloer per soort, want ze zijn niet even moeilijk |
-| **De vraag** | Snapt hij het verschil tussen de twee stukken, of legt hij overal hetzelfde? |
-| **Code** | `tasks.b014`, meetscript `scripts/b014_per_soort.py` |
+| **Vloer & plafond** | [F21](FINDINGS.md) |
+| **De vraag** | **Zoekt hij, of kent hij antwoorden?** B.002 heeft vijf werelden en die bleken alle vijf uit het hoofd te kunnen (F30). Bij tienduizend kan dat niet meer |
+| **Code** | `tasks.b003` |
 
-Idee van Koen (2026-08-07). Wat waar werkt, is gemeten en vastgelegd in
-`tests/test_env.py` — klopt dit niet meer, dan is de task zinloos in plaats
-van moeilijk:
+De eerste task waar memoriseren aantoonbaar onmogelijk is, en daarmee de
+scherpste toets op zoekgedrag die de ladder heeft.
 
-| Gat | belt | inserter |
-|---|---|---|
-| recht stuk op de belt | ✅ | ✅ |
-| **de bocht** | ✅ | ❌ |
-| **naast de kist** | ❌ | ✅ |
+### B.004 🔨 — de plaatketen: waar horen de inserters?
 
-Een inserter verplaatst 180° — oost↔west of noord↔zuid — van belt naar belt
-of van belt naar kist. Hij kan dus geen hoek om, en een belt kan geen kist
-vullen.
+| | |
+|---|---|
+| **Wat deze test doet** | de hele plaatketen staat er — drill, belts, furnace, coal-toevoer, kist — behalve de **twee inserters** die het erts in de furnace doen en de platen eruit halen |
+| **Palette** | inserter (576 acties) |
+| **Doel-item** | **plaat**, niet erts — de eerste task met een furnace |
+| **Opzet** | variabel: drill, furnace en kist verspringen; 185 geldige combinaties |
+| **Uitgang** | de platen verlaten de furnace naar **oost of noord**, dus de tweede inserter staat niet elke keer dezelfde kant op |
+| **Juiste zetten** | 2 · **Budget** 6 |
+| **Vloer & plafond** | [F32](FINDINGS.md) — vloer **0,010 %**, plafond 1,000 (16 platen) |
+| **De vraag** | Herkent hij waar een machine zijn aansluiting heeft, in plaats van waar een gat in een lijn zit? |
+| **Code** | `tasks.b004` |
+
+Idee van Koen (2026-08-08). De furnace is sinds [DEC-23](../.context/decisions.md)
+een **burner**: zonder coal staat hij stil. Die brandstof komt uit een kist die
+niet leegraakt, met een vaste inserter ertussen — kort en foutloos, zodat
+brandstof een gegeven is en geen puzzel. Zonder die keuze waren het drie zetten
+geweest.
 
 ```
-       0   1   2   3   4   5   6   7   8   9  10
-  3   .   D   D   D   .   .   .   .   .   .   .
-  4   .   D   D   D  b v  .   .   .   .   .   .
-  5   .   D   D   D  b v  .   .   .   .   .   .
-  6   .   .   .   .  b v  .   .   .   .   .   .
-  7   .   .   .   .   ?  b>. b>. b>. b>. i>.  C
-                      ^ de bocht: alleen een belt naar oost werkt hier
+       0   1   2   3   4   5   6   7   8   9  10  11
+  5    .   .   .   .   .   .   .   .   C   .   .   .     C = platenkist (uitgang noord)
+  6    .   .   .   D   D   D   .   .   ?   .   .   .     ? = te plaatsen
+  7    .   .   .   D   D   D  b>.  ?   F   F   .   .     D = drill 3×3
+  8    .   .   .   D   D   D   .   .   F   F   .   .     F = furnace 2×2
+  9    .   .   .   .   .   .   .   .   i   .   .   .     i = coal-stoker, staat er
+ 10    .   .   .   .   .   .   .   .   C   .   .   .     C = coal-bron
 ```
 
-**De uitkomst is drie getallen, geen één.** Dat is het hele punt van de task:
+**Twee zetten betekent dat de vloer van de klif valt** (F13): 0,010 % is
+praktisch nul. B.004 is dus niet zelfstandig leerbaar en hangt volledig aan de
+warm start vanaf B.003.
 
-| Gedrag | recht stuk | bocht | naast de kist |
-|---|---|---|---|
-| legt overal een **belt** | hoog | hoog | **nul** |
-| legt overal een **inserter** | hoog | **nul** | hoog |
-| **leest de cel en kiest** | hoog | hoog | hoog |
+### Verder dan B.004 💡
 
-Het rechte stuk is de controle: daar kan hij niet fout kiezen, alleen de
-richting moet kloppen. Zakt hij dáár in, dan is het probleem niet
-belt-versus-inserter maar iets anders.
+**Nog niet gespecificeerd, en dat is de bedoeling** (DEC-22). Welke task
+volgt hangt af van wat B.003 en B.004 opleveren — leert hij zoeken bij tien
+duizend werelden, en kent hij het verschil tussen belt en inserter? Pas als
+die twee antwoorden er zijn, is te zeggen wat de volgende trede moet toetsen.
 
-### Verder dan B.013 💡
+Wat er hoe dan ook nog ligt, als richting en niet als plan:
 
-Bewust nog niet gespecificeerd. Koen: eerst zien hoe vlot we tot B.013
-komen, dan pas beslissen of er extra elementen of tasks nodig zijn.
+- **alle belts tegelijk** — meerdere juiste zetten in één episode. De vloer
+  valt dan van een klif (F13), dus dit vraagt warm start
+- **de plaatketen met de furnace** — `target_item=PLATE`, twee inserters, een
+  langere keten. Dat is geen extra component in dezelfde rij maar een aparte as
+- **de eindtrede van de ertsketen**: alleen een ertsveld en een kist, de agent
+  bouwt alles. Vloer nul, dus alleen bereikbaar via de ketting
 
-Wat er in elk geval nog ligt: de eindtrede van de ertsketen (alleen een
-ertsveld en een kist, de agent bouwt alles) en de hele plaatketen met de
-furnace. Twee dingen om dan in de gaten te houden:
+Twee dingen om in de gaten te houden zodra die aan de beurt zijn:
 
-- **Bij "alles bouwen" is de random-vloer nul** (F3: 0 van 40 960 op de oude
-  t2). Zulke tasks zijn alleen leerbaar met warm start van de task ervoor.
-  Breekt er één, dan staat alles erboven stil.
-- **De furnace sleept een tweede ketensoort mee** (`target_item=PLATE`, twee
-  inserters). Dat is geen extra component in dezelfde rij maar een aparte as.
+- **Bij "alles bouwen" is de random-vloer nul** (F3, F13). Zulke tasks zijn
+  alleen leerbaar met warm start van de task ervoor. Breekt er één, dan staat
+  alles erboven stil.
+- **De furnace sleept een tweede ketensoort mee.** Reken op een eigen
+  vloermeting en een eigen scripted plafond.
 
-**Nummers liggen vast zodra er een meting aan hangt.** Tot dan mag de lijst
-schuiven; daarna niet meer, want dan verwijzen `FINDINGS.md` en runmappen
-ernaar.
+**Nummers liggen vast zodra er een meting aan hangt.** B.004 t/m B.013 zijn op
+2026-08-08 hergebruikt omdat er nooit iets op getraind was; vanaf de eerste
+trainingsrun ligt een nummer vast, want dan verwijzen `FINDINGS.md` en
+runmappen ernaar.
 
 ---
 

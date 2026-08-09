@@ -288,7 +288,7 @@ hyperparameters en de commit-hash, dus hertrainen kan altijd. Het kost
 rekentijd, geen kennis. Wel eerlijk: bit-identiek is het niet — torch is op
 de GPU standaard niet deterministisch.
 
-**De mapnaam bevat de tijd** (`2026-08-07-1432-B.001`). Zonder dat
+**De mapnaam begint altijd met datum en tijd** (`2026-08-08-1432-B.004`), ook als je `--name` meegeeft — die wordt de beschrijving erachter. Zonder dat
 overschreef een tweede run van dezelfde task op dezelfde dag de checkpoints
 van de eerste, terwijl de README bleef staan: nieuwe cijfers onder een oude
 conclusie. `train.py` weigert nu ook te schrijven in een bestaande niet-lege

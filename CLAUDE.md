@@ -56,7 +56,7 @@ startpositie naar een eindpositie te komen? Niets meer.
 - Gevectoriseerde mini-simulator (`factosim/sim.py`) — belts, drills,
   inserters, furnaces, assemblers, chests
 - Batched RL-environment (`factosim/env.py`) — obs / actie / reward
-- Curriculum B.001 → B.013 (`factosim/tasks.py`)
+- Curriculum (`factosim/tasks.py`) — groeit taak voor taak, DEC-22
 - PPO-training op dat curriculum, met transfer tussen tasks
 
 ### In scope (later, v1)
@@ -74,15 +74,19 @@ startpositie naar een eindpositie te komen? Niets meer.
 - Publieke release met game-assets (sprites zijn auteursrechtelijk)
 
 ### Success criteria
-- [ ] SC1 — PPO leert B.001 (gat in de belt dichten) betrouwbaar boven de
-      random vloer, over minstens 3 seeds. Vloer en plafond: `docs/FINDINGS.md`
+- [x] SC1 — PPO leert B.001 (gat in de belt dichten) betrouwbaar boven de
+      random vloer, over minstens 3 seeds. **Gehaald 2026-08-07**: 0,998 over
+      3 seeds tegen een vloer van 0,010 ([F27](docs/FINDINGS.md)). Eerder al
+      gehaald op v2 (F5.1), maar die wereld bestaat niet meer
 - [ ] SC2 — **Transfer werkt: de warme ketting bereikt een task waar de
-      random vloer exact nul is.** Dat is B.004, B.005, B.012 of B.013 —
-      daar leert een policy from scratch per definitie niets (geen
-      reward-variatie, geen gradient), dus aankomen ís het bewijs
+      random vloer exact nul is.** Daar leert een policy from scratch per
+      definitie niets (geen reward-variatie, geen gradient), dus aankomen ís
+      het bewijs. Zo'n task staat nog niet in de ladder: de kandidaten van
+      2026-08-06 zijn met DEC-22 weggehaald en worden herschreven zodra
+      B.003 en B.004 hun antwoord hebben gegeven
 - [ ] SC3 — Een geleerde layout exporteert naar een blueprint die in het
       echte spel daadwerkelijk items produceert
-- [ ] SC4 — De hele ladder B.001 → B.013 doorlopen met één doorgegeven policy
+- [ ] SC4 — De hele ladder doorlopen met één doorgegeven policy
 - [ ] SC5 — **Een raket gelanceerd in Factorio 1.1 door de agent**
 
 > **SC2 was:** *"policy van t1 leert t2 sneller dan from scratch"* — een
@@ -117,14 +121,14 @@ Factorio.AI/
 ├── factosim/              <- de package
 │   ├── sim.py             <- simulator
 │   ├── env.py             <- RL-wrapper
-│   ├── tasks.py           <- curriculum B.001..B.013
+│   ├── tasks.py           <- curriculum, groeit taak voor taak
 │   ├── render.py          <- ASCII-debug
 │   ├── bench.py           <- doorvoer + random baseline
 │   ├── agents/            <- policies (random, scripted, leerbaar)
 │   └── train/             <- PPO en trainingsloop
 ├── scripts/               <- losse runbare scripts (demo, train, export)
 ├── tests/                 <- pytest: simulator-invarianten
-├── experiments/           <- runs, configs, resultaten (runs/ = gitignored)
+├── experiments/           <- runs (administratie, in git) + traces (gitignored)
 ├── docs/                  <- ARCHITECTURE, ROADMAP, FINDINGS, FACTORIO-DATA
 └── data/                  <- ruwe data (data.raw dumps, blueprints)
 ```

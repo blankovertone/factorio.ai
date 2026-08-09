@@ -92,6 +92,123 @@ entiteiten in `sim.py`, ertsveld naar 3×3, en SC1 opnieuw meten.
 
 ## BESLISSINGEN
 
+### DEC-24 · 2026-08-08 · De klaar-bonus normaliseert op wat de task minimaal vraagt
+
+**Beslissing (Koen):** *"ik zou de klaar-factor altijd 3 laten zijn bij het
+optimaal aantal zetten. Dus bij B.004 is dat op zet 3 in plaats van bij andere
+op zet 2. Te vroeg klaar zeggen is eigenlijk ook fout en zou minder punten
+moeten opleveren."*
+
+    was:   klaar_bonus × (build_steps − beurt) / (build_steps − 1)
+    nu:    klaar_bonus × (build_steps − beurt) / (build_steps − min_zetten − 1)
+           geclipt op [0, 1], en nog steeds alleen als er geproduceerd is
+
+**Waarom de oude formule fout was.** De vroegst mogelijke `klaar` ligt één
+beurt ná de laatste nodige zet, en die verschuift met de task:
+
+| zetten | vroegst mogelijk | oude bonus | nu |
+|---|---|---|---|
+| 1 (B.001–B.003) | beurt 2 | 2,4 | **3,0** |
+| 2 (B.004) | beurt 3 | 1,8 | **3,0** |
+| 4 | beurt 5 | 0,6 | **3,0** |
+| 5 | beurt 6 | **0,0** | **3,0** |
+
+Een task met meer zetten kon dus structureel minder verdienen, en bij vijf
+zetten viel de prikkel helemaal weg — precies waar netjes afsluiten het meest
+waard is. De prikkel hoort te zijn *"stop zodra je klaar bent"*, niet *"stop
+vroeg in absolute zin"*.
+
+**Te vroeg stoppen levert niets op**, en dat is nu dubbel afgedekt: de
+voorwaarde `[er is geproduceerd]` vangt de onafgemaakte keten af, en de clip
+op 1,0 zorgt dat een halve keten die toevallig tóch iets oplevert er geen
+extra bonus voor krijgt. Vastgelegd in
+`test_te_vroeg_klaar_levert_niets_op`.
+
+**`min_zetten` komt uit het doelplan**, niet uit een constante: `Task.reset()`
+telt hoeveel cellen er nog ontbreken. Een task die verandert houdt zijn bonus
+dus vanzelf kloppend.
+
+**Gevolg:** F27 en F30 zijn op de oude formule gemeten. De bonus op B.001 gaat
+van 2,4 naar 3,0, dus `mean_reward` daar is niet meer vergelijkbaar —
+`frac_nonzero`, `klaar_rate` en `klaar_beurt` wel, want die veranderen niet
+van definitie.
+
+### DEC-23 · 2026-08-08 · De furnace is een burner, en brandstof komt uit een bron-kist
+
+**Beslissing (Koen):** de stone furnace verbruikt **coal**. Zonder brandstof
+staat hij stil, hoeveel erts er ook in zit. De brandstof komt uit een kist die
+**niet leegraakt** (`sim.chest_bron`), met een vaste inserter ertussen — zo is
+brandstof een gegeven en geen tweede mijnketen om te bouwen.
+
+**Rationale:**
+- Koens formulering: *"laat de coal uit een kist komen die in de furnace laadt
+  via een inserter. Dat maakt dat traject korter en zo kunnen er geen fouten
+  gebeuren met de brandstoftoevoer."*
+- Zonder brandstof was de furnace een gratis machine, en dat is precies het
+  soort versimpeling dat later een verkeerd resultaat oplevert (fase 4 van de
+  ROADMAP gaat over realisme).
+- Drie inserters plaatsen zou de task over de klif van F13 duwen (vloer nul,
+  alleen bereikbaar met warm start). Met de coal-inserter voorgebouwd zijn het
+  er twee — al krap, maar meetbaar.
+
+**Constanten, uit de wiki en niet geschat** (F32):
+
+| | Factorio | factosim (4× snellere tick) |
+|---|---|---|
+| iron ore → plate | 3,2 s = 192 ticks | 48 ticks (`furnace_ticks`, ongewijzigd) |
+| coal | 4 MJ bij 90 kW = 44,4 s | **667 ticks** (`coal_ticks`) |
+| platen per coal | 13,9 | **13** |
+
+**Bewuste versimpeling:** de hele smeltcyclus wordt vooraf van de brandstof
+afgeschreven in plaats van tick voor tick. Het verbruik per plaat is identiek
+en het scheelt een teller die elke tick over alle N werelden moet lopen.
+
+**Gevolg:**
+- `N_ITEM` 4 → 5 en de observatie 19 → 20 kanalen. **Geen hertraining nodig**:
+  `migrate.py` zet een nieuw kanaal op nul, zoals bij v1 → v2. Dat was een
+  eerdere inschatting van Claude die niet klopte
+- **F1 blijft 24 platen** — gemeten, niet aangenomen. De furnace was al de
+  bottleneck, dus brandstof verandert de referentie niet
+- Elke bestaande furnace-keten moet een coal-bron krijgen: `plaatketen()` en
+  `demo.py` zijn aangepast, met `zet_coal_bron()` als expliciete stap. Een
+  bron is een eigenschap van de wereld, geen entiteit die je plaatst
+- Een gewone kist blijft een eindpunt; alleen een kist met `chest_bron > 0`
+  levert iets
+
+### DEC-22 · 2026-08-08 · De ladder groeit taak voor taak, niet vooruit
+
+**Beslissing (Koen):** B.005 t/m B.013 zijn verwijderd, en het oude B.014
+(belt-of-inserter) is hernummerd naar **B.004**. De ladder telt nu vier
+tasks: B.001, B.002, B.003, B.004. Elke volgende task wordt pas uitgeschreven
+op grond van wat de vorige opleverde.
+
+**Rationale:**
+- Ze waren gebouwd op 2026-08-06, allemaal tegelijk, vóór er ook maar één
+  getraind was. Precies wat `CURRICULUM.md` §"Hoe een task tot stand komt"
+  verbiedt — en die afspraak is toen aangescherpt maar het werk bleef staan.
+- Wat we sindsdien geleerd hebben, had die tasks hoe dan ook veranderd: het
+  palette (DEC-16), de kolomvariatie (DEC-20), de klaar-bonus. Een task die
+  ontworpen is vóór drie van die inzichten meet iets anders dan bedoeld.
+- Koens formulering: *"ik wil test per test uitschrijven afhankelijk van de
+  resultaten die we gekregen hebben uit vorige testen."*
+
+**Waarom de nummers hergebruikt mogen worden.** De afspraak is dat een nummer
+vastligt zodra er een **meting** aan hangt. Aan B.004–B.013 hingen alleen
+vloermetingen, nooit een trainingsrun. Vanaf de eerste training ligt een
+nummer vast, want dan verwijzen runmappen en FINDINGS ernaar.
+
+**Gevolg:**
+- `TASKS` en `CURRICULUM` bevatten nog vier tasks; `VAST_EN_VERVALLEN`
+  (DEC-19) is overbodig geworden en verdwenen
+- **F13, F15, F18 en F21 spreken over tasks die niet meer bestaan**, en
+  `B.004` betekent daar iets anders. Er staat een waarschuwing bovenaan
+  `FINDINGS.md`; de metingen zelf blijven, want ze onderbouwen DEC-15, DEC-19
+  en DEC-20
+- De tests die aan B.005/B.008/B.012 hingen toetsten `_task_factory`-mechaniek
+  (variabele opzet, alles-weglaten, een tweede type erbij). Die is blijvend
+  nodig en wordt nu rechtstreeks getest, los van namen uit de ladder
+- `scripts/b014_per_soort.py` → `scripts/b004_per_soort.py`
+
 ### DEC-20 · 2026-08-07 · De kolommen variëren mee: 81 → 2 268 opzetten
 
 **Beslissing (Koen):** bij een variabele opzet verspringen niet alleen de

@@ -97,3 +97,53 @@ def test_verschillende_cellen_krijgen_verschillende_bronnen():
     a2 = int(env.encode(7, 6, BELT, 1))
     assert bron[a1, 0] != bron[a2, 0]
     assert bron[a2, 0] - bron[a1, 0] == V1_N_PLACEABLE * 4
+
+
+# ------------------------------------------------------ v3 -> v4 (COAL erbij)
+
+def test_v3_naar_v4_zet_het_nieuwe_kanaal_op_nul():
+    """COAL maakte er een observatiekanaal bij (DEC-23). Het netwerk moet zich
+    daarna **exact** gedragen zoals daarvoor -- anders is een warm start geen
+    warm start maar een verstoring."""
+    torch = pytest.importorskip("torch")
+    from factosim.train.migrate import COAL_KANAAL, migreer_v3_naar_v4
+
+    oud = {"body.0.weight": torch.randn(32, 19, 3, 3),
+           "actor.bias": torch.randn(2162)}
+    nieuw, _ = migreer_v3_naar_v4(oud)
+    w, w0 = nieuw["body.0.weight"], oud["body.0.weight"]
+
+    assert w.shape == (32, 20, 3, 3)
+    assert (w[:, COAL_KANAAL] == 0).all(), "het nieuwe kanaal moet nul zijn"
+    assert torch.equal(w[:, :COAL_KANAAL], w0[:, :COAL_KANAAL])
+    assert torch.equal(w[:, COAL_KANAAL + 1:], w0[:, COAL_KANAAL:])
+    assert torch.equal(nieuw["actor.bias"], oud["actor.bias"]), "rest ongemoeid"
+
+
+def test_v3_naar_v4_migreert_ook_de_optimizer():
+    """Adam houdt per parameter twee tensors bij met dezelfde vorm. Blijven
+    die op 19 kanalen staan, dan breekt `--resume` -- of erger, hij laadt half
+    en de momenten slaan nergens meer op."""
+    torch = pytest.importorskip("torch")
+    from factosim.train.migrate import migreer_v3_naar_v4
+
+    opt = {"state": {0: {"exp_avg": torch.randn(32, 19, 3, 3),
+                         "exp_avg_sq": torch.rand(32, 19, 3, 3),
+                         "step": torch.tensor(100.0)}},
+           "param_groups": [{"lr": 1e-4}]}
+    _, nieuw = migreer_v3_naar_v4({"body.0.weight": torch.randn(32, 19, 3, 3)}, opt)
+
+    for sleutel in ("exp_avg", "exp_avg_sq"):
+        assert nieuw["state"][0][sleutel].shape == (32, 20, 3, 3)
+    assert nieuw["state"][0]["step"] == 100.0, "de rest blijft staan"
+    assert nieuw["param_groups"] == opt["param_groups"]
+
+
+def test_v4_checkpoint_blijft_ongemoeid():
+    """Twee keer migreren mag geen tweede kanaal toevoegen."""
+    torch = pytest.importorskip("torch")
+    from factosim.train.migrate import migreer_v3_naar_v4
+
+    al_v4 = {"body.0.weight": torch.randn(32, 20, 3, 3)}
+    nieuw, _ = migreer_v3_naar_v4(al_v4)
+    assert nieuw["body.0.weight"].shape == (32, 20, 3, 3)

@@ -76,7 +76,7 @@ def test_warm_start_werkt_over_tredes_heen():
     """Alle tasks delen dezelfde netwerkvorm (2162 acties, 18 kanalen), dus
     een checkpoint van B.001 hoort zonder migratie op B.002 te passen. Gaat
     dit ooit stuk, dan is de ladder niet meer één leertraject."""
-    a, b = make_env("B.001"), make_env("B.013")
+    a, b = make_env("B.001"), make_env("B.003")
     assert (a.n_actions, a.n_channels) == (b.n_actions, b.n_channels)
 
     bron = make_net(a, seed=3)

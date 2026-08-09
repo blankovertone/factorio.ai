@@ -24,9 +24,12 @@ BELT_CHAR = ["^", ">", "v", "<"]          # per richting
 INSERTER_CHAR = ["\u2191", "\u2192", "\u2193", "\u2190"]
 
 # ---------------------------------------------------------------- items
-NO_ITEM, ORE, PLATE, GEAR = range(4)
-N_ITEM = 4
-ITEM_CHAR = {NO_ITEM: " ", ORE: "o", PLATE: "p", GEAR: "g"}
+# COAL staat ACHTERAAN en niet op alfabetische of logische plek: zo houden
+# ORE, PLATE en GEAR hun index, en blijft een ouder checkpoint migreerbaar
+# door het nieuwe kanaal op nul te zetten (train/migrate.py).
+NO_ITEM, ORE, PLATE, GEAR, COAL = range(5)
+N_ITEM = 5
+ITEM_CHAR = {NO_ITEM: " ", ORE: "o", PLATE: "p", GEAR: "g", COAL: "c"}
 
 # richtingen: 0=noord 1=oost 2=zuid 3=west
 DY = np.array([-1, 0, 1, 0], dtype=np.int32)
@@ -68,6 +71,7 @@ class Config:
     inserter_ticks: int = 18  # 1 item per swing      (echt 71,5 bij 302 gr/s)
     drill_ticks: int = 30     # 1 erts                (echt 120, 0,5/s)
     furnace_ticks: int = 48   # 1 erts -> 1 plaat     (echt 192, 0,3125/s)
+    coal_ticks: int = 667     # 1 coal = 4 MJ / 90 kW  (echt 2667 = 44,4 s)
     assembler_ticks: int = 15 # 2 platen -> 1 gear    (echt 60, 0,5s/speed 0,5)
 
     # --- buffergroottes -------------------------------------------------
@@ -102,9 +106,25 @@ class FactoSim:
         N, H, W = self.N, self.H, self.W
         self.tick = 0
         self.ent = np.zeros((N, H, W), np.int8)
+
         self.dirn = np.zeros((N, H, W), np.int8)
         self.item = np.zeros((N, H, W), np.int8)      # item op belt-tegel
         self.buf_in = np.zeros((N, H, W), np.int16)   # machine input
+        # Brandstof in TICKS, op het anker van de machine. Een stone furnace
+        # verbrandt 90 kW; een coal van 4 MJ is daarmee 667 ticks werk (F32).
+        self.fuel = np.zeros((N, H, W), np.int32)
+        # Een kist met `chest_bron > 0` LEVERT dat item in plaats van het te
+        # verzamelen, en raakt niet leeg. Zo hoeft een brandstoftoevoer geen
+        # tweede mijnketen te zijn -- de task zet hem, de sim vult hem nooit.
+        self.chest_bron = np.zeros((N, H, W), np.int8)
+        # Afstand van elke cel tot het doel (de kist), in tegels. Nul = uit:
+        # dan telt `transport` niets. Een task vult hem, net als chest_bron --
+        # de simulator weet zelf niet wat "het doel" is.
+        self.doel_afstand = np.zeros((N, H, W), np.float32)
+        # Hoeveel tegels dichter bij het doel er in totaal getransporteerd is.
+        # Dit is de grondstof voor een DICHT beloningssignaal: zonder dit is
+        # een half werkende keten net zo veel waard als een lege plek (F33).
+        self.transport = np.zeros(N, np.float32)
         self.buf_out = np.zeros((N, H, W), np.int16)  # machine output
         self.timer = np.zeros((N, H, W), np.int16)
         # per cel de platte index van de ankercel van de entiteit die er
@@ -270,6 +290,16 @@ class FactoSim:
             return
         moving = np.nonzero(can)
         vals = flat_item[moving]
+        # Vooruitgang tellen VOOR de verplaatsing: hoeveel dichter komt dit
+        # item bij het doel? Een lus levert netto nul op (heen is terug), een
+        # belt die van het doel af wijst is negatief. Beweging belonen zonder
+        # richting zou een kringetje gratis geld maken -- gemeten: 39
+        # bewegingen voor nul opbrengst (F34).
+        vlak_afstand = self.doel_afstand.reshape(self.N, -1)
+        winst = (vlak_afstand[moving]
+                 - vlak_afstand[moving[0], tgt[moving]])
+        np.add.at(self.transport, moving[0], winst)
+
         flat_item[moving] = 0                      # eerst bron leegmaken
         flat_item[moving[0], tgt[moving]] = vals   # dan doel vullen
 
@@ -292,15 +322,24 @@ class FactoSim:
         start = drill & (timer == 0) & (self.buf_out < cfg.machine_out_cap)
         timer[start] = cfg.drill_ticks
 
-        for kind, ticks, recipe in (
-            (FURNACE, cfg.furnace_ticks, cfg.furnace_recipe),
-            (ASSEMBLER, cfg.assembler_ticks, cfg.assembler_recipe),
+        for kind, ticks, recipe, brandt in (
+            (FURNACE, cfg.furnace_ticks, cfg.furnace_recipe, True),
+            (ASSEMBLER, cfg.assembler_ticks, cfg.assembler_recipe, False),
         ):
             m = (ent == kind) & anker
             self.buf_out[done & m] += 1
             _, need, _ = recipe
             can_start = (m & (timer == 0) & (self.buf_in >= need)
                          & (self.buf_out < cfg.machine_out_cap))
+            if brandt:
+                # Een stone furnace is een BURNER: zonder brandstof staat hij
+                # stil, hoeveel erts er ook in zit. De hele cyclus wordt hier
+                # vooraf afgeschreven in plaats van tick voor tick -- het
+                # verbruik per plaat is identiek en het scheelt een teller die
+                # elke tick over alle N werelden moet lopen. Bewuste
+                # versimpeling, zie ARCHITECTURE.md §6.
+                can_start &= self.fuel >= ticks
+                self.fuel[can_start] -= ticks
             self.buf_in[can_start] -= need
             timer[can_start] = ticks
 
@@ -375,8 +414,18 @@ class FactoSim:
         machine_item[src_ent == FURNACE] = cfg.furnace_recipe[2]
         machine_item[src_ent == ASSEMBLER] = cfg.assembler_recipe[2]
         from_machine = np.isin(src_ent, [FURNACE, ASSEMBLER]) & (src_out > 0)
-        carried = np.where(from_belt, src_item, machine_item)
-        can_grab = ins & (from_belt | from_machine)
+
+        # Een kist met `chest_bron` is een BRON en raakt niet leeg: zo is een
+        # brandstoftoevoer een gegeven in plaats van een tweede mijnketen om
+        # te bouwen. Een gewone kist blijft een eindpunt -- daar pakt niemand
+        # iets uit.
+        flat_bron = self.chest_bron.reshape(self.N, -1)
+        src_bron = np.take_along_axis(flat_bron, src, 1)
+        from_bron = (src_ent == CHEST) & (src_bron > 0)
+
+        carried = np.where(from_belt, src_item,
+                           np.where(from_bron, src_bron, machine_item))
+        can_grab = ins & (from_belt | from_machine | from_bron)
 
         # waar zet hij het neer?
         tgt_item = np.take_along_axis(flat_item, tgt, 1)
@@ -387,7 +436,12 @@ class FactoSim:
             & (tgt_in < cfg.machine_in_cap)
         to_asm = (tgt_ent == ASSEMBLER) & (carried == cfg.assembler_recipe[0]) \
             & (tgt_in < cfg.machine_in_cap)
-        go = can_grab & (to_belt | to_chest | to_furnace | to_asm)
+        # Coal gaat niet in de grondstofbuffer maar in de brandstoftank. Een
+        # furnace die al ruim vol zit hoeft er geen bij.
+        tgt_fuel = np.take_along_axis(self.fuel.reshape(self.N, -1), tgt_buf, 1)
+        to_fuel = ((tgt_ent == FURNACE) & (carried == COAL)
+                   & (tgt_fuel <= cfg.coal_ticks))
+        go = can_grab & (to_belt | to_chest | to_furnace | to_asm | to_fuel)
         if not go.any():
             return
 
@@ -398,13 +452,18 @@ class FactoSim:
 
         take_belt = from_belt[e, s]
         flat_item[e[take_belt], si[take_belt]] = NO_ITEM
-        take_mach = ~take_belt
+        # Alleen uit een MACHINE gaat er iets van de voorraad af. Een
+        # bron-kist raakt niet leeg -- dat is de hele bedoeling -- dus die
+        # staat hier bewust niet tussen.
+        take_mach = from_machine[e, s]
         flat_out[e[take_mach], si_buf[take_mach]] -= 1
 
         put_belt = to_belt[e, s]
         flat_item[e[put_belt], ti[put_belt]] = it[put_belt]
         put_mach = (to_furnace | to_asm)[e, s]
         flat_in[e[put_mach], ti_buf[put_mach]] += 1
+        put_fuel = to_fuel[e, s]
+        self.fuel.reshape(self.N, -1)[e[put_fuel], ti_buf[put_fuel]] += cfg.coal_ticks
         put_chest = to_chest[e, s]
         np.add.at(self.chest, (e[put_chest], it[put_chest]), 1)
 

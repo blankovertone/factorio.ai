@@ -1,0 +1,242 @@
+{
+  "task": "B.003",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "n_envs": 512,
+  "total_steps": 2000000,
+  "device": "cuda",
+  "git_hash": "19d56a0dde09a236bda2aacc963fae87ccbcc208+dirty",
+  "smoke": false,
+  "env_config": {
+    "n_envs": 512,
+    "height": 12,
+    "width": 12,
+    "belt_period": 8,
+    "inserter_ticks": 18,
+    "drill_ticks": 30,
+    "furnace_ticks": 48,
+    "assembler_ticks": 15,
+    "machine_out_cap": 8,
+    "machine_in_cap": 8,
+    "furnace_recipe": [
+      1,
+      1,
+      2
+    ],
+    "assembler_recipe": [
+      2,
+      2,
+      3
+    ],
+    "seed": 0,
+    "ore_patch": [
+      7,
+      1,
+      2,
+      2
+    ]
+  },
+  "env_params": {
+    "build_steps": 6,
+    "ticks_per_step": 40,
+    "settle_ticks": 600,
+    "first_item_bonus": 5.0,
+    "illegal_penalty": 0.05,
+    "klaar_bonus": 3.0,
+    "palette": {
+      "types": [
+        "belt"
+      ],
+      "build_actions": 576,
+      "n_actions": 2162
+    }
+  },
+  "baselines": {
+    "random": {
+      "frac_nonzero": 0.013916015625,
+      "mean_produced": 0.36572265625
+    },
+    "scripted": {
+      "frac_nonzero": 1.0,
+      "mean_produced": 26.141845703125
+    }
+  },
+  "runs": [
+    {
+      "seed": 0,
+      "config": {
+        "total_steps": 2000000,
+        "num_steps": 0,
+        "lr": 0.00025,
+        "anneal_lr": true,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "update_epochs": 4,
+        "num_minibatches": 4,
+        "clip_coef": 0.2,
+        "ent_coef": 0.01,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "norm_adv": true,
+        "target_kl": 0.0,
+        "channels": [
+          32,
+          64
+        ],
+        "policy_seed": 0
+      },
+      "final_eval": {
+        "sampled": {
+          "frac_nonzero": 0.33349609375,
+          "mean_produced": 8.744384765625
+        },
+        "greedy": {
+          "frac_nonzero": 0.3359375,
+          "mean_produced": 8.809814453125
+        }
+      },
+      "init": {
+        "pad": "\\\\192.168.0.175\\home\\sim_telemetry_data\\factosim\\checkpoints\\2026-08-08-B.003-warm-1M\\seed0\\checkpoint.pt",
+        "task": "B.003",
+        "seed": 0,
+        "steps_done": 998400
+      },
+      "last_iteration": {
+        "iteration": 326,
+        "global_step": 1999872,
+        "mean_reward": 9.615234375,
+        "frac_nonzero": 0.30859375,
+        "entropy": 2.607334852218628,
+        "illegal_rate": 0.42350414257660657,
+        "klaar_rate": 0.060546875,
+        "klaar_beurt": 2.4516129032258065,
+        "policy_loss": -0.00036463019205257297,
+        "value_loss": 16.992961883544922,
+        "approx_kl": 2.1490268409252167e-06,
+        "clipfrac": 0.0,
+        "explained_var": 0.763428312232146,
+        "lr": 4.0000000000001147e-07,
+        "early_stop_kl": 0
+      }
+    },
+    {
+      "seed": 1,
+      "config": {
+        "total_steps": 2000000,
+        "num_steps": 0,
+        "lr": 0.00025,
+        "anneal_lr": true,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "update_epochs": 4,
+        "num_minibatches": 4,
+        "clip_coef": 0.2,
+        "ent_coef": 0.01,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "norm_adv": true,
+        "target_kl": 0.0,
+        "channels": [
+          32,
+          64
+        ],
+        "policy_seed": 1
+      },
+      "final_eval": {
+        "sampled": {
+          "frac_nonzero": 0.309326171875,
+          "mean_produced": 8.111572265625
+        },
+        "greedy": {
+          "frac_nonzero": 0.294921875,
+          "mean_produced": 7.737548828125
+        }
+      },
+      "init": {
+        "pad": "\\\\192.168.0.175\\home\\sim_telemetry_data\\factosim\\checkpoints\\2026-08-08-B.003-warm-1M\\seed1\\checkpoint.pt",
+        "task": "B.003",
+        "seed": 1,
+        "steps_done": 998400
+      },
+      "last_iteration": {
+        "iteration": 326,
+        "global_step": 1999872,
+        "mean_reward": 9.616991996765137,
+        "frac_nonzero": 0.306640625,
+        "entropy": 3.1152734756469727,
+        "illegal_rate": 0.3875586142320209,
+        "klaar_rate": 0.078125,
+        "klaar_beurt": 3.075,
+        "policy_loss": -0.00024267534899991006,
+        "value_loss": 21.440811157226562,
+        "approx_kl": 2.0760733150382293e-06,
+        "clipfrac": 0.0,
+        "explained_var": 0.7033164001930161,
+        "lr": 4.0000000000001147e-07,
+        "early_stop_kl": 0
+      }
+    },
+    {
+      "seed": 2,
+      "config": {
+        "total_steps": 2000000,
+        "num_steps": 0,
+        "lr": 0.00025,
+        "anneal_lr": true,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "update_epochs": 4,
+        "num_minibatches": 4,
+        "clip_coef": 0.2,
+        "ent_coef": 0.01,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "norm_adv": true,
+        "target_kl": 0.0,
+        "channels": [
+          32,
+          64
+        ],
+        "policy_seed": 2
+      },
+      "final_eval": {
+        "sampled": {
+          "frac_nonzero": 0.24365234375,
+          "mean_produced": 6.3984375
+        },
+        "greedy": {
+          "frac_nonzero": 0.230224609375,
+          "mean_produced": 6.042236328125
+        }
+      },
+      "init": {
+        "pad": "\\\\192.168.0.175\\home\\sim_telemetry_data\\factosim\\checkpoints\\2026-08-08-B.003-warm-1M\\seed2\\checkpoint.pt",
+        "task": "B.003",
+        "seed": 2,
+        "steps_done": 998400
+      },
+      "last_iteration": {
+        "iteration": 326,
+        "global_step": 1999872,
+        "mean_reward": 8.082812309265137,
+        "frac_nonzero": 0.259765625,
+        "entropy": 2.426866054534912,
+        "illegal_rate": 0.4065283390119709,
+        "klaar_rate": 0.05859375,
+        "klaar_beurt": 2.066666666666667,
+        "policy_loss": -0.0001360177993774414,
+        "value_loss": 11.219348907470703,
+        "approx_kl": 1.935443606271292e-06,
+        "clipfrac": 0.0,
+        "explained_var": 0.7963662896530921,
+        "lr": 4.0000000000001147e-07,
+        "early_stop_kl": 0
+      }
+    }
+  ],
+  "frac_nonzero_mean": 0.2954915364583333,
+  "frac_nonzero_std": 0.03796070517741287
+}

@@ -167,9 +167,17 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
     # Hetzelfde masker in de rollout én in de update. Zou de update ongemaskerd
     # rekenen, dan slaat de log_prob-ratio nergens op: de noemer komt dan uit
     # een andere verdeling dan waaruit de actie getrokken is.
-    mask = torch.as_tensor(env.action_mask(), device=device)
+    #
+    # Met een dynamisch masker verandert dat masker per wereld én per beurt,
+    # dus dan moet het mee de buffer in -- precies zoals de acties zelf. Staat
+    # het uit, dan blijft het één vector en verandert er niets aan de
+    # geheugenkosten of aan de reproduceerbaarheid van eerdere runs.
+    dyn = getattr(env, "dyn_masker", False)
+    mask = None if dyn else torch.as_tensor(env.action_mask(), device=device)
 
     obs_buf = torch.zeros((T, N, env.n_channels, H, W), device=device)
+    mask_buf = (torch.zeros((T, N, env.n_actions), dtype=torch.bool,
+                            device=device) if dyn else None)
     act_buf = torch.zeros((T, N), dtype=torch.long, device=device)
     logp_buf = torch.zeros((T, N), device=device)
     rew_buf = torch.zeros((T, N), device=device)
@@ -196,6 +204,12 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
         for t in range(T):
             obs_buf[t] = next_obs
             done_buf[t] = next_done
+            # Het masker hoort bij de wereldstaat waarin de actie gekozen is,
+            # dus vóór env.step() ophalen -- daarna is het bord veranderd.
+            if dyn:
+                mask = torch.as_tensor(np.ascontiguousarray(
+                    env.geldige_acties()), device=device)
+                mask_buf[t] = mask
             with torch.no_grad():
                 a, logp, _, v = net.act_and_value(next_obs, mask=mask)
             act_buf[t], logp_buf[t], val_buf[t] = a, logp, v
@@ -246,6 +260,7 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
         b_adv = adv.reshape(batch)
         b_ret = ret.reshape(batch)
         b_val = val_buf.reshape(batch)
+        b_mask = mask_buf.reshape(batch, env.n_actions) if dyn else None
 
         # ----------------------------------------------------------- update
         idx = np.arange(batch)
@@ -257,7 +272,8 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
             for start in range(0, batch, minibatch):
                 mb = idx[start:start + minibatch]
                 _, newlogp, ent, newval = net.act_and_value(
-                    b_obs[mb], b_act[mb], mask=mask)
+                    b_obs[mb], b_act[mb],
+                    mask=b_mask[mb] if dyn else mask)
                 ratio = (newlogp - b_logp[mb]).exp()
 
                 with torch.no_grad():
@@ -329,13 +345,18 @@ def evaluate(env, agent_or_net, episodes=4, device="cuda", greedy=False):
     niet vergelijkbaar zijn.
     """
     is_net = isinstance(agent_or_net, nn.Module)
-    mask = torch.as_tensor(env.action_mask(), device=device) if is_net else None
+    dyn = getattr(env, "dyn_masker", False)
+    mask = (torch.as_tensor(env.action_mask(), device=device)
+            if is_net and not dyn else None)
     nonzero, produced = [], []
     for _ in range(episodes):
         obs = env.reset()
         info = None
         for _ in range(env.build_steps):
             if is_net:
+                if dyn:
+                    mask = torch.as_tensor(np.ascontiguousarray(
+                        env.geldige_acties()), device=device)
                 with torch.no_grad():
                     logits, _ = agent_or_net(torch.from_numpy(obs).to(device))
                 logits = apply_mask(logits, mask)

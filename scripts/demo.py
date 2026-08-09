@@ -14,17 +14,19 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from factosim.explain import LEGENDA, render_grid
 from factosim.sim import Config, FactoSim, PLATE
-from factosim.tasks import ORE_PATCH, plaatketen
+from factosim.tasks import ORE_PATCH, plaatketen, zet_coal_bron
 
 sim = FactoSim(Config(n_envs=2, height=12, width=12, ore_patch=ORE_PATCH))
 
 for (y, x, ent, d) in plaatketen():
     if not sim.place([0], [y], [x], [ent], [d])[0]:
         raise SystemExit(f"plaatsing mislukt: type {ent} op ({y},{x})")
+# De furnace is een burner: zonder coal in de bron-kist staat hij stil.
+zet_coal_bron(sim)
 
 print(LEGENDA)
-print(render_grid(sim, 0, kop="GEBOUWD -- drill -> belt -> inserter -> "
-                             "furnace -> inserter -> kist"))
+print(render_grid(sim, 0, kop="GEBOUWD -- drill -> belt -> inserter -> furnace "
+                             "-> inserter -> kist, gestookt op coal"))
 print()
 sim.step(1200)
 print(render_grid(sim, 0, kop="NA 1200 TICKS"))

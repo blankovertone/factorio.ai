@@ -31,6 +31,7 @@ import torch
 from factosim.agents import RandomAgent, ScriptedAgent
 from factosim.sim import Config
 from factosim.tasks import ORE_PATCH, TASKS, make
+from factosim.train.migrate import migreer_v3_naar_v4
 from factosim.train.ppo import PPOConfig, config_dict, evaluate, train
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,10 +51,19 @@ def git_hash():
         return "onbekend"
 
 
-def build_env(task, n_envs, seed, klaar_bonus=0.0):
-    return make(task, Config(n_envs=n_envs, height=12, width=12,
-                             ore_patch=ORE_PATCH, seed=seed),
-                klaar_bonus=klaar_bonus)
+def build_env(task, n_envs, seed, klaar_bonus=0.0, grid=12,
+              transport_bonus=0.0, dode_belt_straf=0.0, nabij_bonus=0.0,
+              dyn_masker=False, frontier=False):
+    # Het ertsveld moet op het bord passen; bij een klein grid schuift het mee.
+    # Voor een variabele task doet de startplek er niet toe -- die wordt bij
+    # elke reset toch overschreven -- maar hij mag niet buiten het bord vallen.
+    y, x, h, w = ORE_PATCH
+    patch = (min(y, grid - h), min(x, grid - w), h, w)
+    return make(task, Config(n_envs=n_envs, height=grid, width=grid,
+                             ore_patch=patch, seed=seed),
+                klaar_bonus=klaar_bonus, transport_bonus=transport_bonus,
+                dode_belt_straf=dode_belt_straf, nabij_bonus=nabij_bonus,
+                dyn_masker=dyn_masker, frontier=frontier)
 
 
 def _palette_info(env):
@@ -65,11 +75,11 @@ def _palette_info(env):
             "n_actions": int(env.n_actions)}
 
 
-def baselines(task, n_envs, seed, device, episodes=8):
+def baselines(task, n_envs, seed, device, episodes=8, grid=12):
     """Vloer en plafond, met dezelfde evaluatiefunctie als de policy zelf."""
-    env = build_env(task, n_envs, seed)
+    env = build_env(task, n_envs, seed, grid=grid)
     rnd = evaluate(env, RandomAgent(env, seed=seed), episodes, device)
-    env = build_env(task, n_envs, seed)
+    env = build_env(task, n_envs, seed, grid=grid)
     scr = evaluate(env, ScriptedAgent(env), episodes, device)
     return {"random": rnd, "scripted": scr}
 
@@ -127,8 +137,9 @@ def laad_init(pad, seed):
         raise SystemExit(f"--init: {p} bestaat niet")
 
     ckpt = torch.load(p, map_location="cpu", weights_only=False)
-    return ckpt["model"], {"pad": str(p), "task": ckpt.get("task"),
-                           "seed": ckpt.get("seed")}
+    model, _ = migreer_v3_naar_v4(ckpt["model"])
+    return model, {"pad": str(p), "task": ckpt.get("task"),
+                   "seed": ckpt.get("seed")}
 
 
 def laad_resume(pad, seed, task):
@@ -157,13 +168,23 @@ def laad_resume(pad, seed, task):
             f"--resume: {kandidaat} is van vóór 2026-08-07 en bevat geen "
             f"optimizer-state. Gebruik --init, of train opnieuw.")
     gedaan = int(ckpt.get("steps_done", 0))
-    return (ckpt["model"], ckpt["optimizer"], gedaan,
+    # Een checkpoint van vóór COAL heeft 19 observatiekanalen; migreren zet
+    # het nieuwe kanaal op nul, óók in de optimizer-momenten. Zonder dat
+    # breekt de resume op een shape-mismatch (DEC-23).
+    model, opt = migreer_v3_naar_v4(ckpt["model"], ckpt["optimizer"])
+    if model["body.0.weight"].shape[1] != ckpt["model"]["body.0.weight"].shape[1]:
+        print(f"[seed {seed}] checkpoint gemigreerd: "
+              f"{ckpt['model']['body.0.weight'].shape[1]} -> "
+              f"{model['body.0.weight'].shape[1]} observatiekanalen")
+    return (model, opt, gedaan,
             {"pad": str(kandidaat), "task": ckpt.get("task"),
              "seed": ckpt.get("seed"), "steps_done": gedaan})
 
 
 def run_one(args, seed, out_dir, device):
-    env = build_env(args.task, args.n_envs, seed, args.klaar_bonus)
+    env = build_env(args.task, args.n_envs, seed, args.klaar_bonus, args.grid,
+                    args.transport_bonus, args.dode_belt_straf,
+                    args.nabij_bonus, args.dyn_masker, args.frontier)
     cfg = PPOConfig(total_steps=args.total_steps, num_steps=args.num_steps,
                     lr=args.lr, ent_coef=args.ent_coef, gamma=args.gamma,
                     num_minibatches=args.num_minibatches,
@@ -229,7 +250,9 @@ def run_one(args, seed, out_dir, device):
     # machine te volgen is ook al staat het bestand daar niet.
     (seed_dir / "checkpoint.txt").write_text(str(ckpt_pad), encoding="utf-8")
 
-    eval_env = build_env(args.task, args.n_envs, seed + 10_000, args.klaar_bonus)
+    eval_env = build_env(args.task, args.n_envs, seed + 10_000, args.klaar_bonus,
+                         args.grid, args.transport_bonus, args.dode_belt_straf,
+                         args.nabij_bonus, args.dyn_masker, args.frontier)
     final = {"sampled": evaluate(eval_env, net, args.eval_episodes, device),
              "greedy": evaluate(eval_env, net, args.eval_episodes, device,
                                 greedy=True)}
@@ -267,13 +290,51 @@ def main():
                         f"ze zijn groot, maar wel bereikbaar vanaf beide "
                         f"machines. Geef een lokale map mee als je buiten het "
                         f"netwerk zit")
+    p.add_argument("--dyn-masker", action="store_true",
+                   help="maskeer per wereld per beurt wat sim.place() toch zou "
+                        "weigeren: bezette cel, footprint over de rand, drill "
+                        "naast het erts. Zonder dit blijft een zojuist gevulde "
+                        "cel even aantrekkelijk in de logits en herhaalt een "
+                        "geconvergeerde policy zijn eigen zet -- gemeten 34 % "
+                        "van de zetten op 8x8, illegal_rate 60 % tegen 28 % "
+                        "voor random. Verhoogt ook de random vloer, dus de "
+                        "baseline schuift mee")
+    p.add_argument("--frontier", action="store_true",
+                   help="bovenop --dyn-masker: alleen cellen die aan iets "
+                        "grenzen. Geen spelregel maar een nuttigheidsregel -- "
+                        "een losse belt in de verre hoek kan niets vervoeren. "
+                        "Snijdt ~89 %% van de bouwacties weg (576 -> 66 op "
+                        "B.005) zonder een oplossing te verliezen: een "
+                        "werkende keten is aaneengesloten")
+    p.add_argument("--nabij-bonus", type=float, default=0.0, metavar="X",
+                   help="beloning naar NABIJHEID: 1,0 op de juiste cel, 0,5 in "
+                        "de ring eromheen, 0,25 daarbuiten -- per ontbrekende "
+                        "doelcel één keer. De enige term die 'bijna goed' van "
+                        "'volstrekt fout' onderscheidt (F34). Verklapt een "
+                        "deel van het antwoord: evalueer ZONDER")
+    p.add_argument("--transport-bonus", type=float, default=0.0, metavar="X",
+                   help="beloning per tegel dat een item dichter bij het doel "
+                        "komt. Maakt het signaal dichter, maar werkt alleen op "
+                        "een task waar je iets OPBOUWT -- op een task met één "
+                        "ontbrekende cel is er geen tussentoestand (F34)")
+    p.add_argument("--dode-belt-straf", type=float, default=0.0, metavar="X",
+                   help="aftrek per zelf geplaatste belt die nooit iets "
+                        "gedragen heeft. Telt alleen mee als er geproduceerd "
+                        "is, anders wordt niets bouwen de veiligste zet")
+    p.add_argument("--grid", type=int, default=12, metavar="N",
+                   help="bordgrootte NxN (default 12). Een kleiner bord "
+                        "verandert de actieruimte, dus checkpoints van een "
+                        "ander formaat passen er niet op")
     p.add_argument("--klaar-bonus", type=float, default=0.0, metavar="X",
                    help="bonus voor wie zegt dat hij klaar is, hoger naarmate "
                         "hij het vroeger doet en alleen als er geproduceerd is. "
                         "0 = uit (default). Dit verandert de reward, dus het is "
                         "een experiment met een baseline -- geen instelling")
-    p.add_argument("--name", default=None,
-                   help="mapnaam; default is datum-tijd-task")
+    p.add_argument("--name", default=None, metavar="WAT",
+                   help="waarmee de runmap eindigt, bijvoorbeeld "
+                        "'B.003-resume-2M'. Datum en tijd komen er altijd "
+                        "vanzelf voor, dus zet die er niet zelf bij. "
+                        "Zonder dit wordt het de naam van de task")
     p.add_argument("--resume", default=None, metavar="MAP",
                    help="ga verder met een eerdere run op DEZELFDE task: "
                         "gewichten, optimizer-state en de step-teller komen "
@@ -296,8 +357,15 @@ def main():
     # Mét tijd in de naam. Zonder overschreef een tweede run van dezelfde
     # task op dezelfde dag de checkpoints van de eerste, terwijl de README
     # bleef staan -- nieuwe cijfers onder een oude conclusie.
-    name = args.name or f"{time.strftime('%Y-%m-%d-%H%M')}-{args.task}" + \
-                        ("-smoke" if args.smoke else "")
+    #
+    # De stempel staat er ALTIJD voor, ook bij `--name`. Anders verviel hij
+    # precies in het geval waarin hij het hardst nodig is: een experiment dat
+    # je een leesbare naam geeft, draai je meestal meer dan één keer. Dat
+    # botste dan op de check hieronder en vroeg om met de hand een variant te
+    # verzinnen. `--name` beschrijft dus wát er gedraaid is, niet wanneer.
+    stempel = time.strftime("%Y-%m-%d-%H%M")
+    beschrijving = args.name or args.task + ("-smoke" if args.smoke else "")
+    name = f"{stempel}-{beschrijving}"
     out_dir = Path(args.out) / name
     if out_dir.exists() and any(out_dir.iterdir()):
         raise SystemExit(
@@ -323,7 +391,8 @@ def main():
     print(f"gewichten {args.ckpt_dir}   "
           f"({'groot, op de share' if op_share else 'groot, lokaal'})")
     print("baselines meten...")
-    base = baselines(args.task, args.n_envs, args.seeds[0], args.device)
+    base = baselines(args.task, args.n_envs, args.seeds[0], args.device,
+                     grid=args.grid)
     print(f"  random   frac_nonzero {base['random']['frac_nonzero']:.4f}")
     print(f"  scripted frac_nonzero {base['scripted']['frac_nonzero']:.4f}")
 
@@ -333,20 +402,25 @@ def main():
     summary = {
         "task": args.task, "seeds": args.seeds, "n_envs": args.n_envs,
         "total_steps": args.total_steps, "device": args.device,
-        "git_hash": git_hash(), "smoke": args.smoke,
-        "env_config": {f.name: getattr(build_env(args.task, args.n_envs, 0).cfg,
+        "git_hash": git_hash(), "smoke": args.smoke, "grid": args.grid,
+        "env_config": {f.name: getattr(build_env(args.task, args.n_envs, 0, 0.0, args.grid).cfg,
                                        f.name) for f in fields(Config)},
-        "env_params": {"build_steps": build_env(args.task, args.n_envs, 0).build_steps,
-                       "ticks_per_step": build_env(args.task, args.n_envs, 0).ticks_per_step,
-                       "settle_ticks": build_env(args.task, args.n_envs, 0).settle_ticks,
-                       "first_item_bonus": build_env(args.task, args.n_envs, 0).first_item_bonus,
-                       "illegal_penalty": build_env(args.task, args.n_envs, 0).illegal_penalty,
+        "env_params": {"build_steps": build_env(args.task, args.n_envs, 0, 0.0, args.grid).build_steps,
+                       "ticks_per_step": build_env(args.task, args.n_envs, 0, 0.0, args.grid).ticks_per_step,
+                       "settle_ticks": build_env(args.task, args.n_envs, 0, 0.0, args.grid).settle_ticks,
+                       "first_item_bonus": build_env(args.task, args.n_envs, 0, 0.0, args.grid).first_item_bonus,
+                       "illegal_penalty": build_env(args.task, args.n_envs, 0, 0.0, args.grid).illegal_penalty,
                        "klaar_bonus": args.klaar_bonus,
+                       "transport_bonus": args.transport_bonus,
+                       "dode_belt_straf": args.dode_belt_straf,
+                       "nabij_bonus": args.nabij_bonus,
+                       "dyn_masker": args.dyn_masker,
+                       "frontier": args.frontier,
                        # Zonder dit is achteraf niet te zien over hoeveel
                        # acties deze run gesampeld heeft -- en dan is de
                        # vloer waar hij tegen afgezet is niet meer te plaatsen.
                        "palette": _palette_info(
-                           build_env(args.task, args.n_envs, 0))},
+                           build_env(args.task, args.n_envs, 0, 0.0, args.grid))},
         "baselines": base, "runs": results,
         "frac_nonzero_mean": float(np.mean(fn)),
         "frac_nonzero_std": float(np.std(fn)),

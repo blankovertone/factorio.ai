@@ -189,3 +189,62 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+# ---------------------------------------------------------------- v3 -> v4
+#
+# 2026-08-08: COAL kwam erbij als vijfde item (DEC-23), en daarmee ging de
+# observatie van 19 naar 20 kanalen. Alleen de eerste conv-laag verandert;
+# de actieruimte blijft 2162, dus de rest van het netwerk raakt dit niet.
+
+# Waar het nieuwe kanaal zit: 7 entiteitstypes + 4 richtingen + 1 erts = 12,
+# dan de itemkanalen. COAL staat achter ORE/PLATE/GEAR, dus op index 15.
+COAL_KANAAL = 15
+
+
+def voeg_kanaal_toe(tensor, index=COAL_KANAAL):
+    """Eén invoerkanaal erbij in een conv-gewicht, met waarde nul.
+
+    Nul en niet willekeurig: het netwerk gedraagt zich daarna **exact** zoals
+    daarvoor. Pas als er getraind wordt gaat het nieuwe kanaal meedoen. Dat is
+    dezelfde truc als bij v1 -> v2 voor het beurtnummer.
+    """
+    import torch
+    uit, in_, *rest = tensor.shape
+    nieuw = torch.zeros(uit, in_ + 1, *rest, dtype=tensor.dtype)
+    nieuw[:, :index] = tensor[:, :index]
+    nieuw[:, index + 1:] = tensor[:, index:]
+    return nieuw
+
+
+def migreer_v3_naar_v4(state_dict, opt_state=None):
+    """Een v3-checkpoint (19 kanalen) bruikbaar maken op v4 (20).
+
+    Doet ook de **optimizer-state**, want Adam houdt per parameter twee
+    tensors bij met exact dezelfde vorm. Zonder die stap breekt een
+    `--resume` op een shape-mismatch, of erger: hij laadt half en de
+    momenten slaan nergens meer op.
+
+    Geeft `(state_dict, opt_state)` terug; laat alles ongemoeid als het
+    checkpoint al 20 kanalen heeft.
+    """
+    sd = dict(state_dict)
+    w = sd.get("body.0.weight")
+    if w is None or w.shape[1] != 19:
+        return sd, opt_state
+
+    sd["body.0.weight"] = voeg_kanaal_toe(w)
+    if opt_state is None:
+        return sd, None
+
+    # De optimizer indexeert op parameter-VOLGORDE, niet op naam. body.0.weight
+    # is de eerste parameter van het netwerk, dus index 0.
+    opt = {k: (dict(v) if k == "state" else v) for k, v in opt_state.items()}
+    moment = opt.get("state", {}).get(0)
+    if moment is not None:
+        moment = dict(moment)
+        for sleutel in ("exp_avg", "exp_avg_sq"):
+            if sleutel in moment and moment[sleutel].shape[1] == 19:
+                moment[sleutel] = voeg_kanaal_toe(moment[sleutel])
+        opt["state"][0] = moment
+    return sd, opt

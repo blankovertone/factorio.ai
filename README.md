@@ -61,7 +61,7 @@ python scripts/train.py --task B.002 --init <runmap>   # met warm start
 | [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | Werken op laptop + trainings-PC (OneDrive + git) |
 | [`docs/FINDINGS.md`](docs/FINDINGS.md) | Meetresultaten (baselines, doorvoer) |
 | [`docs/METRICS.md`](docs/METRICS.md) | Begrippen: hoe lees je een trainingsrun |
-| [`docs/CURRICULUM.md`](docs/CURRICULUM.md) | De ladder B.001→B.013: wat elke task vraagt en hoe ver we staan |
+| [`docs/CURRICULUM.md`](docs/CURRICULUM.md) | De ladder: wat elke task vraagt en hoe ver we staan |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | Simulator-ontwerp + versimpelingen |
 | [`docs/FACTORIO-DATA.md`](docs/FACTORIO-DATA.md) | Echte spelconstanten uit `data.raw` |
 | [`.context/decisions.md`](.context/decisions.md) | Beslissingen (DEC-xx) |
@@ -74,7 +74,7 @@ python scripts/train.py --task B.002 --init <runmap>   # met warm start
 |---|---|
 | `factosim/sim.py` | de simulator: belts, inserters, drills, furnaces, assemblers, chests |
 | `factosim/env.py` | batched gym-achtige wrapper: observaties, acties, reward |
-| `factosim/tasks.py` | curriculum-tasks B.001 t/m B.013 |
+| `factosim/tasks.py` | de curriculum-tasks |
 | `factosim/render.py` | ASCII-render (debug, buiten de trainingsloop) |
 | `factosim/bench.py` | doorvoermeting + random baseline |
 | `factosim/agents/` | policies (random, scripted, leerbaar) |
@@ -109,9 +109,8 @@ speelt, met een nakijklijst tegen het echte spel:
 
 1. **Random bouwen scoort exact nul op een leeg grid**, en op vier van de
    dertien tasks ook binnen het curriculum. Reward altijd nul = gradient nul
-   = leert per definitie niets. De ladder B.001 → B.013 is daarmee geen
-   voorkeur maar een noodzaak, en warm start geen versnelling maar een
-   voorwaarde.
+   = leert per definitie niets. De ladder is daarmee geen voorkeur maar een
+   noodzaak, en warm start geen versnelling maar een voorwaarde.
 2. **Doorvoer in pure numpy is ~0,25M env-ticks/s** en is compute-bound.
    Bruikbaar om alles te debuggen; een Rust/numba-herschrijving is pas het
    werk waard als de logica vaststaat.

@@ -1,10 +1,12 @@
 # TODO — Factorio.AI
 
-**Laatste update:** 2026-08-07 (sessie 7)
-**Status:** 🔄 Fase 1 — basisladder B.001–B.013 (DEC-15), entiteiten met echte
-groottes, warm start, en sinds vandaag het palette (DEC-16). Vloeren opnieuw
-gemeten (F18). Nog niets getraind op v3 behalve smoke runs.
-**Volgende:** §PRIORITEIT 1 hieronder — B.001 met palette, 3 seeds
+**Laatste update:** 2026-08-08 (sessie 9)
+**Status:** 🔄 Fase 1 — **B.003 loopt vast op ~0,3** en vijf verklaringen zijn
+getoetst en verworpen (F31, F33, F34). De ladder telt vijf tasks: B.001 ·
+B.002 · B.003 · B.004 (plaatketen op coal) · B.005 (bouw de keten zelf).
+**Volgende:** de uitkomst van `--transport-bonus 0.4` op B.005 lezen — op
+**entropie**, niet op `frac_nonzero`.
+
 **Einddoel:** raketlancering in Factorio 1.1 (DEC-06, DEC-07)
 
 Fasering en het waarom van de volgorde: [`docs/ROADMAP.md`](../docs/ROADMAP.md).
@@ -123,6 +125,36 @@ trainingsrun.
 | Grootste winst | niet voorspeld | **B.010/B.011, ~14×** — een kist is ongericht, dus 144 i.p.v. 576 acties |
 
 ---
+
+## 🚨 PRIORITEIT 0 — B.003/B.005 leren niet, en we weten waaróp niet
+
+**Wat hij leert is een grove heuristiek die de zoekruimte 20× verkleint.**
+Op elk bordformaat exact ~20× de vloer (F33). Geen memoriseergrens, geen
+zichtprobleem, geen budgetprobleem.
+
+Vijf verklaringen getoetst en verworpen: meer budget (logaritmisch, +0,058
+per verdubbeling) · warm start (koud even goed) · bordgrootte · curriculum-
+vooroordeel · dichter signaal bij 0,05.
+
+**De kern (F34):** B.001–B.003 zijn *intrinsiek binair*. Eén tegel ernaast is
+even waardeloos als de verste hoek. Geen reward-vorm maakt daar een helling
+van, want er is geen tussentoestand.
+
+- [ ] **Loopt:** B.005 met `--transport-bonus 0.4`. Lezen op **entropie**:
+      zakt hij naar 2–3 dan is er een gradiënt; blijft hij boven 5 dan lag het
+      niet aan de schaal. Vergelijkingspunt zonder bonus: 0,0625 / 0,0742 /
+      0,0508, entropie ~5,2 van maximaal 6,36
+- [ ] **Het echte gat:** bij random komt in **88 %** van de werelden geen
+      enkele tegel vooruit. Een hogere bonus verandert niets aan de kans dat
+      de eerste goede zet gezet wordt
+- [ ] **Kandidaat 1 — aansluiting belonen** in plaats van transport. Een belt
+      die grenst aan de keten en de goede kant op wijst geeft signaal bij de
+      **eerste** zet; transport doet dat per definitie niet (een item dat
+      nergens heen kan beweegt niet)
+- [ ] **Kandidaat 2 — leren van de scripted agent** (nabootsen, dan PPO
+      verfijnen). Standaardaanpak bij een beloning die onbereikbaar is tot je
+      hem toevallig raakt. We hebben een perfecte oplosser die we alleen als
+      meetlat gebruiken
 
 ## 🚨 PRIORITEIT 1 — twee dingen vóór de volgende trede
 

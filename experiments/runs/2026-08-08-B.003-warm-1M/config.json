@@ -1,0 +1,239 @@
+{
+  "task": "B.003",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "n_envs": 512,
+  "total_steps": 1000000,
+  "device": "cuda",
+  "git_hash": "19d56a0dde09a236bda2aacc963fae87ccbcc208+dirty",
+  "smoke": false,
+  "env_config": {
+    "n_envs": 512,
+    "height": 12,
+    "width": 12,
+    "belt_period": 8,
+    "inserter_ticks": 18,
+    "drill_ticks": 30,
+    "furnace_ticks": 48,
+    "assembler_ticks": 15,
+    "machine_out_cap": 8,
+    "machine_in_cap": 8,
+    "furnace_recipe": [
+      1,
+      1,
+      2
+    ],
+    "assembler_recipe": [
+      2,
+      2,
+      3
+    ],
+    "seed": 0,
+    "ore_patch": [
+      7,
+      1,
+      2,
+      2
+    ]
+  },
+  "env_params": {
+    "build_steps": 6,
+    "ticks_per_step": 40,
+    "settle_ticks": 600,
+    "first_item_bonus": 5.0,
+    "illegal_penalty": 0.05,
+    "klaar_bonus": 3.0,
+    "palette": {
+      "types": [
+        "belt"
+      ],
+      "build_actions": 576,
+      "n_actions": 2162
+    }
+  },
+  "baselines": {
+    "random": {
+      "frac_nonzero": 0.013916015625,
+      "mean_produced": 0.36572265625
+    },
+    "scripted": {
+      "frac_nonzero": 1.0,
+      "mean_produced": 26.141845703125
+    }
+  },
+  "runs": [
+    {
+      "seed": 0,
+      "config": {
+        "total_steps": 1000000,
+        "num_steps": 0,
+        "lr": 0.00025,
+        "anneal_lr": true,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "update_epochs": 4,
+        "num_minibatches": 4,
+        "clip_coef": 0.2,
+        "ent_coef": 0.01,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "norm_adv": true,
+        "target_kl": 0.0,
+        "channels": [
+          32,
+          64
+        ],
+        "policy_seed": 0
+      },
+      "final_eval": {
+        "sampled": {
+          "frac_nonzero": 0.2646484375,
+          "mean_produced": 6.950439453125
+        },
+        "greedy": {
+          "frac_nonzero": 0.275634765625,
+          "mean_produced": 7.240966796875
+        }
+      },
+      "init": {
+        "pad": "\\\\192.168.0.175\\home\\sim_telemetry_data\\factosim\\checkpoints\\2026-08-07-B.002-klaar-1M\\seed0\\checkpoint.pt",
+        "task": "B.002",
+        "seed": 0
+      },
+      "last_iteration": {
+        "iteration": 325,
+        "global_step": 998400,
+        "mean_reward": 7.550390720367432,
+        "frac_nonzero": 0.244140625,
+        "entropy": 2.7463271617889404,
+        "illegal_rate": 0.3736534570440461,
+        "klaar_rate": 0.021484375,
+        "klaar_beurt": 2.4545454545454546,
+        "policy_loss": -0.0010914772283285856,
+        "value_loss": 22.902603149414062,
+        "approx_kl": 4.01446595788002e-05,
+        "clipfrac": 0.0,
+        "explained_var": 0.663917798924603,
+        "lr": 1.1680000000000024e-06,
+        "early_stop_kl": 0
+      }
+    },
+    {
+      "seed": 1,
+      "config": {
+        "total_steps": 1000000,
+        "num_steps": 0,
+        "lr": 0.00025,
+        "anneal_lr": true,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "update_epochs": 4,
+        "num_minibatches": 4,
+        "clip_coef": 0.2,
+        "ent_coef": 0.01,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "norm_adv": true,
+        "target_kl": 0.0,
+        "channels": [
+          32,
+          64
+        ],
+        "policy_seed": 1
+      },
+      "final_eval": {
+        "sampled": {
+          "frac_nonzero": 0.228515625,
+          "mean_produced": 5.99853515625
+        },
+        "greedy": {
+          "frac_nonzero": 0.228271484375,
+          "mean_produced": 5.991943359375
+        }
+      },
+      "init": {
+        "pad": "\\\\192.168.0.175\\home\\sim_telemetry_data\\factosim\\checkpoints\\2026-08-07-B.002-klaar-1M\\seed1\\checkpoint.pt",
+        "task": "B.002",
+        "seed": 1
+      },
+      "last_iteration": {
+        "iteration": 325,
+        "global_step": 998400,
+        "mean_reward": 6.849511623382568,
+        "frac_nonzero": 0.220703125,
+        "entropy": 3.117372512817383,
+        "illegal_rate": 0.3698015481064955,
+        "klaar_rate": 0.0546875,
+        "klaar_beurt": 3.357142857142857,
+        "policy_loss": -0.0005842155660502613,
+        "value_loss": 20.724050521850586,
+        "approx_kl": 7.3588453233242035e-06,
+        "clipfrac": 0.0,
+        "explained_var": 0.6092896427800762,
+        "lr": 1.1680000000000024e-06,
+        "early_stop_kl": 0
+      }
+    },
+    {
+      "seed": 2,
+      "config": {
+        "total_steps": 1000000,
+        "num_steps": 0,
+        "lr": 0.00025,
+        "anneal_lr": true,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "update_epochs": 4,
+        "num_minibatches": 4,
+        "clip_coef": 0.2,
+        "ent_coef": 0.01,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "norm_adv": true,
+        "target_kl": 0.0,
+        "channels": [
+          32,
+          64
+        ],
+        "policy_seed": 2
+      },
+      "final_eval": {
+        "sampled": {
+          "frac_nonzero": 0.220703125,
+          "mean_produced": 5.79833984375
+        },
+        "greedy": {
+          "frac_nonzero": 0.2119140625,
+          "mean_produced": 5.560791015625
+        }
+      },
+      "init": {
+        "pad": "\\\\192.168.0.175\\home\\sim_telemetry_data\\factosim\\checkpoints\\2026-08-07-B.002-klaar-1M\\seed2\\checkpoint.pt",
+        "task": "B.002",
+        "seed": 2
+      },
+      "last_iteration": {
+        "iteration": 325,
+        "global_step": 998400,
+        "mean_reward": 6.807226657867432,
+        "frac_nonzero": 0.220703125,
+        "entropy": 2.0662665367126465,
+        "illegal_rate": 0.48613877822045143,
+        "klaar_rate": 0.025390625,
+        "klaar_beurt": 2.230769230769231,
+        "policy_loss": -0.0010895555606111884,
+        "value_loss": 26.324867248535156,
+        "approx_kl": 1.7566917449585162e-05,
+        "clipfrac": 0.0,
+        "explained_var": 0.6108511165120858,
+        "lr": 1.1680000000000024e-06,
+        "early_stop_kl": 0
+      }
+    }
+  ],
+  "frac_nonzero_mean": 0.23795572916666666,
+  "frac_nonzero_std": 0.019142175036444213
+}

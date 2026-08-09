@@ -25,7 +25,8 @@ precies waar een off-by-one een agent stil laat falen.
 
 import numpy as np
 from .sim import (FactoSim, Config, N_ENT, N_ITEM, GEAR, PLATE,
-                  EMPTY, BELT, INSERTER, DRILL, FURNACE, ASSEMBLER, CHEST)
+                  EMPTY, BELT, INSERTER, DRILL, FURNACE, ASSEMBLER, CHEST,
+                  PLACEABLE, GROOTTE_H, GROOTTE_W)
 
 # --- de twee families placeable types ------------------------------------
 GERICHT = (DRILL, BELT, INSERTER)            # richting doet ertoe
@@ -49,10 +50,19 @@ NOOP, KLAAR, EERSTE_PLAATSING = 0, 1, 2
 PLACEABLE_V2 = GERICHT + ONGERICHT
 
 
+def _snij(d, lengte):
+    """Bron- en doelplak voor een verschuiving over `d`, zonder wrap-around."""
+    if d >= 0:
+        return slice(0, lengte - d), slice(d, lengte)
+    return slice(-d, lengte), slice(0, lengte + d)
+
+
 class FactoEnv:
     def __init__(self, cfg: Config, build_steps=24, ticks_per_step=40,
                  settle_ticks=600, target_item=PLATE, first_item_bonus=5.0,
-                 illegal_penalty=0.05, palette=None, klaar_bonus=0.0):
+                 illegal_penalty=0.05, palette=None, klaar_bonus=0.0,
+                 transport_bonus=0.0, dode_belt_straf=0.0,
+                 nabij_bonus=0.0, dyn_masker=False, frontier=False):
         self.cfg = cfg
         self.sim = FactoSim(cfg)
         self.build_steps = build_steps
@@ -64,6 +74,32 @@ class FactoEnv:
         # 0 = uit, en dat is de default: elke run van vóór 2026-08-07 is
         # zonder deze bonus gemeten. Zie `_klaar_beloning`.
         self.klaar_bonus = klaar_bonus
+        # Hoeveel juiste zetten de task minimaal vraagt. Een `Task` zet dit
+        # per wereld in zijn prebuild; los gebruikt is één zet de aanname.
+        self.min_zetten = 1
+        # Twee termen die het signaal DICHTER maken. Beide default uit: alle
+        # metingen tot en met F33 zijn zonder gedaan.
+        #
+        # `transport_bonus` beloont vooruitgang -- per tegel dat een item
+        # dichter bij het doel komt. Zonder dit is een half werkende keten
+        # exact even veel waard als een lege plek, en dat is waarom 95% van
+        # de zetten geen enkel signaal geeft (F33).
+        #
+        # `dode_belt_straf` trekt af per geplaatste belt die nooit iets
+        # gedragen heeft. Alleen ALS er geproduceerd is -- anders wordt niets
+        # bouwen de veiligste zet en sterft de exploratie (dezelfde valkuil
+        # als bij de klaar-bonus, F25).
+        self.transport_bonus = transport_bonus
+        self.dode_belt_straf = dode_belt_straf
+        # Beloning naar NABIJHEID: 1,0 op de juiste cel, 0,5 in de ring
+        # eromheen, 0,25 in de ring daarbuiten (Chebyshev). Dit is de enige
+        # term die onderscheid maakt tussen "één tegel ernaast" en "de verste
+        # hoek" -- en dat onderscheid ontbrak volledig (F34).
+        #
+        # **Per doelcel maximaal één keer.** Anders is vier belts náást het
+        # doel (4 x 0,5) meer waard dan één belt erop (1,0), en leert hij
+        # strooien in plaats van raken.
+        self.nabij_bonus = nabij_bonus
 
         self.HW = cfg.height * cfg.width
         self._n_gericht = self.HW * N_GERICHT * 4
@@ -83,6 +119,28 @@ class FactoEnv:
         self.palette = None if palette is None else frozenset(int(e) for e in palette)
         self._mask = None
         self._build_actions = None
+
+        # Twee filters BOVENOP het palette, allebei default uit -- elke meting
+        # tot en met F36 is zonder gedaan.
+        #
+        # `dyn_masker` haalt weg wat `sim.place()` toch zou weigeren: een
+        # bezette cel, een footprint over de rand, een drill naast het erts.
+        # Zonder dit blijft een cel die de agent zojuist vulde even
+        # aantrekkelijk in de logits, en herhaalt een geconvergeerde policy
+        # zijn eigen zet tot het budget op is (gemeten: 34 % van de zetten op
+        # 8x8, illegal_rate 60 % tegen 28 % voor random).
+        #
+        # `frontier` snijdt daar bovenop alles weg dat NERGENS aan raakt. Dat
+        # is geen spelregel -- in Factorio mag je overal bouwen -- maar een
+        # nuttigheidsregel: een losse belt in de verre hoek kan per definitie
+        # niets vervoeren. Geen enkele oplossing verdwijnt, want een werkende
+        # keten is aaneengesloten; alleen de VOLGORDE ligt vast op
+        # "bouw voort aan wat er staat".
+        self.dyn_masker = dyn_masker
+        self.frontier = frontier
+        # (n_actions,) ontleding, één keer -- de hot path indexeert ermee.
+        self._a_place, self._a_y, self._a_x, self._a_ent, _ = self.decode(
+            np.arange(self.n_actions))
 
     # ------------------------------------------------------------------
     def action_mask(self):
@@ -107,6 +165,99 @@ class FactoEnv:
         return self._mask
 
     # ------------------------------------------------------------------
+    def geldige_acties(self):
+        """(N, n_actions) bool -- wat deze wereld op dit moment toestaat.
+
+        Het palette-masker zegt WAT er mag; dit zegt bovendien WAAR. Staat
+        `dyn_masker` uit, dan is dit het palette-masker uitgesmeerd over N en
+        verandert er niets aan het gedrag.
+
+        `niets doen` en `klaar` blijven altijd aan. Zonder die twee zou een
+        volgebouwd bord een lege verdeling opleveren, en dan trekt
+        `Categorical` uit niets -- NaN, en de training stopt zonder dat er
+        iets in de log staat.
+        """
+        basis = self.action_mask()
+        if not self.dyn_masker:
+            return np.broadcast_to(basis, (self.sim.N, self.n_actions))
+
+        kan = self._plaatsbaar()                       # (N, N_ENT, H, W)
+        uit = kan[:, self._a_ent, self._a_y, self._a_x]
+        uit &= basis                                   # palette blijft leidend
+        uit[:, NOOP] = True
+        uit[:, KLAAR] = True
+        return uit
+
+    # ------------------------------------------------------------------
+    def _plaatsbaar(self):
+        """(N, N_ENT, H, W): mag hier een entiteit van dat type geankerd?
+
+        Exact de drie voorwaarden uit `sim.place()` -- footprint op het bord,
+        footprint leeg, en voor een drill minstens één hoek op erts. Loopt
+        over de zes types en over de footprint (hooguit 3x3), nooit over N.
+
+        Wijkt dit af van `place()`, dan zou het masker zetten doorlaten die
+        alsnog afketsen, of zetten wegnemen die eigenlijk mogen. Daar is een
+        test voor: `test_masker_komt_overeen_met_place`.
+        """
+        s = self.sim
+        bezet = s.ent != EMPTY
+        uit = np.zeros((s.N, N_ENT, s.H, s.W), bool)
+
+        for e in PLACEABLE:
+            h, w = int(GROOTTE_H[e]), int(GROOTTE_W[e])
+            ok = np.ones((s.N, s.H, s.W), bool)
+            # 1. past de footprint binnen het bord? Ankers te dicht bij de
+            #    onder- of rechterrand vallen af.
+            if h > 1:
+                ok[:, s.H - h + 1:, :] = False
+            if w > 1:
+                ok[:, :, s.W - w + 1:] = False
+            # 2. is elke tegel van de footprint leeg? `bezet` verschoven over
+            #    (dy,dx) legt de footprint op het anker.
+            for dy in range(h):
+                for dx in range(w):
+                    if dy == 0 and dx == 0:
+                        ok &= ~bezet
+                        continue
+                    deel = np.zeros_like(ok)
+                    deel[:, :s.H - dy, :s.W - dx] = bezet[:, dy:, dx:]
+                    ok &= ~deel
+            # 3. drill: minstens één van de vier hoektegels op erts
+            if e == DRILL:
+                hoek = np.zeros_like(ok)
+                for dy in (0, h - 1):
+                    for dx in (0, w - 1):
+                        deel = np.zeros_like(ok)
+                        deel[:, :s.H - dy, :s.W - dx] = s.ore[:, dy:, dx:]
+                        hoek |= deel
+                ok &= hoek
+            uit[:, e] = ok
+
+        if self.frontier:
+            uit &= self._frontier()[:, None]
+        return uit
+
+    # ------------------------------------------------------------------
+    def _frontier(self):
+        """(N,H,W): lege cellen die aan iets grenzen (4-buurschap).
+
+        Voor een 1x1-entiteit is dit exact "raakt aan wat er staat". Voor een
+        multi-tile entiteit toetsen we alleen de ANKERCEL en niet de hele
+        footprint -- een drill kan dus nog steeds met zijn rechterhelft in het
+        niets hangen. Dat is bewust ruim: het masker mag nooit een zet
+        wegnemen die de sim wel zou accepteren en die een oplossing kan zijn.
+        """
+        s = self.sim
+        bezet = s.ent != EMPTY
+        b = np.zeros_like(bezet)
+        b[:, 1:, :] |= bezet[:, :-1, :]
+        b[:, :-1, :] |= bezet[:, 1:, :]
+        b[:, :, 1:] |= bezet[:, :, :-1]
+        b[:, :, :-1] |= bezet[:, :, 1:]
+        return b & ~bezet
+
+    # ------------------------------------------------------------------
     def build_actions(self):
         """De toegestane plaatsingen als index-array -- waar random uit trekt.
 
@@ -127,6 +278,9 @@ class FactoEnv:
         self._scored = np.zeros(self.sim.N, bool)
         self._klaar = np.zeros(self.sim.N, bool)
         self._klaar_beurt = np.zeros(self.sim.N, np.int64)   # 0 = nooit gezegd
+        self._vorig_transport = np.zeros(self.sim.N, np.float32)
+        self._gedragen = np.zeros_like(self.sim.item, bool)
+        self._eigen = np.zeros_like(self.sim.item, bool)   # wat de agent zette
         return self.observe()
 
     # ------------------------------------------------------------------
@@ -255,8 +409,14 @@ class FactoEnv:
         if len(ids):
             ok = s.place(ids, y[ids], x[ids], ent[ids], d[ids])
             illegal[ids[~ok]] = True
+            # Alleen wat de AGENT plaatste telt mee voor de straf; de
+            # voorgebouwde keten is niet zijn verantwoordelijkheid.
+            gelukt = ids[ok]
+            if len(gelukt):
+                self._eigen[gelukt, y[gelukt], x[gelukt]] = True
 
         s.step(self.ticks_per_step)
+        self._gedragen |= s.item > 0
         self.t += 1
         done = self.t >= self.build_steps
         if done:
@@ -269,8 +429,18 @@ class FactoEnv:
         reward[first] += self.first_item_bonus
         self._scored |= first
         reward -= illegal * self.illegal_penalty
+        if self.transport_bonus:
+            # Verschil sinds de vorige stap, zodat het per beurt uitbetaalt en
+            # niet als één klap aan het eind.
+            winst = s.transport - self._vorig_transport
+            self._vorig_transport = s.transport.copy()
+            reward += (self.transport_bonus * winst).astype(np.float32)
         if done:
+            s.step(0)
+            self._gedragen |= s.item > 0
             reward += self._klaar_beloning(cur)
+            reward -= self._dode_belt_boete(cur)
+            reward += self._nabijheid_beloning()
 
         obs = self.observe()
         dones = np.full(s.N, done)
@@ -306,10 +476,85 @@ class FactoEnv:
         """
         if not self.klaar_bonus:
             return 0.0
+        # Genormaliseerd op wat de task MINIMAAL vraagt, niet op beurt 1.
+        # Anders krijgt een task met twee juiste zetten structureel minder
+        # bonus dan een met één -- op B.004 was het maximum 1,8 tegen 2,4 op
+        # B.001 -- en bij vijf zetten is er niets meer te verdienen. De
+        # prikkel hoort te zijn "stop zodra je klaar bent", niet "stop vroeg
+        # in absolute zin".
+        vroegst = self.min_zetten + 1          # één beurt ná de laatste zet
+        speling = self.build_steps - vroegst
+        over = self.build_steps - self._klaar_beurt
+        factor = np.where(speling > 0, over / np.maximum(speling, 1), 1.0)
+        # Boven 1 kan alleen door TE VROEG te stoppen, en dat is fout: dan is
+        # de keten niet af. `[geproduceerd]` vangt dat al af -- deze clip is
+        # de tweede grendel, zodat een halve keten die toevallig produceert
+        # er ook niet extra voor beloond wordt.
+        factor = np.clip(factor, 0.0, 1.0)
         zei_het = self._klaar_beurt > 0
-        over = (self.build_steps - self._klaar_beurt)
-        factor = np.where(zei_het, over / max(1, self.build_steps - 1), 0.0)
-        return (self.klaar_bonus * factor * (geproduceerd > 0)).astype(np.float32)
+        return (self.klaar_bonus * np.where(zei_het, factor, 0.0)
+                * (geproduceerd > 0)).astype(np.float32)
+
+    # ------------------------------------------------------------------
+    def _nabijheid_beloning(self):
+        """Hoe dicht zat hij bij de cellen die hij had moeten vullen?
+
+        Per **ontbrekende doelcel** de beste match onder alles wat de agent
+        geplaatst heeft: 1,0 als er iets op staat, 0,5 in de ring eromheen,
+        0,25 in de ring daarbuiten. Per doelcel maar één keer, dus strooien
+        rond het doel levert niets extra op.
+
+        Dit verklapt een deel van het antwoord, en dat is bewust: zonder deze
+        term is elke fout even fout, en dan valt er niets te leren (F34).
+        Evalueer een policy die hiermee getraind is **zonder** deze term --
+        anders meet je of hij de hint volgt, niet of hij de taak kan.
+        """
+        if not self.nabij_bonus or not getattr(self, "doelplan", False):
+            return 0.0
+        s = self.sim
+        n = np.arange(s.N)[:, None]
+        staat = s.ent[n, self.doel_y, self.doel_x]
+        ontbreekt = (staat != self.doel_ent) & self.doel_geldig
+
+        # De ringen als maskers, via verschuiving in plaats van een loop over
+        # N: `ring1` is alles binnen Chebyshev-afstand 1 van iets dat de agent
+        # plaatste, `ring2` binnen 2. Vijfentwintig array-operaties over alle
+        # werelden tegelijk -- geen enkele Python-loop over de N-dimensie.
+        eigen = self._eigen
+        ring1 = np.zeros_like(eigen)
+        ring2 = np.zeros_like(eigen)
+        for dy in range(-2, 3):
+            for dx in range(-2, 3):
+                g = np.zeros_like(eigen)
+                ys, yd = _snij(dy, s.H)
+                xs, xd = _snij(dx, s.W)
+                g[:, yd, xd] = eigen[:, ys, xs]
+                ring2 |= g
+                if abs(dy) <= 1 and abs(dx) <= 1:
+                    ring1 |= g
+
+        vlak = np.where(eigen, 1.0, np.where(ring1, 0.5,
+                                             np.where(ring2, 0.25, 0.0)))
+        score = vlak[n, self.doel_y, self.doel_x]
+        return (self.nabij_bonus * (score * ontbreekt).sum(axis=1)).astype(np.float32)
+
+    # ------------------------------------------------------------------
+    def _dode_belt_boete(self, geproduceerd):
+        """Straf per zelf geplaatste belt die nooit een item gedragen heeft.
+
+        **Alleen als er geproduceerd is.** Zonder die voorwaarde is niets
+        bouwen de veiligste zet: op B.003 kost gokken dan ~0,7 terwijl het
+        gemiddeld ~0,43 oplevert, en dan leert de agent stil te zitten. Dat is
+        exact de valkuil die de klaar-bonus bijna om zeep hielp (F25).
+
+        Een belt die de verkeerde kant op wijst valt hier vanzelf onder: die
+        krijgt nooit iets te dragen.
+        """
+        if not self.dode_belt_straf:
+            return 0.0
+        dood = self._eigen & (self.sim.ent == BELT) & ~self._gedragen
+        return (self.dode_belt_straf * dood.sum(axis=(1, 2))
+                * (geproduceerd > 0)).astype(np.float32)
 
     # ------------------------------------------------------------------
     def random_actions(self, rng, place_prob=0.9):
@@ -323,6 +568,21 @@ class FactoEnv:
         grotere ruimte gokt -- twee getallen die niets met elkaar te maken
         hebben.
         """
+        if self.dyn_masker:
+            # Door hetzelfde filter als de policy. Deed hij dat niet, dan zou
+            # elke winst van het masker als "de agent leert" gelezen worden
+            # terwijl de vloer even hard meestijgt.
+            geldig = self.geldige_acties().copy()
+            geldig[:, NOOP] = geldig[:, KLAAR] = False
+            # Gewogen trekking zonder Python-loop over N: één uniform getal
+            # per wereld, en dan de k-de geldige actie daarvan opzoeken.
+            n_geldig = geldig.sum(axis=1)
+            veilig = np.maximum(n_geldig, 1)
+            k = (rng.random(self.sim.N) * veilig).astype(np.int64)
+            a = (geldig.cumsum(axis=1) > k[:, None]).argmax(axis=1)
+            a[n_geldig == 0] = NOOP        # niets meer te bouwen
+            a[rng.random(self.sim.N) > place_prob] = NOOP
+            return a
         keuze = self.build_actions()
         a = keuze[rng.integers(0, len(keuze), size=self.sim.N)]
         a[rng.random(self.sim.N) > place_prob] = NOOP

@@ -7,6 +7,72 @@ Werklog per dag. Nieuwste bovenaan.
 
 ---
 
+## 2026-08-08 — Sessie 9: vijf verklaringen getoetst, vijf keer nul
+
+### Wat er gebouwd is
+- **Ladder ingekort** (DEC-22): B.005 t/m B.013 weg, het oude B.014 werd
+  B.004. Ze waren gebouwd vóór er één van getraind was; de ladder groeit
+  voortaan taak voor taak
+- **De furnace is een burner** (DEC-23): `COAL` als vijfde item, `fuel` in
+  ticks, `chest_bron` — een kist die levert in plaats van verzamelt. 667 ticks
+  per coal, 13 platen per coal, allebei uit de wiki (F32). **F1 blijft 24
+  platen**, gemeten
+- **B.004** = de plaatketen: alles staat er behalve twee inserters. Vloer
+  0,010 %, plafond 1,000
+- **Klaar-bonus genormaliseerd** op `min_zetten` (DEC-24): optimaal stoppen
+  geeft altijd de volle bonus, of dat nu in beurt 2 is of beurt 3. Te vroeg
+  stoppen is dubbel afgevangen
+- **Gereedschap**: `--resume` (optimizer + step-teller reizen mee),
+  `--grid`, `--transport-bonus`, `--dode-belt-straf`, en migratie v3→v4 die
+  ook Adam's momenten meeneemt
+
+### Meetresultaten — B.003 loopt vast, en we weten nu waaróp niet
+
+**F31, F33, F34.** Vijf verklaringen getoetst:
+
+| Hypothese | Uitkomst |
+|---|---|
+| Te weinig budget | **logaritmisch**: +0,058 per verdubbeling (1M → 2M → 4M). 8 miljard steps nodig voor 1,0 |
+| Warm start helpt | **koud is even goed** (0,268 tegen 0,238). De ketting draagt niet — dit raakt SC2 |
+| Bereik/schaal van het netwerk | **overal exact ~20× de vloer** (8×8: 18,7× · 10×10: 20,2× · 12×12: 20,0×). Geen knik, dus geen memoriseergrens en geen zichtprobleem |
+| Curriculum-vooroordeel ("rij 7") | **geen verschil** per rij |
+| Dichter beloningssignaal | **geen verschil** op B.005 (0,06 tegen vloer 0,038) |
+
+**Wat hij leert is een grove heuristiek die de zoekruimte 20× verkleint**, en
+verder niets. Dat 8×8 er goed uitziet (0,835) komt doordat 20× een hoge vloer
+daar bijna 1,0 is — niet doordat hij het begrepen heeft.
+
+**F34 is het scherpste inzicht:** op B.001–B.003 is *"één tegel ernaast"*
+precies even waardeloos als *"de verste hoek"* (0,24 tegen 0,27, juist 37,90).
+Die taken zijn **intrinsiek binair** — er is geen tussentoestand om te
+belonen, dus geen reward-vorm maakt er een helling van. Dat verklaart achteraf
+waarom niets hielp.
+
+### Blockers / issues
+- **De transport-bonus stond veel te laag.** Koens meting: bij random is de
+  winst 0,59 tegel per episode, dus bij 0,05 een bonus van **0,03** tegen een
+  `first_item_bonus` van 5,0 — zes tienden van een procent. Mijn schaal was
+  gebaseerd op de scripted keten (137 tegels), niet op wat een leerling haalt
+- **Loopt nu:** B.005 met `--transport-bonus 0.4`, 1M, 3 seeds.
+  Vergelijkingspunt: 0,0625 / 0,0742 / 0,0508 zonder bonus
+- **Entropie is de betrouwbaarste metriek**, niet `frac_nonzero` (Koen). Op
+  B.001–B.003 zakte die naar 2,4–3,1 zodra er iets te leren viel; op B.005
+  zonder werkende beloning bleef hij op 5,2 van maximaal 6,36
+- **Het echte gat:** bij random komt in **88 % van de werelden geen enkele
+  tegel vooruit**. Een hogere bonus maakt de beloning ná de eerste goede zet
+  groter, maar verandert niets aan de kans dat je hem zet
+
+### Next steps
+- [ ] Uitkomst van `--transport-bonus 0.4` lezen op **entropie**
+- [ ] Werkt dat niet: **aansluiting belonen** in plaats van transport — een
+      belt die grenst aan de keten en de goede kant op wijst geeft signaal bij
+      de eerste zet, wat transport per definitie niet doet
+- [ ] Of **van de scripted agent leren** (nabootsen, dan PPO). We hebben een
+      perfecte oplosser die we alleen als meetlat gebruiken
+- [ ] `torch.use_deterministic_algorithms` staat nog steeds open (F26)
+
+---
+
 ## 2026-08-07 — Sessie 8: eerste echte training, en de ladder ingekort
 
 ### Work completed
@@ -131,10 +197,26 @@ bonus vanaf B.001, zoals Koen voorstelde.
   waarden, één positie = 0,2. Dat verklaart F26 achteraf — die "ruis" was
   5-van-5 tegen 3-van-5. `scripts/b002_per_gat.py` rapporteert nu per positie
 
+### Gereedschap dat er nog bij kwam
+
+- **`--resume`** — een verkennende run is geen weggegooid werk meer:
+  gewichten, **optimizer-state** en step-teller reizen mee, en de
+  lr-annealing loopt door. `--total-steps` is bij een vervolg het totaal, want
+  `anneal_lr` schaalt erop; zonder die afspraak springt de lr bij elke
+  voortzetting terug omhoog. Twee tests bewaken dat
+- **`scripts/b002_per_gat.py`** — B.002 per gatpositie in plaats van als
+  gemiddelde, plus de klaar-kolom ernaast
+- **`.gitignore` rechtgezet:** `experiments/runs/` stond erin met als reden
+  "groot", maar sinds de gewichten op de share staan is een runmap 244 kB
+  tekst. Daardoor stond geen enkele run ergens anders dan op deze schijf —
+  precies wat Q12 heette op te lossen
+
 ### Next steps
 - [ ] **`torch.use_deterministic_algorithms(True)`** en meten wat het kost.
       Zolang dit uitstaat is een verschil kleiner dan twee posities niet toe
-      te schrijven
+      te schrijven. **Urgenter bij B.003**: daar is `frac_nonzero` een echte
+      continue fractie (10 603 werelden) en valt ruis niet meer weg te
+      verklaren als korreligheid
 - [ ] **DEC voor de klaar-bonus** als standaard (voorstel ligt er, F27/F30)
 - [ ] Traces zijn vernieuwd; Koen kan de nieuwe tasks nakijken (thema C)
 - [ ] B.003 — 10 603 werelden, de eerste task waar memoriseren niet kan

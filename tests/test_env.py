@@ -141,7 +141,7 @@ def test_obs_vorm_en_kanaalaantal():
     assert obs.dtype == np.float32
     # +2 t.o.v. v1: beurtnummer (N16) en uitvoertegel
     assert env.n_channels == N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 2
-    assert env.n_channels == 19
+    assert env.n_channels == 20
 
 
 def test_obs_bevat_het_beurtnummer():
@@ -299,6 +299,19 @@ def _task(naam, n=256, seed=0):
                               ore_patch=ORE_PATCH, seed=seed))
 
 
+def _bouw(n=256, seed=0, **opties):
+    """Een task rechtstreeks uit `_task_factory`, zonder naam in de ladder.
+
+    De mechaniek van `_task_factory` -- variabele opzet, alles-weglaten, een
+    tweede type erbij -- blijft nodig voor tasks die nog geschreven moeten
+    worden (DEC-22). Deze tests hingen tot 2026-08-08 aan B.005/B.008/B.012;
+    toen die uit de ladder gingen zou het gedrag ongetest achterblijven.
+    """
+    from factosim.tasks import _task_factory
+    return _task_factory(**opties)(Config(n_envs=n, height=12, width=12,
+                                          ore_patch=ORE_PATCH, seed=seed))
+
+
 def _ontbreekt(env):
     """Per wereld: hoeveel cellen van het doelplan er nog niet staan."""
     n = np.arange(env.sim.N)[:, None]
@@ -329,7 +342,7 @@ def test_keten_met_vaste_rijen_is_de_oude_layout():
     assert np.array_equal(nieuw.dirn[0], oud.dirn[0])
 
 
-@pytest.mark.parametrize("naam", [f"B.{i:03d}" for i in range(3, 14)])
+@pytest.mark.parametrize("naam", [n for n in TASKS if n >= "B.003"])
 def test_elke_trede_is_oplosbaar_door_de_scripted_referentie(naam):
     """Zonder plafond bestaat een task niet: haalt de referentie hem niet,
     dan meet een training iets onmogelijks en zie je dat pas achteraf."""
@@ -345,7 +358,7 @@ def test_elke_trede_is_oplosbaar_door_de_scripted_referentie(naam):
         f"{env.sim.N} werelden produceert niets")
 
 
-@pytest.mark.parametrize("naam", [f"B.{i:03d}" for i in range(3, 14)])
+@pytest.mark.parametrize("naam", [n for n in TASKS if n >= "B.003"])
 def test_elke_trede_past_binnen_zijn_beurtenbudget(naam):
     """Meer ontbrekende cellen dan beurten = onhaalbaar, hoe goed de agent
     ook wordt. Bij variabele ketenlengte is dat niet uit het hoofd na te
@@ -355,10 +368,10 @@ def test_elke_trede_past_binnen_zijn_beurtenbudget(naam):
     assert _ontbreekt(env).max() <= env.build_steps
 
 
-def test_b005_heeft_geen_vast_aantal_belts():
+def test_alle_belts_weg_geeft_geen_vast_aantal():
     """Koens punt: met een bocht erin kan de keten langer of korter zijn dan
     de zes van de vaste opzet."""
-    env = _task("B.005", n=512)
+    env = _bouw(n=512, weglaten={BELT}, aantal="alle", variabel=True, budget=24)
     env.reset()
     mist = _ontbreekt(env)
     assert mist.min() != mist.max()
@@ -372,10 +385,10 @@ def test_b005_heeft_geen_vast_aantal_belts():
     assert (mist >= recht.min()).all(), "een bocht kan de keten niet korter maken"
 
 
-def test_b008_laat_het_ertsveld_meeverspringen():
+def test_variabel_erts_laat_het_ertsveld_meeverspringen():
     """Een drill-task met een vast ertsveld heeft één legale plek en leert
     dus weer een coördinaat -- precies wat F11 afstrafte."""
-    env = _task("B.008", n=512)
+    env = _bouw(n=512, weglaten={DRILL}, variabel="erts", budget=6)
     env.reset()
     assert len(np.unique(env.rij_drill)) > 1
     assert len(np.unique(env.kol_erts)) > 1, "sinds DEC-20 verspringt ook de kolom"
@@ -384,7 +397,7 @@ def test_b008_laat_het_ertsveld_meeverspringen():
     assert env.sim.ore[rij, env.rij_drill, env.kol_erts].all()
 
 
-def test_b008_de_keten_beweegt_mee_met_het_ertsveld():
+def test_variabel_erts_laat_de_keten_meebewegen():
     """Koens punt (2026-08-06): verspringt het ertsveld, dan moet de hele
     voorgebouwde belt-structuur mee — anders komt het erts nergens aan.
 
@@ -392,7 +405,7 @@ def test_b008_de_keten_beweegt_mee_met_het_ertsveld():
     de startposities zijn niet in elke wereld even lang, want een ertsrij
     verder van de kist vraagt een verticaal stuk belt dat er anders niet is.
     """
-    env = _task("B.008", n=512)
+    env = _bouw(n=512, weglaten={DRILL}, variabel="erts", budget=6)
     env.reset()
 
     belts = (env.sim.ent == BELT).sum(axis=(1, 2))
@@ -408,17 +421,18 @@ def test_b008_de_keten_beweegt_mee_met_het_ertsveld():
     assert env.sim.ore[rij, env.rij_drill, env.kol_erts].all()
 
 
-def test_b008_houdt_de_kist_op_zijn_plek():
-    """B.008 verandert één ding t.o.v. de tasks ervoor: het ertsveld. Zou de
-    kist meebewegen, dan zijn het er twee en is een mislukking niet meer toe
-    te wijzen."""
-    env = _task("B.008", n=256)
+def test_variabel_erts_houdt_de_kist_op_zijn_plek():
+    """`variabel="erts"` verandert één ding: het ertsveld. Zou de kist
+    meebewegen, dan zijn het er twee en is een mislukking niet meer toe te
+    wijzen."""
+    env = _bouw(n=256, weglaten={DRILL}, variabel="erts", budget=6)
     env.reset()
     assert len(np.unique(env.rij_kist)) == 1
 
 
-def test_b012_laat_zowel_een_belt_als_de_inserter_weg():
-    env = _task("B.012", n=256)
+def test_extra_laat_zowel_een_belt_als_de_inserter_weg():
+    """`extra=` haalt een tweede type volledig weg bovenop `weglaten`."""
+    env = _bouw(n=256, weglaten={BELT}, extra={INSERTER}, budget=8)
     env.reset()
     n = np.arange(env.sim.N)[:, None]
     staat = env.sim.ent[n, env.doel_y, env.doel_x]
@@ -506,84 +520,6 @@ def test_t1_is_oplosbaar_op_elke_gatpositie(gap):
     assert (info["produced"] > 0).all()
 
 
-# ------------------------------------------------- B.014: belt of inserter?
-
-def _b014(n=512):
-    env = TASKS["B.014"](Config(n_envs=n, height=12, width=12,
-                                ore_patch=ORE_PATCH, seed=0))
-    env.reset()
-    return env
-
-
-def test_b014_geeft_belt_en_inserter_in_het_palette():
-    """Zonder allebei is er niets te kiezen en meet de task niets."""
-    assert _b014(n=4).palette == frozenset({BELT, INSERTER})
-
-
-def test_b014_alle_drie_de_gatsoorten_komen_voor():
-    """De uitkomst wordt per soort uitgesplitst; ontbreekt er een, dan is de
-    helft van de meting stil weg."""
-    env = _b014()
-    aantallen = np.bincount(env.gat_soort, minlength=3)
-    assert (aantallen > 100).all(), f"scheve verdeling: {aantallen}"
-
-
-def test_b014_het_gat_ligt_waar_de_soort_zegt():
-    """De administratie moet kloppen met het bord, anders splitst de meting
-    straks op een label dat nergens naar verwijst."""
-    from factosim.tasks import (DRILL_W, GAT_BOCHT, GAT_KIST, GAT_RECHT)
-    env = _b014()
-    n = np.arange(env.sim.N)
-    kol_bocht = env.kol_erts + DRILL_W
-
-    # de bocht: de cel op de kistrij, op de kolom waar de drill heen duwt
-    b = env.gat_soort == GAT_BOCHT
-    assert (env.sim.ent[n[b], env.rij_kist[b], kol_bocht[b]] == 0).all()
-
-    # naast de kist: de inserterpositie, één links van de kist
-    k = env.gat_soort == GAT_KIST
-    assert (env.sim.ent[n[k], env.rij_kist[k], env.kol_kist[k] - 1] == 0).all()
-
-    # recht stuk: dan staan bocht én inserter er juist wél
-    r = env.gat_soort == GAT_RECHT
-    assert (env.sim.ent[n[r], env.rij_kist[r], kol_bocht[r]] == BELT).all()
-    assert (env.sim.ent[n[r], env.rij_kist[r], env.kol_kist[r] - 1] == INSERTER).all()
-
-
-def test_b014_er_ontbreekt_precies_een_stuk():
-    env = _b014()
-    n = np.arange(env.sim.N)[:, None]
-    staat = env.sim.ent[n, env.doel_y, env.doel_x]
-    todo = ((staat != env.doel_ent) & env.doel_geldig).sum(axis=1)
-    assert (todo == 1).all(), f"aantal ontbrekende stukken: {np.unique(todo)}"
-
-
-@pytest.mark.parametrize("soort,fout_stuk", [("bocht", INSERTER),
-                                             ("kist", BELT)])
-def test_b014_het_verkeerde_stuk_levert_niets_op(soort, fout_stuk):
-    """**De aanname waar deze task op rust** (gemeten 2026-08-07): een
-    inserter kan geen hoek om -- hij verplaatst 180 graden -- en een belt kan
-    geen kist vullen. Klopt dit niet meer, dan is B.014 zinloos in plaats van
-    moeilijk, en dat wil je weten vóór een trainingsrun en niet erna."""
-    from factosim.tasks import DRILL_W, GAT_BOCHT, GAT_KIST
-    env = _b014()
-    n = np.arange(env.sim.N)
-    doel = GAT_BOCHT if soort == "bocht" else GAT_KIST
-    kies = env.gat_soort == doel
-    kol = (env.kol_erts + DRILL_W) if soort == "bocht" else env.kol_kist - 1
-
-    acties = np.zeros(env.sim.N, np.int64)
-    acties[kies] = env.encode(env.rij_kist[kies], kol[kies],
-                              np.full(kies.sum(), fout_stuk), 1)
-    _, _, _, info = env.step(acties)
-    assert not info["illegal"][kies].any(), "de plaatsing zelf hoort legaal te zijn"
-    for _ in range(env.build_steps - 1):
-        _, _, _, info = env.step(np.zeros(env.sim.N, np.int64))
-    assert not (info["produced"][kies] > 0).any(), (
-        f"een {fout_stuk} op de {soort}-positie levert erts op; "
-        f"dan onderscheidt B.014 de twee stukken niet")
-
-
 # ------------------------------------------------------- de klaar-bonus
 
 def _klaar_env(bonus, gap=B001_GAT, n=2):
@@ -625,10 +561,12 @@ def test_klaar_bonus_is_hoger_naarmate_hij_vroeger_stopt():
     nooit, _ = _speel(_klaar_env(3.0), klaar_in_beurt=None)
     assert (vroeg > laat).all() and (laat > nooit).all()
 
-    # de exacte uitbetaling: bonus * (build_steps - beurt) / (build_steps - 1)
+    # De uitbetaling is genormaliseerd op wat de task minimaal vraagt: op
+    # B.001 is dat één zet, dus klaar in beurt 2 is optimaal en levert de
+    # VOLLE bonus. Zonder die normalisatie zou een task met twee juiste
+    # zetten structureel minder kunnen verdienen (DEC-24).
     env = _klaar_env(3.0)
-    assert np.allclose(vroeg - nooit, 3.0 * (env.build_steps - 2)
-                       / (env.build_steps - 1), atol=1e-4)
+    assert np.allclose(vroeg - nooit, 3.0, atol=1e-4), "optimaal = volle bonus"
 
 
 def test_klaar_in_de_laatste_beurt_levert_niets_op():
@@ -679,3 +617,131 @@ def test_na_klaar_kan_hij_niets_meer_fout_doen():
     _, r, _, info = env.step(np.full(4, illegaal))
     assert not info["illegal"].any(), "na klaar hoort een zet genegeerd te worden"
     assert not info["mocht_plaatsen"].any(), "en die wereld telt niet meer mee"
+
+
+# ------------------------------------------- B.004: de plaatketen op coal
+
+def _b004(n=256):
+    env = TASKS["B.004"](Config(n_envs=n, height=12, width=12,
+                                ore_patch=ORE_PATCH, seed=0))
+    env.reset()
+    return env
+
+
+def test_b004_geeft_alleen_inserters_in_het_palette():
+    """Alles staat er behalve de twee inserters; er valt niets anders te
+    kiezen dan waar en welke kant op."""
+    assert _b004(n=4).palette == frozenset({INSERTER})
+
+
+def test_b004_laat_precies_twee_inserters_weg():
+    env = _b004()
+    n = np.arange(env.sim.N)[:, None]
+    staat = env.sim.ent[n, env.doel_y, env.doel_x]
+    weg = (staat != env.doel_ent) & env.doel_geldig
+    assert (weg.sum(axis=1) == 2).all(), f"aantallen: {np.unique(weg.sum(axis=1))}"
+    assert (env.doel_ent[weg] == INSERTER).all(), "alleen inserters ontbreken"
+
+
+def test_b004_heeft_een_coal_bron_die_niet_leegraakt():
+    """**De aanname waar de task op rust.** Zonder brandstof staat de furnace
+    stil en is de task onoplosbaar; met een gewone kist raakt hij leeg en valt
+    hij halverwege stil. Beide zouden lijken op 'de agent leert het niet'."""
+    from factosim.sim import COAL
+    env = _b004()
+    assert (env.sim.chest_bron == COAL).sum(axis=(1, 2)).min() == 1, (
+        "elke wereld hoort precies één coal-bron te hebben")
+
+
+def test_b004_valt_stil_zonder_brandstof():
+    """Tegenproef: haal de bron weg en de scripted oplossing levert niets."""
+    from factosim.agents import ScriptedAgent
+    env = _b004(n=64)
+    env.sim.chest_bron[:] = 0            # bron leeghalen ná de prebuild
+    obs = env.observe()
+    agent = ScriptedAgent(env)
+    for _ in range(env.build_steps):
+        obs, _, _, info = env.step(agent.act(obs))
+    assert not (info["produced"] > 0).any(), "hij smelt zonder coal"
+
+
+def test_b004_gebruikt_beide_uitgangen():
+    """De platen verlaten de furnace naar oost of naar noord. Zonder die
+    variatie staat de tweede inserter altijd dezelfde kant op en leert de
+    agent een draaiing in plaats van een aansluiting."""
+    env = _b004()
+    soorten = np.unique(env.uitgang)
+    assert len(soorten) == 2, f"maar één uitgang in gebruik: {soorten}"
+    for s in soorten:
+        assert (env.uitgang == s).sum() > 20, "sterk scheve verdeling"
+
+
+def test_b004_de_scripted_oplossing_produceert_platen():
+    """Plafond-check: is de task überhaupt oplosbaar, en met welk item?"""
+    from factosim.agents import ScriptedAgent
+    from factosim.sim import PLATE
+    env = _b004(n=64)
+    assert env.target == PLATE, "B.004 mikt op platen, niet op erts"
+    obs = env.observe()
+    agent = ScriptedAgent(env)
+    for _ in range(env.build_steps):
+        obs, _, _, info = env.step(agent.act(obs))
+    assert (info["produced"] > 0).all(), (
+        f"{(info['produced'] == 0).sum()} van de {env.sim.N} werelden faalt")
+
+
+def test_klaar_bonus_is_genormaliseerd_op_het_aantal_zetten():
+    """**De reden dat `min_zetten` bestaat.** B.004 vraagt twee zetten, dus
+    de vroegst mogelijke `klaar` is beurt 3 -- niet beurt 2. Met een noemer
+    die op beurt 1 ijkt zou die task maximaal 1,8 kunnen verdienen tegen 2,4
+    op B.001, en bij vijf zetten helemaal niets. De prikkel hoort te zijn
+    "stop zodra je klaar bent", niet "stop vroeg in absolute zin"."""
+    from factosim.agents import ScriptedAgent
+    env = TASKS["B.004"](Config(n_envs=64, height=12, width=12,
+                                ore_patch=ORE_PATCH, seed=0), klaar_bonus=3.0)
+    obs = env.reset()
+    assert (env.min_zetten == 2).all(), "B.004 hoort twee zetten te vragen"
+
+    # scripted bouwt in beurt 1 en 2, wij zeggen klaar in beurt 3
+    agent = ScriptedAgent(env)
+    beloning = np.zeros(env.sim.N, np.float32)
+    for beurt in range(1, env.build_steps + 1):
+        a = agent.act(obs) if beurt <= 2 else np.full(env.sim.N, KLAAR)
+        obs, r, _, info = env.step(a)
+        beloning += r
+    assert (info["klaar_beurt"] == 3).all()
+    assert (info["produced"] > 0).all(), "de keten hoort te draaien"
+
+    # zelfde run maar zonder klaar zeggen: het verschil is de volle bonus
+    env2 = TASKS["B.004"](Config(n_envs=64, height=12, width=12,
+                                 ore_patch=ORE_PATCH, seed=0), klaar_bonus=3.0)
+    obs = env2.reset()
+    agent2 = ScriptedAgent(env2)
+    zonder = np.zeros(env2.sim.N, np.float32)
+    for beurt in range(1, env2.build_steps + 1):
+        a = agent2.act(obs) if beurt <= 2 else np.zeros(env2.sim.N, np.int64)
+        obs, r, _, _ = env2.step(a)
+        zonder += r
+    assert np.allclose(beloning - zonder, 3.0, atol=1e-3), (
+        f"optimaal stoppen levert {(beloning - zonder).mean():.2f} in plaats "
+        f"van de volle 3,0")
+
+
+def test_te_vroeg_klaar_levert_niets_op():
+    """Te vroeg stoppen is fout, niet zuinig: de keten is dan niet af. De
+    clip op 1,0 zorgt dat een halve keten er ook niet extra voor beloond
+    wordt als hij toevallig toch iets produceert."""
+    from factosim.agents import ScriptedAgent
+    env = TASKS["B.004"](Config(n_envs=64, height=12, width=12,
+                                ore_patch=ORE_PATCH, seed=0), klaar_bonus=3.0)
+    obs = env.reset()
+    agent = ScriptedAgent(env)
+    beloning = np.zeros(env.sim.N, np.float32)
+    for beurt in range(1, env.build_steps + 1):
+        # één inserter plaatsen en dan meteen klaar zeggen
+        a = agent.act(obs) if beurt == 1 else np.full(env.sim.N, KLAAR)
+        obs, r, _, info = env.step(a)
+        beloning += r
+    assert (info["klaar_beurt"] == 2).all()
+    assert not (info["produced"] > 0).any(), "een halve keten hoort niets op te leveren"
+    assert np.allclose(beloning, 0.0, atol=1e-6)

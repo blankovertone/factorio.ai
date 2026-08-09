@@ -1,0 +1,1 @@
+\\192.168.0.175\home\sim_telemetry_data\factosim\checkpoints\2026-08-08-1658-B.003-from-scratch\seed0\checkpoint.pt

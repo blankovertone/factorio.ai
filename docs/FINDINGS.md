@@ -5,6 +5,14 @@ Andere documenten verwijzen hiernaar en kopiëren geen cijfers.
 
 Format per meting: wat, hoe gemeten, uitkomst, wat het betekent.
 
+> **⚠️ Taaknamen B.004 t/m B.013.** Die tasks bestaan sinds 2026-08-08 niet
+> meer (DEC-22): ze waren gebouwd vóór er één van getraind was, en zijn
+> weggehaald omdat de ladder taak voor taak groeit. De metingen hieronder
+> blijven geldig over de wereld zoals die toen was — maar **`B.004` verwijst
+> nu naar een andere task** (belt-of-inserter, het oude B.014). Waar F13, F15,
+> F18 en F21 het over B.004 t/m B.013 hebben, gaat het over de verdwenen
+> tasks. Alleen B.001, B.002 en B.003 betekenen overal hetzelfde.
+>
 > **Taaknamen.** F1 t/m F11 zijn gemeten op de oude ladder (`t1_gap` …
 > `t4_scratch`), die sinds [DEC-15](../.context/decisions.md) vervangen is
 > door de basisladder `B.001`, `B.002`, … Die metingen blijven hier staan:
@@ -1396,6 +1404,405 @@ per situatie of zijn oplossing werkt.
 kwaliteitsindicator tijdens een run: wijkt hij af van `frac_nonzero`, dan is
 er iets aan de hand — te vroeg stoppen (klaar hoger) of onzekerheid over een
 werkende oplossing (klaar lager).
+
+---
+
+## F31 — B.003 wordt niet geleerd: de FC-head generaliseert niet
+
+**2026-08-08** · `train.py --task B.003 --seeds 0 1 2 --total-steps 1000000
+--klaar-bonus 3.0 --init <B.002-klaar-1M>` ·
+`experiments/runs/2026-08-08-B.003-warm-1M/`
+
+| | |
+|---|---|
+| `frac_nonzero` (3 seeds) | **0,238 ± 0,019** |
+| Random vloer | 0,0139 |
+| Scripted plafond | 1,0000 |
+| Hypothese vooraf | ≥ 0,80 — **verworpen** |
+
+| seed | bij iteratie 1 | hoogste onderweg | eind |
+|---|---|---|---|
+| 0 | 0,043 | 0,297 | 0,244 |
+| 1 | 0,045 | 0,252 | 0,221 |
+| 2 | 0,037 | 0,248 | 0,221 |
+
+**Dit is een plafond, geen budgetprobleem.** Drie aanwijzingen, en ze wijzen
+alle drie dezelfde kant op:
+
+1. **De seeds zijn het eens** (0,22 / 0,22 / 0,24). Geen spreiding zoals in
+   F26 — dit is waar de architectuur uitkomt, niet waar het toeval eindigde.
+2. **De curve daalt al.** Piek 0,297, eind 0,244. Bij B.002 op 300k steeg hij
+   nog (F22 → F24); hier is het hoogtepunt gepasseerd. Meer steps of
+   `--resume` lost dit niet op.
+3. **De warm start bracht vrijwel niets over.** 0,04 bij iteratie 1, waar de
+   B.002-policy op zijn eigen task op 1,000 stond.
+
+**Het scherpste signaal zit in `klaar_rate`.** Die staat op 0,02 terwijl
+`frac_nonzero` op 0,24 staat. Op B.002 lagen die twee **exact** op elkaar
+(F30, vijftien van de vijftien cellen): daar wist de policy per wereld of zijn
+zet klopte. Hier scoort hij 24 % zónder het te herkennen — een grove gok die
+vaak genoeg raak is, geen zoekgedrag.
+
+**Betekenis. [F22](#f22--b002-warm-gestart-067-en-het-is-een-lookup-tabel) was
+uiteindelijk toch juist, alleen niet toetsbaar op vijf werelden.** De
+actor-head is één FC-laag van 9216 → 2162 en leert per positie een apart pad;
+niets deelt "een gat op x hoort bij de actie op x" over posities heen. Bij
+vijf werelden is die tabel te leren (F24, F30), bij 10 603 niet. [F24](#f24--hetzelfde-met-1m-steps-twee-van-de-drie-seeds-halen-het-plafond)
+weerlegde F22 op B.002 en dat blijft staan — maar het generaliseerde niet
+naar een grotere wereldruimte.
+
+**Wat hieruit volgt.** Een moeilijkere task bouwen heeft geen zin zolang dit
+staat: de volgende stap is de **gefactoriseerde of volledig convolutionele
+head** uit [`ARCHITECTURE.md`](ARCHITECTURE.md) §Actie — een logit per cel uit
+een conv-laag, translatie-equivariant, zodat het patroon over posities gedeeld
+wordt. B.003 is nu het vergelijkingspunt: 0,238 ± 0,019, met een baseline die
+in drie seeds reproduceert.
+
+---
+
+## F32 — De furnace op coal: constanten, vloer en de prijs van laat bouwen
+
+**2026-08-08** · constanten van de [wiki](https://wiki.factorio.com/Stone_furnace),
+de rest gemeten
+
+### De constanten
+
+| | Factorio | factosim (4× snellere tick, F9) |
+|---|---|---|
+| stone furnace | 2×2, crafting speed 1, 90 kW | 2×2 ✓ |
+| iron ore → plate | 3,2 s = 192 ticks | **48** — dat wás al `furnace_ticks` |
+| coal | 4 MJ | 4 MJ ÷ 90 kW = 44,4 s → **667 ticks** |
+| platen per coal | 13,9 | **13** (vastgelegd in een test) |
+
+Dat `furnace_ticks` al exact klopte is geen toeval maar het resultaat van de
+ijking uit F9; de brandstof sluit daar nu op aan.
+
+### F1 verandert niet
+
+De plaatketen met coal-bron levert **24 platen** in 1200 ticks — identiek aan
+vóór de burner-wijziging. De furnace was al de bottleneck, dus brandstof kost
+geen doorvoer zolang er genoeg is. Gemeten, niet aangenomen.
+
+Zonder brandstof: **0 platen**, en het erts stapelt op in `buf_in`. Dat is de
+tegenproef die in `tests/test_sim.py` staat — anders lijkt een task straks
+onoplosbaar terwijl alleen de coal ontbreekt.
+
+### B.004: de vloer is praktisch nul
+
+| | |
+|---|---|
+| Random vloer | **0,010 %** (1 van 10 240) |
+| Scripted plafond | 1,000 · 16,0 platen |
+| Juiste zetten | 2 |
+| Palette | inserter (576 acties) |
+
+Twee zetten, en daarmee valt de vloer van de klif die F13 beschrijft. **B.004
+is niet zelfstandig leerbaar** en hangt volledig aan de warm start — precies
+zoals B.012/B.013 in de oude ladder.
+
+### Wat laat bouwen kost
+
+De furnace kan pas beginnen als het erts erin gaat, dus wie later plaatst
+produceert korter. Beide inserters in beurt *k* geplaatst:
+
+| `settle_ticks` | beurt 1 | beurt 3 | beurt 5 | verlies |
+|---|---|---|---|---|
+| **600** (default) | 16,0 | 15,0 | 14,0 | **12,5 %** |
+| 1200 | 28,9 | 28,0 | 26,0 | 10 % |
+| 2400 | 53,9 | 53,0 | 51,0 | 5,4 % |
+
+**Betekenis.** Snel bouwen is een echte maar kleine optimalisatie: twee platen
+van de zestien, ofwel ~10 % van de totale beloning inclusief de
+first-item-bonus. Groot genoeg om te vinden zodra de task beheerst wordt, te
+klein om het zoeken te sturen.
+
+**De hoofdmetriek blijft schoon**: `frac_nonzero` is binair, timing raakt
+alleen `mean_produced`. En let op de richting — een **langere** episode maakt
+het effect *kleiner*, niet groter.
+
+**Anders dan op B.002 is de opbrengst hier gradueel** (14–16 in plaats van
+0-of-26). Het voorstel uit [F28](#f28--de-klaar-kennis-draagt-over-en-de-policy-weet-wanneer-hij-goed-zit)
+om de klaar-bonus proportioneel te maken zou op deze task dus wél aangrijpen.
+
+---
+
+## F33 — B.003 groeit logaritmisch: +0,058 per verdubbeling
+
+**2026-08-08** · `train.py --task B.003 --klaar-bonus 3.0`, warm vanaf B.002,
+verlengd met `--resume`
+
+| Budget | `frac_nonzero` | groei |
+|---|---|---|
+| 1M | 0,238 ± 0,019 | |
+| 2M | 0,296 ± 0,038 | **+0,058** |
+| 4M | 0,354 (2 seeds) | **+0,058** |
+
+**Dat is geen budgetprobleem meer.** Bij een constante toename per
+verdubbeling zijn er vanaf 0,354 nog **elf verdubbelingen** nodig om 1,0 te
+halen — ruim 8 miljard env-steps, ongeveer twee maanden rekenen op de
+RTX 5080. Doorgaan werkt in theorie en niet in de praktijk.
+
+### Drie verklaringen getoetst, drie weerlegd
+
+| Hypothese | Meting | Uitkomst |
+|---|---|---|
+| Het curriculum leerde hem "rij 7" (B.001/B.002 hadden die vast) | score op rij 7 versus de andere rijen, 3 seeds | **geen verschil**: +0,04 / +0,01 / −0,05 |
+| Hij verspilt beurten door te herhalen | greedy versus sampled | sampled probeert **65 % meer** verschillende cellen (4,78 tegen 2,89) en scoort **niet beter** (0,315 tegen 0,329) |
+| Te weinig budget | 1M → 2M → 4M | logaritmisch, zie boven |
+
+### Wat de policy wél doet
+
+512 werelden, greedy, na 2M:
+
+| | |
+|---|---|
+| plaatsingen per episode | 5,85 van 6 — hij gebruikt zijn beurten |
+| **verschillende** cellen | 2,87 — dus hij herhaalt ongeveer de helft |
+| heeft de juiste cel ooit geprobeerd | 0,451 |
+| scoort | 0,352 |
+| juiste **kolom**, foute rij | **69,8 %** |
+| juiste **rij**, foute kolom | 33,8 % |
+
+Hij vindt de kolom twee keer zo vaak als de rij. Om te weten wélke lege cel
+het gat is moet je de keten aan beide kanten volgen; het netwerk heeft twee
+3×3-lagen en ziet dus **5×5** per cel, terwijl een keten tot tien tegels lang
+is. Dat hij op 45 % de juiste cel raakt past bij "lokaal iets zien", niet bij
+"de keten overzien".
+
+### De schaal van het probleem
+
+| bord | werelden | acties in het palette |
+|---|---|---|
+| 8×8 | 490 | 256 |
+| 10×10 | 3 379 | 400 |
+| 12×12 | 10 603 | 576 |
+
+Meetopzet voor de vervolgvraag: lukt B.003 op een kleiner bord wél, dan is
+het bereik en schaal; blijft hij overal rond 0,3, dan is het de schaarste van
+het signaal. **Let op de dubbelzinnigheid van 8×8**: dat bord heeft óók een
+veel kleinere wereldruimte (490), en dat is dicht bij wat aantoonbaar
+memoriseerbaar is (F30). 10×10 is daarom het informatievere punt.
+
+### De warm start levert niets op
+
+**2026-08-08** · zelfde task, zelfde budget, alleen `--init` weggelaten
+
+| | `frac_nonzero` bij 1M | bij iteratie 1 |
+|---|---|---|
+| warm vanaf B.002 | 0,238 ± 0,019 | 0,040 |
+| **koud** | **0,268 ± 0,031** | 0,018 |
+
+Het verschil valt binnen de spreiding, maar de richting is eenduidig: de warm
+start geeft een voorsprong bij de start — 0,040 tegen 0,018, ruim boven de
+vloer van 0,014 — en die is na een miljoen steps volledig verdampt.
+
+**Dat raakt SC2 rechtstreeks.** De kernaanname van het curriculum is dat
+kennis zich opstapelt. Hier stapelt niets op: wat B.001 en B.002 opleverden
+was het memoriseren van vijf gatposities (F30), en dat blijkt geen bruikbare
+basis voor een taak met 10 603 werelden. Het is ook geen *hindernis* — koud
+en warm eindigen op hetzelfde punt — maar de ketting draagt niet.
+
+### De schaalcurve: een constante factor boven de vloer
+
+**2026-08-08** · B.003 from scratch, 1M, 3 seeds, per bordformaat
+
+| bord | werelden | palette | `frac_nonzero` | vloer | **factor** |
+|---|---|---|---|---|---|
+| 8×8 | 490 | 256 | 0,835 ± 0,113 | 0,0447 | **18,7×** |
+| 10×10 | 3 379 | 400 | 0,479 ± 0,031 | 0,0237 | **20,2×** |
+| 12×12 | 10 603 | 576 | 0,278 ± 0,052 | 0,0139 | **20,0×** |
+
+**De policy presteert overal precies ~20× de vloer.** Dat sluit beide
+verklaringen uit die tot dan toe op tafel lagen:
+
+- **Was het bereik het probleem** (5×5 zicht per cel), dan zou hij op 8×8 een
+  regel leren en richting 1,0 gaan — niet netjes 20× de vloer blijven.
+- **Was het memoriseren**, dan zou de score instorten zodra de wereldruimte de
+  tabelgrootte overschrijdt: een knik tussen 490 en 3 379. Die knik is er niet.
+
+Wat hij leert is een **grove heuristiek die de zoekruimte met factor 20
+verkleint**, en verder niets. Dat 8×8 er goed uitziet komt doordat 20× een
+hoge vloer daar toevallig bijna 1,0 is — niet doordat hij het daar begrepen
+heeft.
+
+**Gevolg voor de aanpak.** Meer capaciteit of meer bereik lost dit niet op;
+die waren gericht op het verkeerde probleem. Wat ontbreekt is *informatie*:
+het signaal onderscheidt "één tegel ernaast" niet van "volstrekt fout".
+
+### Het signaal is extreem schaars
+
+Ongeveer 30 % van de episodes levert iets op, en binnen zo'n episode komt de
+beloning pas als de keten af is: ruwweg **5 % van de (situatie, zet)-paren
+geeft signaal**. De overige 95 % is exact nul — niet "bijna goed". Een
+mislukte poging leert de agent niets over hoe dichtbij hij was.
+
+---
+
+## F34 — "Vul het ene gat" is binair; geen reward-vorm maakt daar een helling van
+
+**2026-08-08** · `transport_bonus` gebouwd (beloning per tegel dat een item
+dichter bij het doel komt) en gemeten vóór er getraind werd
+
+### Op B.003 geeft het niets
+
+Eén belt geplaatst, verder niets doen:
+
+| zet | transport | erts | beloning |
+|---|---|---|---|
+| het gat dichten (juist) | 137 | 26,1 | **37,90** |
+| één tegel ernaast | 5 | 0,0 | 0,24 |
+| ver weg in de hoek | 5 | 0,0 | **0,27** |
+
+**Eén tegel ernaast is even waardeloos als de verste hoek van het bord.** Dat
+is geen tekort van de beloning maar van de taak: er is één gat, het erts stopt
+daar, en waar je je belt ook neerlegt er ontstaat geen tussentoestand.
+
+**Dus B.001 t/m B.003 zijn intrinsiek alles-of-niets.** Dat verklaart achteraf
+waarom ze zo hardnekkig zijn, en waarom geen enkele hoeveelheid budget (F33)
+of netwerkcapaciteit helpt: er valt niets te interpoleren.
+
+### Op een keten die je opbouwt is er wél een helling
+
+Drill, inserter en kist staan; de belts ertussen worden stuk voor stuk gelegd:
+
+| belts | transport | erts | bij `transport_bonus=0,05` |
+|---|---|---|---|
+| 0 | 0 | 0 | 0,00 |
+| 1 | 0 | 0 | 0,00 |
+| 2 | 1 | 0 | 0,05 |
+| 3 | 3 | 0 | 0,15 |
+| 4 | 6 | 0 | 0,30 |
+| **5 (compleet)** | **107** | 26 | **5,35** |
+
+Elke extra belt levert meer op — dat is precies wat op de gat-taken ontbreekt.
+Maar de helling is **achttien keer vlakker dan de eindsprong**: een onafgemaakte
+keten loopt vol en staat dan stil, dus vier belts dragen samen maar zes tegels.
+En de eerste belt geeft nul, want een item dat nergens heen kan beweegt niet.
+
+**Conclusie: de dichtere beloning en de grotere taak horen bij elkaar.** Los
+van elkaar doet geen van beide iets. Een opbouwtaak zonder transport-reward
+heeft vloer nul (F13); een transport-reward op een gat-taak heeft geen
+gradiënt. Samen is het de eerste opzet waarin een taak met vloer nul in
+principe leerbaar is.
+
+### Wat er gebouwd is
+
+| | |
+|---|---|
+| `sim.doel_afstand` | Manhattan-afstand per cel tot het doel; een task vult hem, net als `chest_bron` |
+| `sim.transport` | teller per wereld: hoeveel tegels dichter bij het doel er getransporteerd is |
+| `env.transport_bonus` | beloning per tegel vooruitgang, **default 0** |
+| `env.dode_belt_straf` | aftrek per zelf geplaatste belt die nooit iets droeg, **default 0**, en **alleen als er geproduceerd is** |
+
+Vooruitgang en niet beweging, want een **lus** van belts levert 39 bewegingen
+op voor nul opbrengst — 30 % van een werkende keten. Met afstandsafname is een
+lus netto nul, en een belt die van het doel af wijst zelfs negatief.
+
+De voorwaarde op de straf is dezelfde les als bij F25: onvoorwaardelijk zou
+niets bouwen de veiligste zet worden (7,2 dode belts × straf tegen een
+verwachte opbrengst van 0,43 op B.003), en dan sterft de exploratie.
+
+---
+
+## F35 — Vier beloningsvormen op B.005, geen enkele geeft een gradiënt
+
+**2026-08-08** · B.005, 1M steps, `--klaar-bonus 3.0`, seed 0
+
+| Conditie | `frac_nonzero` | **entropie** |
+|---|---|---|
+| geen dichte bonus | 0,0625 | 5,33 |
+| `transport 0,05` | ~0,05 (afgebroken 827k) | 5,42 |
+| `transport 0,4` | ~0,05 (afgebroken 614k) | 5,75 |
+| `nabij 1,0` | 0,0605 | 5,52 |
+
+Vloer 0,038, plafond 1,000, maximale entropie 6,36. **In elke conditie bleef
+de entropie boven 5,3.** Ter vergelijking: op B.001 t/m B.003 zakte die naar
+2,4–3,1 zodra er iets te leren viel. Op B.005 heeft nog geen enkele opzet een
+gradiënt opgeleverd.
+
+### Dit sluit een hele klasse oplossingen uit
+
+De drie bonussen dekken de plausibele vormen: belonen op **resultaat**
+(transport), op **voortgang** (doelplan-cellen) en op **nabijheid**.
+Bereikbaarheid onder random spel, 512 werelden:
+
+| | aandeel werelden met signaal |
+|---|---|
+| transport-winst > 0 | 11,7 % |
+| ≥ 1 juiste doelcel | 36,9 % |
+| **nabijheidsbeloning > 0** | **95,9 %** |
+
+**De nabijheidsbonus loste het bereikbaarheidsprobleem volledig op** — 96 %
+van de werelden krijgt signaal — **en de agent volgde het ook**:
+`mean_reward` klom van 2,86 naar 3,48. Maar `frac_nonzero` bewoog niet mee.
+
+**Het signaal is dicht en wordt gevolgd; het wijst alleen niet naar de
+oplossing.** De ring rond een doelcel levert 0,5 tegen 1,0 op de cel zelf, en
+ernaast staan is veel makkelijker te vinden dan erop. Daarmee wordt "bijna"
+het optimum in plaats van een opstap — een hint die bereikbaar én suboptimaal
+is, is een val.
+
+**Conclusie: laat de reward-route rusten.** Wat overblijft is schaal (test
+loopt: B.005 op 8×8, waar dezelfde krimp B.003 van 27 % naar 84 % bracht) en
+daarna de architectuur — de `Linear(9216 → 2162)`-head die op B.003 een
+constante factor ~20× boven de vloer gaf, ongeacht bordgrootte (F33).
+
+---
+
+## F36 — B.005 is leerbaar op 8×8, en het bord doet het werk — niet de bonus
+
+**2026-08-08** · B.005, 1M steps, `--klaar-bonus 3.0`, seeds 0/1/2
+
+Eerste positieve resultaat op B.005. En, na een gepaarde controle: de winst
+komt volledig van de bordgrootte.
+
+| Conditie | `frac_nonzero` | vloer | boven vloer | **entropie** |
+|---|---|---|---|---|
+| 12×12, geen bonus | 0,0518 | 0,0344 | 1,5× | 5,33 |
+| 8×8, `nabij 1,0` | 0,5192 ± 0,043 | 0,1523 | 3,41× | 3,05 |
+| **8×8, geen bonus** | **0,5274 ± 0,019** | 0,1523 | **3,46×** | **3,08** |
+
+```
+python scripts/train.py --task B.005 --seeds 0 1 2 --total-steps 1000000 \
+    --klaar-bonus 3.0 --grid 8 --name B.005-grid8-geen-nabij
+```
+
+### De nabijheidsbonus doet niets
+
+Per seed liggen de eindentropieën bovenop elkaar — 3,17/2,72/3,26 mét bonus
+tegen 3,14/2,93/3,17 zonder. Het verschil in `frac_nonzero` (0,008) is kleiner
+dan de spreiding bínnen één conditie (±0,019).
+
+Dat is de gunstige uitkomst: de hint verklapte de doellocatie, dus elk
+resultaat ermee zou de vraag oproepen of de agent de taak leerde of de hint
+volgde. Die twijfel is weg — **`nabij_bonus` hoort niet in vervolgmetingen.**
+
+### Waarom dit een ander soort resultaat is dan F33
+
+Op B.003 lag de score op élke bordgrootte ~20× de vloer (8×8, 10×10, 12×12).
+Een constante factor betekent dat de policy meeschaalt met het toeval en niets
+oplost. Hier is de factor 3,46× — de vloer steeg 4,4× door het kleinere bord,
+de score 10×. **De curve loopt niet mee met de vloer, dus er wordt echt iets
+geleerd.**
+
+De entropie bevestigt het: 5,55 → 3,08, voor het eerst onder 5 op B.005. Dat
+was vooraf als criterium vastgelegd. Op de vier reward-varianten van F35 bleef
+hij overal boven 5,3.
+
+### Wat dit betekent
+
+De taak is leerbaar; de architectuur schaalt niet mee met het bord. De
+`Linear(9216 → 2162)`-head moet per bordgrootte opnieuw leren — een
+checkpoint van 8×8 past niet op 12×12. Daarmee zijn er twee routes:
+
+1. **Curriculum over bordgrootte** — 8×8 → 10×10 → 12×12, maar zonder warm
+   start tussen de stappen, dus zonder overdracht. Meet of de kleine taak
+   überhaupt iets nalaat.
+2. **Convolutionele head** — bordonafhankelijk, maakt warm start over
+   groottes wél mogelijk. Groter werk, maar het lost de oorzaak op.
+
+`illegal_rate` loopt in beide 8×8-condities op naar ~0,58 terwijl de score
+stijgt. Dat is nog onverklaard en verdient een aparte meting.
 
 ---
 

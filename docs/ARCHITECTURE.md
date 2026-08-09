@@ -28,7 +28,7 @@ begrensd door `H + W` en werken nog steeds op alle N tegelijk.
 
 ```
 EMPTY DRILL BELT INSERTER FURNACE ASSEMBLER CHEST      (N_ENT = 7)
-NO_ITEM ORE PLATE GEAR                                 (N_ITEM = 4)
+NO_ITEM ORE PLATE GEAR COAL                            (N_ITEM = 5)
 richtingen: 0=noord 1=oost 2=zuid 3=west
 ```
 
@@ -83,7 +83,7 @@ gedragen aan de versie ervoor. Die test staat in `tests/test_sim.py` en is de
 enige manier om "de wereld is veranderd" te scheiden van "de implementatie is
 stuk". Wijst de uitvoertegel buiten het bord, dan levert de drill niets.
 
-De agent **ziet** die tegel: het is het 19e observatiekanaal. Zonder dat zou
+De agent **ziet** die tegel: dat is een eigen observatiekanaal. Zonder dat zou
 hij anker + richting + grootte + de zijde-middenformule zelf moeten afleiden,
 en dat is niet de vaardigheid die we willen meten.
 
@@ -144,16 +144,21 @@ inputbuffer niet vol is. Na een succesvolle swing staat de timer op
 
 ### Observatie
 
-`(N, C, H, W)` float32, met C = `N_ENT + 4 + 1 + (N_ITEM-1) + 2 + 1` = 18:
+`(N, C, H, W)` float32, met C = `N_ENT + 4 + 1 + (N_ITEM-1) + 2 + 1 + 1` = **20**:
 
 | kanalen | wat |
 |---|---|
 | 7 | one-hot entiteitstype |
 | 4 | richting — alleen voor drill, belt en inserter |
 | 1 | erts onder de cel |
-| 3 | item op de belt-tegel (ore / plate / gear) |
+| **4** | item op de belt-tegel (ore / plate / gear / **coal**) |
 | 2 | `buf_in` en `buf_out`, genormaliseerd op de cap |
 | 1 | beurtnummer `t / build_steps`, over het hele vlak |
+| 1 | uitvoertegel van een machine (zie hierboven) |
+
+Was 19 tot 2026-08-08; coal maakte er 20 van. Een ouder checkpoint blijft
+bruikbaar via `migrate.py`, dat het nieuwe kanaal op gewicht nul zet — dan
+gedraagt het netwerk zich identiek en leert het de rest erbij.
 
 Dit is al de juiste vorm voor een CNN — geen reshape nodig in de policy.
 
@@ -203,8 +208,11 @@ Waarom het er is: [`CURRICULUM.md`](CURRICULUM.md) §Het palette en F17.1/F18 in
   van hoeveel hij produceert
 - −`illegal_penalty` (default 0,05) voor een geweigerde plaatsing
 - +`klaar_bonus` (**default 0 = uit**) aan het eind van de episode, voor wie
-  `klaar` heeft gezegd: `klaar_bonus × (build_steps − beurt) / (build_steps −
-  1)`, en **alleen als er geproduceerd is**
+  `klaar` heeft gezegd:
+  `klaar_bonus × (build_steps − beurt) / (build_steps − min_zetten − 1)`,
+  geclipt op [0, 1] en **alleen als er geproduceerd is**. Genormaliseerd op
+  wat de task minimaal vraagt (DEC-24), zodat optimaal stoppen altijd de
+  volle bonus geeft — of dat nu in beurt 2 is (één zet) of beurt 3 (twee)
 
 Die laatste bestaat omdat `klaar` anders een **gedomineerde actie** is: nul
 opbrengst, net als een nutteloze plaatsing, maar hij sluit alle latere zetten
@@ -218,6 +226,29 @@ geen instelling.
 Een episode is `build_steps` bouwstappen van elk `ticks_per_step` ticks,
 gevolgd door `settle_ticks` ticks laten lopen zodat een keten die pas op het
 eind af komt nog kan produceren.
+
+### Brandstof en bron-kisten
+
+Sinds 2026-08-08 (DEC-23) is de **stone furnace een burner**: zonder coal
+staat hij stil, hoeveel erts er ook in zit. Twee arrays erbij:
+
+| Array | Wat |
+|---|---|
+| `fuel (N,H,W) int32` | brandstof in **ticks**, op het anker van de machine. Een coal is 667 ticks — 4 MJ bij 90 kW, gedeeld door onze 4× snellere tick |
+| `chest_bron (N,H,W) int8` | welk item deze kist **levert**. Een kist met een bron raakt niet leeg; een gewone kist blijft een eindpunt |
+
+Een inserter die coal in een furnace stopt vult `fuel` in plaats van `buf_in`;
+coal is brandstof, geen grondstof.
+
+**Bewuste versimpeling:** de hele smeltcyclus wordt vooraf van de brandstof
+afgeschreven (`fuel -= furnace_ticks` bij de start) in plaats van tick voor
+tick. Het verbruik per plaat is identiek — 13 platen per coal, zoals in het
+spel — en het scheelt een teller die elke tick over alle N werelden moet lopen.
+
+**Waarom een bron-kist en niet een tweede mijnketen:** brandstof is in het
+curriculum een *gegeven*, geen puzzel. Een task die ook de coal-toevoer moet
+bouwen kost een derde inserter, en dan valt de vloer van de klif die F13
+beschrijft. De bron-kist houdt de taak meetbaar.
 
 ### Placement-regels
 

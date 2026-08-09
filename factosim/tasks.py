@@ -15,8 +15,8 @@ daarom `B.001`, `B.002`, ... zonder beschrijving erin (DEC-15).
 """
 
 import numpy as np
-from .sim import (Config, BELT, CHEST, DRILL, FURNACE, GROOTTE_H, GROOTTE_W,
-                  INSERTER, MAX_GROOTTE, ORE)
+from .sim import (Config, BELT, CHEST, COAL, DRILL, FURNACE, GROOTTE_H,
+                  GROOTTE_W, INSERTER, MAX_GROOTTE, ORE, PLATE)
 from .env import FactoEnv
 
 ORE_PATCH = (7, 1, 2, 2)
@@ -47,7 +47,21 @@ class Task(FactoEnv):
     def reset(self):
         obs = super().reset()
         self._prebuild(self)
+        self.min_zetten = self._tel_ontbrekend()
         return self.observe()
+
+    def _tel_ontbrekend(self):
+        """Hoeveel cellen van het doelplan er per wereld nog niet staan.
+
+        Voedt de klaar-bonus: die normaliseert op wat de task minimaal
+        vraagt, zodat een task met twee juiste zetten dezelfde prikkel geeft
+        als een met één. Zonder doelplan (B.001, B.002) is het er altijd één.
+        """
+        if not self.doelplan:
+            return 1
+        n = np.arange(self.sim.N)[:, None]
+        staat = self.sim.ent[n, self.doel_y, self.doel_x]
+        return ((staat != self.doel_ent) & self.doel_geldig).sum(axis=1)
 
 
 NOORD, OOST, ZUID = 0, 1, 2
@@ -94,6 +108,27 @@ def ertsketen(gap=None):
     return cells
 
 
+def _coal_cel():
+    """Waar de coal-bron van de plaatketen staat: onder de furnace.
+
+    Apart van `plaatketen()` omdat een bron-kist géén entiteit is die je
+    plaatst maar een eigenschap van de wereld: `sim.chest_bron` bepaalt of er
+    iets uit komt. Wie de keten bouwt moet die dus zelf zetten -- vandaar
+    `zet_coal_bron()` hieronder.
+    """
+    kol_furnace = KOL_BOCHT + 3 + 1
+    return (RIJ_VAST + int(GROOTTE_H[FURNACE]) + 1, kol_furnace)
+
+
+COAL_CEL = _coal_cel()
+
+
+def zet_coal_bron(sim, env_ids=None):
+    """Vul de coal-kist van de plaatketen. Zonder dit staat de furnace stil."""
+    ids = np.arange(sim.N) if env_ids is None else np.asarray(env_ids)
+    sim.chest_bron[ids, COAL_CEL[0], COAL_CEL[1]] = COAL
+
+
 def plaatketen():
     """Erts -> plaat: de ertsketen met een furnace ertussen.
 
@@ -118,12 +153,19 @@ def plaatketen():
     kol_furnace = kol_ins1 + 1
     kol_ins2 = kol_furnace + int(GROOTTE_W[FURNACE])
     kol_kist = kol_ins2 + 1
+    # De furnace is een burner en staat sinds 2026-08-08 stil zonder coal.
+    # De brandstof komt uit een bron-kist onder de furnace, met een inserter
+    # ertussen -- kort en foutloos, zodat brandstof een gegeven is en geen
+    # tweede mijnketen om te bouwen (DEC-23).
+    rij_coal = COAL_CEL[0]
     return ([(RIJ_DRILL_ANKER, KOL_ERTS, DRILL, 1)]
             + [(RIJ_VAST, x, BELT, 1) for x in range(KOL_BOCHT, kol_ins1)]
             + [(RIJ_VAST, kol_ins1, INSERTER, 1),
                (RIJ_VAST, kol_furnace, FURNACE, 1),
                (RIJ_VAST, kol_ins2, INSERTER, 1),
-               (RIJ_VAST, kol_kist, CHEST, 1)])
+               (RIJ_VAST, kol_kist, CHEST, 1),
+               (rij_coal, kol_furnace, CHEST, 1),          # coal-bron
+               (rij_coal - 1, kol_furnace, INSERTER, 0)])  # stookt naar noord
 
 
 # Oude naam, nog gebruikt door b001/b002.
@@ -240,15 +282,37 @@ def geldige_opzetten(hoogte=12, breedte=12, rijen=RIJEN_VARIABEL):
     return np.array(uit, np.int64)
 
 
-OPZETTEN = geldige_opzetten()
-
 # De vaste opzet als index, zodat `variabel=False` dezelfde weg loopt als de
 # rest in plaats van een aparte tak te zijn.
 VASTE_OPZET = np.array([[RIJ_VAST, KOL_ERTS, RIJ_VAST, KOL_KIST]], np.int64)
 
-# Alleen het ertsveld verspringt: de kist blijft waar hij was.
-OPZETTEN_ERTS = OPZETTEN[(OPZETTEN[:, 2] == RIJ_VAST)
-                         & (OPZETTEN[:, 3] == KOL_KIST)]
+_OPZET_CACHE = {}
+
+
+def opzetten_voor(hoogte, breedte, soort=True):
+    """De opzettentabel voor een grid, één keer berekend en daarna gecachet.
+
+    Per grid, want de tabel hangt van de afmetingen af: op een kleiner bord
+    passen minder ketens. Stond tot 2026-08-08 vast op 12x12, en dan kon een
+    task niet op een ander formaat draaien -- terwijl juist de vraag is of
+    B.003 op een kleiner bord wél leerbaar is (F31).
+    """
+    sleutel = (hoogte, breedte, soort)
+    if sleutel not in _OPZET_CACHE:
+        rijen = range(1, max(2, hoogte - 2))
+        alle = geldige_opzetten(hoogte, breedte, rijen)
+        if soort == "erts":
+            # alleen het ertsveld verspringt; de kist blijft waar hij was
+            kist_kol = min(KOL_KIST, breedte - 1)
+            kist_rij = min(RIJ_VAST, hoogte - 2)
+            gefilterd = alle[(alle[:, 2] == kist_rij) & (alle[:, 3] == kist_kol)]
+            alle = gefilterd if len(gefilterd) else alle
+        _OPZET_CACHE[sleutel] = alle
+    return _OPZET_CACHE[sleutel]
+
+
+OPZETTEN = opzetten_voor(12, 12)
+OPZETTEN_ERTS = opzetten_voor(12, 12, "erts")
 
 
 def _plaats(sim, env, y, x, ent, dirs):
@@ -278,6 +342,21 @@ def _plaats(sim, env, y, x, ent, dirs):
             sim.dirn[env[j], y[j] + dy, x[j] + dx] = dirs[j]
             sim.anker[env[j], y[j] + dy, x[j] + dx] = anker_idx[j]
     sim._refresh_targets()
+
+
+def zet_doel_afstand(sim, rij_doel, kol_doel):
+    """Manhattan-afstand van elke cel tot het doel, voor de transport-bonus.
+
+    Manhattan en geen echte route-afstand: obstakels worden genegeerd. Dat is
+    hier precies goed -- de bonus moet zeggen "dit item komt dichterbij", niet
+    "dit is de kortste weg". Een omweg om een drill heen wordt dan niet
+    afgestraft, terwijl een lus wél netto nul oplevert.
+    """
+    yy, xx = np.meshgrid(np.arange(sim.H), np.arange(sim.W), indexing="ij")
+    sim.doel_afstand = (np.abs(yy[None] - np.asarray(rij_doel)[:, None, None])
+                        + np.abs(xx[None] - np.asarray(kol_doel)[:, None, None])
+                        ).astype(np.float32)
+    sim.transport[:] = 0.0
 
 
 def _zet_erts(sim, rij, kol=KOL_ERTS, h=2, w=2):
@@ -406,8 +485,8 @@ def _task(weglaten, aantal="een", variabel=False, extra=(), budget=6, **task_kw)
         # Trek een hele opzet in één keer uit de tabel met geldige combinaties.
         # Per as apart trekken zou opzetten kunnen opleveren waar de keten niet
         # in past -- de kist links van de drill, bijvoorbeeld.
-        tabel = (OPZETTEN if variabel is True
-                 else OPZETTEN_ERTS if variabel == "erts"
+        tabel = (opzetten_voor(H, W) if variabel is True
+                 else opzetten_voor(H, W, "erts") if variabel == "erts"
                  else VASTE_OPZET)
         keuze = tabel[rng.integers(0, len(tabel), size=n)]
         rij_d, kol_e, rij_k, kol_k = (keuze[:, 0], keuze[:, 1],
@@ -437,6 +516,7 @@ def _task(weglaten, aantal="een", variabel=False, extra=(), budget=6, **task_kw)
          e.doel_geldig) = _groepeer(n, env, y, x, ent, d)
         e.rij_drill, e.rij_kist = rij_d, rij_k
         e.kol_erts, e.kol_kist = kol_e, kol_k
+        zet_doel_afstand(e.sim, rij_k, kol_k)
 
     return Task(prebuild, budget=budget, doelplan=True, target_item=ORE, **task_kw)
 
@@ -448,94 +528,179 @@ def _task_factory(**opties):
     return maak
 
 
-# --------------------------------------------------- belt of inserter (B.014)
+b003 = _task_factory(weglaten={BELT}, variabel=True, budget=6)
 
-# De drie soorten gaten, met wat er werkt. Gemeten 2026-08-07, en de task is
-# zinloos zodra dit niet meer klopt -- er staat een test op.
-GAT_RECHT, GAT_BOCHT, GAT_KIST = 0, 1, 2
-GAT_NAAM = {GAT_RECHT: "recht stuk", GAT_BOCHT: "de bocht",
-            GAT_KIST: "naast de kist"}
-
-# Alleen opzetten met een echte bocht: ligt de kist op de rij van de drill,
-# dan is er geen hoek en bestaat de categorie GAT_BOCHT niet.
-OPZETTEN_BOCHT = OPZETTEN[OPZETTEN[:, 0] != OPZETTEN[:, 2]]
+# B.004 en verder worden één voor één uitgeschreven, op grond van wat de
+# vorige trede opleverde (DEC-22). B.004 (belt of inserter) is op 2026-08-08
+# weggehaald voordat hij getraind was: de furnace-task komt eerst.
 
 
-def b014(cfg=None, budget=6, **kw):
-    """B.014 -- belt of inserter? De bocht en de kist verraden het.
+# ------------------------------------------------- de plaatketen (B.004)
+#
+# Koens opzet (2026-08-08): drill -> belt -> [inserter] -> furnace ->
+# [inserter] -> kist, met een coal-bron onder de furnace die via een vaste
+# inserter stookt. De agent plaatst alléén de twee inserters; brandstof is
+# een gegeven, geen puzzel.
 
-    De agent krijgt **beide** stukken in zijn palette en één ontbrekend stuk.
-    Wat daar werkt hangt af van wáár het gat ligt (gemeten, zie de test):
+def _plaatopzetten(hoogte=12, breedte=12):
+    """Alle geldige (rij, kol_erts, kol_furnace, uitgang) voor B.004.
 
-    | gat            | belt | inserter |
-    |----------------|------|----------|
-    | recht stuk     | ja   | ja       |
-    | de bocht       | ja   | **nee**  |
-    | naast de kist  | **nee** | ja    |
+    `uitgang` is de zijde waar de platen de furnace verlaten: OOST of NOORD.
+    Daardoor staat de tweede inserter niet altijd in dezelfde richting -- de
+    agent moet de cel én de draaiing lezen, niet één gewoonte herhalen.
 
-    Een inserter verplaatst 180 graden -- oost<>west of noord<>zuid -- van
-    belt naar belt of van belt naar kist. Hij kan dus geen hoek om, en een
-    belt kan geen kist vullen.
-
-    De drie soorten komen even vaak voor, en `e.gat_soort` bewaart per wereld
-    welke het is. **De uitkomst van deze task is drie getallen, geen één:**
-    scoort hij hoog op recht + bocht maar nul naast de kist, dan legt hij
-    overal een belt; andersom overal een inserter. Alleen alle drie hoog
-    betekent dat hij de cel leest.
+    Voorwaarden, allemaal geometrie:
+      - drill 3x3 verankert op (rij-1, kol_erts) en past op het bord
+      - de coal-kist staat 3 rijen onder de uitvoerrij, met de stook-inserter
+        ertussen -- die twee moeten er ook op passen
+      - tussen de uitvoertegel van de drill en de iron-inserter past minstens
+        één belttegel
+      - de platenkist past achter de gekozen uitgang
     """
-    kw.setdefault("palette", {BELT, INSERTER})
+    uit = []
+    fh, fw = int(GROOTTE_H[FURNACE]), int(GROOTTE_W[FURNACE])
+    for rij in range(1, hoogte - 3):
+        for ke in range(0, breedte - 2):
+            for kf in range(ke + DRILL_W + 2, breedte - fw):
+                # oost: inserter op kf+fw, kist op kf+fw+1
+                if kf + fw + 1 < breedte:
+                    uit.append((rij, ke, kf, OOST))
+                # noord: inserter boven de furnace, kist daarboven
+                if rij - 2 >= 0:
+                    uit.append((rij, ke, kf, NOORD))
+    return np.array(uit, np.int64)
+
+
+PLAATOPZETTEN = _plaatopzetten()
+
+
+def b004(cfg=None, budget=6, **kw):
+    """B.004 -- de plaatketen: waar horen de twee inserters?
+
+    Alles staat er behalve de inserters die het erts in de furnace doen en de
+    platen eruit halen. De agent krijgt **alleen inserters** in zijn palette,
+    dus de vraag is niet wat maar waar en welke kant op.
+
+    De coal-toevoer is voorgebouwd en de kist raakt niet leeg
+    (`sim.chest_bron`): brandstof is een gegeven. Zonder die keuze zou de
+    task drie zetten vragen en van de klif vallen die F13 beschrijft.
+
+    De uitgang van de furnace ligt niet vast -- oost of noord -- dus de
+    tweede inserter staat niet elke keer dezelfde kant op.
+    """
+    kw.setdefault("palette", {INSERTER})
 
     def prebuild(e):
         n, H, W = e.sim.N, e.cfg.height, e.cfg.width
         rng = e.sim.rng
+        fh, fw = int(GROOTTE_H[FURNACE]), int(GROOTTE_W[FURNACE])
 
-        keuze = OPZETTEN_BOCHT[rng.integers(0, len(OPZETTEN_BOCHT), size=n)]
+        keuze = PLAATOPZETTEN[rng.integers(0, len(PLAATOPZETTEN), size=n)]
+        rij, ke, kf, uitgang = keuze[:, 0], keuze[:, 1], keuze[:, 2], keuze[:, 3]
+        env = np.arange(n)
+
+        _zet_erts(e.sim, rij, ke)
+
+        # -- de vaste delen: drill, belts, furnace, coal-bron + stoker -------
+        y, x, ent, d, ev = [], [], [], [], []
+
+        def voeg(yy, xx, ee, dd):
+            y.append(np.asarray(yy)); x.append(np.asarray(xx))
+            ent.append(np.full(len(np.atleast_1d(yy)), ee, np.int8))
+            d.append(np.asarray(dd) if np.ndim(dd) else np.full(n, dd))
+            ev.append(env)
+
+        voeg(rij - DRILL_H // 2, ke, DRILL, OOST)
+        voeg(rij, kf, FURNACE, OOST)
+        voeg(rij + fh + 1, kf, CHEST, OOST)          # coal-bron
+        voeg(rij + fh, kf, INSERTER, NOORD)          # stookt omhoog
+
+        # belts van de uitvoertegel tot vlak voor de iron-inserter
+        kandidaat = np.arange(W)[None, :]
+        lo = (ke + DRILL_W)[:, None]
+        hi = (kf - 2)[:, None]
+        e_b, x_b = np.nonzero((kandidaat >= lo) & (kandidaat <= hi))
+        y.append(rij[e_b]); x.append(x_b)
+        ent.append(np.full(len(x_b), BELT, np.int8))
+        d.append(np.full(len(x_b), OOST)); ev.append(e_b)
+
+        # de platenkist, achter de gekozen uitgang
+        naar_oost = uitgang == OOST
+        kist_y = np.where(naar_oost, rij, rij - 2)
+        kist_x = np.where(naar_oost, kf + fw + 1, kf)
+        voeg(kist_y, kist_x, CHEST, OOST)
+
+        env_a = np.concatenate(ev)
+        y_a, x_a = np.concatenate(y), np.concatenate(x)
+        ent_a, d_a = np.concatenate(ent), np.concatenate(d)
+        _plaats(e.sim, env_a, y_a, x_a, ent_a, d_a)
+        e.sim.chest_bron[env, rij + fh + 1, kf] = COAL
+
+        # -- wat de agent moet plaatsen: de twee inserters -------------------
+        ins_y = np.concatenate([rij, np.where(naar_oost, rij, rij - 1)])
+        ins_x = np.concatenate([kf - 1, np.where(naar_oost, kf + fw, kf)])
+        ins_d = np.concatenate([np.full(n, OOST),
+                                np.where(naar_oost, OOST, NOORD)])
+        doel_env = np.concatenate([env, env])
+
+        (e.doel_y, e.doel_x, e.doel_ent, e.doel_dir, e.doel_geldig) = _groepeer(
+            n, np.concatenate([env_a, doel_env]),
+            np.concatenate([y_a, ins_y]), np.concatenate([x_a, ins_x]),
+            np.concatenate([ent_a, np.full(2 * n, INSERTER, np.int8)]),
+            np.concatenate([d_a, ins_d]))
+        e.rij_drill, e.kol_erts, e.kol_furnace, e.uitgang = rij, ke, kf, uitgang
+        zet_doel_afstand(e.sim, kist_y, kist_x)
+
+    return Task(prebuild, budget=budget, doelplan=True, target_item=PLATE,
+                cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
+                **kw)
+
+
+
+def b005(cfg=None, budget=16, **kw):
+    """B.005 -- bouw de keten zelf: drill, eerste belt, inserter en kist staan.
+
+    Koens opzet (2026-08-08), en fundamenteel anders dan B.001 t/m B.003. Daar
+    ontbreekt **één** cel, en dat is per constructie alles-of-niets: één tegel
+    ernaast is even waardeloos als de verste hoek (F34). Hier bouwt de agent
+    de keten **stuk voor stuk**, en brengt elke correcte belt het erts een
+    tegel verder -- er is dus iets om op te klimmen.
+
+    De eerste belt staat er al, en dat is geen detail: een item dat nergens
+    heen kan beweegt niet, dus zonder die belt levert de eerste zet van de
+    agent nog steeds nul op.
+
+    Bedoeld om te draaien **met `transport_bonus`**. Zonder dichte beloning is
+    de vloer nul (meerdere juiste zetten, F13) en leert PPO per definitie
+    niets; met alleen de bonus maar zonder opbouwtaak is er geen helling. De
+    twee horen bij elkaar.
+    """
+    kw.setdefault("palette", {BELT})
+
+    def prebuild(e):
+        n, H, W = e.sim.N, e.cfg.height, e.cfg.width
+        rng = e.sim.rng
+        keuze = opzetten_voor(H, W)[rng.integers(0, len(opzetten_voor(H, W)), size=n)]
         rij_d, kol_e, rij_k, kol_k = (keuze[:, 0], keuze[:, 1],
                                       keuze[:, 2], keuze[:, 3])
         _zet_erts(e.sim, rij_d, kol_e)
         env, y, x, ent, d = _keten(rij_d, rij_k, H, kol_e, kol_k, W)
 
-        # -- de drie soorten posities in de keten --------------------------
-        kol_bocht = kol_e + DRILL_W
-        is_bocht = ((ent == BELT) & (y == rij_k[env]) & (x == kol_bocht[env]))
-        is_kist = ent == INSERTER            # de cel die de kist bedient
-        is_recht = (ent == BELT) & ~is_bocht
-
-        # -- per wereld een soort, en daarbinnen een cel -------------------
-        soort = rng.integers(0, 3, size=n)
-        kandidaat = (((soort[env] == GAT_RECHT) & is_recht)
-                     | ((soort[env] == GAT_BOCHT) & is_bocht)
-                     | ((soort[env] == GAT_KIST) & is_kist))
-        sleutel = np.where(kandidaat, rng.random(len(ent)), np.inf)
-        best = np.full(n, np.inf)
-        np.minimum.at(best, env, sleutel)
-        weg = kandidaat & (sleutel == best[env])
+        # Wat blijft staan: alles behalve de belts -- plus de EERSTE belt,
+        # die op de uitvoertegel van de drill ligt.
+        eerste = (ent == BELT) & (y == rij_d[env]) & (x == (kol_e + DRILL_W)[env])
+        weg = (ent == BELT) & ~eerste
 
         _plaats(e.sim, env[~weg], y[~weg], x[~weg], ent[~weg], d[~weg])
-
         (e.doel_y, e.doel_x, e.doel_ent, e.doel_dir,
          e.doel_geldig) = _groepeer(n, env, y, x, ent, d)
         e.rij_drill, e.rij_kist = rij_d, rij_k
         e.kol_erts, e.kol_kist = kol_e, kol_k
-        e.gat_soort = soort
+        zet_doel_afstand(e.sim, rij_k, kol_k)
 
     return Task(prebuild, budget=budget, doelplan=True, target_item=ORE,
                 cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
                 **kw)
-
-
-# Wat elke task vraagt en waarom: docs/CURRICULUM.md.
-b003 = _task_factory(weglaten={BELT}, variabel=True, budget=6)
-b004 = _task_factory(weglaten={BELT}, aantal="alle", budget=12)
-b005 = _task_factory(weglaten={BELT}, aantal="alle", variabel=True, budget=24)
-b006 = _task_factory(weglaten={INSERTER}, budget=6)
-b007 = _task_factory(weglaten={INSERTER}, variabel=True, budget=6)
-b008 = _task_factory(weglaten={DRILL}, variabel="erts", budget=6)
-b009 = _task_factory(weglaten={DRILL}, variabel=True, budget=6)
-b010 = _task_factory(weglaten={CHEST}, budget=6)
-b011 = _task_factory(weglaten={CHEST}, variabel=True, budget=6)
-b012 = _task_factory(weglaten={BELT}, extra={INSERTER}, budget=8)
-b013 = _task_factory(weglaten={BELT}, extra={INSERTER}, variabel=True, budget=8)
 
 
 # De basisladder (DEC-15). Namen zonder beschrijving: wat een task doet
@@ -543,25 +708,13 @@ b013 = _task_factory(weglaten={BELT}, extra={INSERTER}, variabel=True, budget=8)
 # die bijgewerkt moet worden.
 TASKS = {
     "B.001": b001, "B.002": b002, "B.003": b003, "B.004": b004,
-    "B.005": b005, "B.006": b006, "B.007": b007, "B.008": b008,
-    "B.009": b009, "B.010": b010, "B.011": b011, "B.012": b012,
-    "B.013": b013, "B.014": b014,
+    "B.005": b005,
 }
 
 # De volgorde waarin getraind wordt. Elke task voegt precies één ding toe
 # ten opzichte van de vorige; loopt er een mis, dan is toewijsbaar welke.
 #
-# B.004, B.006 en B.010 staan er NIET in (DEC-19): die hebben elk exact één
-# wereld (F20), dus drie seeds meten daar alleen de netwerkinitialisatie en
-# een policy kan er niets anders leren dan een coördinaat. Hun component
-# wordt gedekt door de variabele tegenhanger -- B.005, B.007 en B.011.
-# Ze blijven wel in TASKS staan: er hangen metingen aan (F13, F15, F18) en
-# die moeten reproduceerbaar blijven.
-CURRICULUM = ["B.001", "B.002", "B.003", "B.005", "B.007",
-              "B.008", "B.009", "B.011", "B.012", "B.013", "B.014"]
-
-# Buiten de ladder gehouden, met de reden in DEC-19.
-VAST_EN_VERVALLEN = ["B.004", "B.006", "B.010"]
+CURRICULUM = ["B.001", "B.002", "B.003", "B.004", "B.005"]
 
 
 def make(name, cfg=None, **kw):
