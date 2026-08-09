@@ -7,6 +7,87 @@ Werklog per dag. Nieuwste bovenaan.
 
 ---
 
+## 2026-08-09 — Sessie 10: het masker gerepareerd, de conv-head aan het werk, en twee ladders erbij
+
+Lange dag met een omslag halverwege. De B/C-lijn liep dood op de architectuur;
+de G-lijn haalde het plafond met een netwerk dat 2300× kleiner is.
+
+### Wat er gebouwd is
+
+- **Dynamisch actiemasker** (F37). `action_mask()` keek alleen naar het
+  entiteitstype, niet naar de wereld. Gevolg: een getrainde policy plaatste
+  *slechter dan random* — hij mikte 34 % van zijn zetten op cellen die hij
+  zelf net gevuld had. Drie schakelaars, allemaal default uit:
+  `--dyn-masker` (bezet/rand/erts), `--frontier` (grens aan iets),
+  `--instroom` (alleen de kop van een keten — Koens voorstel, en veruit de
+  sterkste: 576 → 66 → 4 acties per beurt)
+- **Doelkanaal** in de observatie (v5, 21 kanalen): welke kist de bestemming
+  is. Migratie `migreer_naar_nu()` doet v3 → v4 → v5 in één aanroep
+- **Conv-actor-head** (`--conv-head`): `Conv2d(64→15)` in plaats van
+  `Linear(9216→2162)`. 8.640 tegen 19,9M parameters, en bordonafhankelijk
+- **Fast replace** (`--fast-replace`): belt over belt met andere richting,
+  zoals in het spel. Gemeten: kost 0,9× — niet aanzetten
+- **Twee ladders**: G.001–G.003 (lokaal bouwen, vier windrichtingen) en
+  H.001 (de kist ligt naast de lijn, dus de keten buigt af)
+- **Gereedschap**: `scripts/runs_index.py` (runoverzicht met traces, hermeet
+  de vloer zelf), `scripts/c002_per_afstand.py`
+
+### Meetresultaten
+
+**De omslag: taakopzet boven architectuur (F47, F48).** De conv-head loopt op
+C.002 vast op 2,04× en dat is met budget, bereik, capaciteit én lr-schema niet
+op te lossen — allemaal apart uitgesloten. Op G.001 haalt dezelfde kop
+**100 % van het plafond**. C.002 vraagt om het hele bord te zien; G.001 niet.
+De beperking zat in de taak, niet in het netwerk.
+
+**Alle runs van die dag waren te kort (F45).** Eén miljoen env-steps is 1952
+gradient-stappen; een Atari-run doet er 39.000. D4 ging van 3,06× naar
+**4,80×** door alleen langer te trainen. F42, F43 en F44 zijn daarom
+gemarkeerd: de metingen kloppen, de conclusies eruit niet.
+
+**Transfer werkt — binnen een vorm (F50).** G.003, vloer 0,0051: warm 100 %,
+koud 26 %. De koude run kreeg 80k steps lang exact niets. Warm stond bij de
+eerste meting al op 95,7 %.
+
+**Transfer werkt tegen bij een nieuwe vorm (F51).** H.001 introduceert een
+bocht. Koud 76,7 %, warm 51,4 % — en het gat groeit met het budget. Beide
+hebben offset 0 op 100 %; het verschil zit volledig in de bochten (64,9 %
+tegen 26,8 %). De warme policy komt in 5M steps niet boven entropie 0,20.
+
+**Eén seed is op deze ladders geen meting (F49).** Op G.002 lieten 2 van de 3
+seeds één windrichting volledig vallen, en wélke verschilde per seed. De score
+is per richting bijna binair, dus de uitkomst kan praktisch maar vijf waarden
+aannemen.
+
+### Waar het misging (en hoe het zichtbaar werd)
+
+Vier stille fouten, alle vier gevangen door een test of een controlemeting:
+
+| fout | gevonden door |
+|---|---|
+| `CheckpointAgent` haalde het masker één keer op bij aanmaak | trace toonde 0 erts waar de training 1,0000 meldde |
+| `baselines()` mat de vloer zónder de maskervlaggen | C.002 stond met 6,09× in de tabel waar 2,46× hoort |
+| drie tests wezen het uitvoerkanaal aan als `n_channels - 1` | doelkanaal kwam erachter → keken naar de verkeerde kaart |
+| H.001 bochtcel wees bij offset −1 van de keten áf | `ScriptedAgent` haalde 0,68 in plaats van 1,0000 |
+
+Die laatste is het leerzaamst: `place()` accepteert een verkeerd gedraaide
+belt, de render ziet er goed uit, en de kist blijft leeg. Per patroon
+uitgesplitst was het meteen duidelijk (offset −1 op exact 0 %); het gemiddelde
+verborg het volledig.
+
+### Waar het staat
+
+`experiments/traces/runs.html` — 26 runs met vlaggen, steps, helling en per
+run een geslaagde en een mislukte trace. Een **↑** markeert een run die aan
+het eind nog steeg, en dus een tussenstand is en geen eindpunt.
+
+### Volgende
+
+Twee extra seeds op H.001, koud en warm, met evenveel steps als seed 1 kreeg —
+om te scheiden of het gat van 21 procentpunt een trend is of seed-ruis.
+
+---
+
 ## 2026-08-08 — Sessie 9: vijf verklaringen getoetst, vijf keer nul
 
 ### Wat er gebouwd is

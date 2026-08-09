@@ -2615,6 +2615,116 @@ gemeten met een duidelijk verschil.
 
 ---
 
+## F51 — H.001: de warme start is hier een LAST, niet een voorsprong
+
+**2026-08-09** · H.001 (offset −1/0/+1, vier richtingen), 1M steps, seed 1,
+`--dyn-masker --frontier --instroom --klaar-bonus 3.0 --conv-head`. Warm via
+`--init` vanaf G.003-warm; koud is dezelfde run zonder die vlag. Vloer 0,0647.
+
+| | eind | % plafond | entropie eind | protocol |
+|---|---|---|---|---|
+| **koud** | 0,4539 | **45,4 %** | 0,69 | +3,87 pp (groeit) |
+| warm | 0,3926 | 39,3 % | **0,20** | +0,43 pp (vlak) |
+
+**Koud wint.** Dat is het omgekeerde van G.003, waar warm 100 % haalde en
+koud 26 % (F50).
+
+### Waar het verschil zit: alleen in de bochten
+
+Greedy, 2048 werelden, per patroon:
+
+| | off −1 | off 0 | off +1 | | off −1 | off 0 | off +1 |
+|---|---|---|---|---|---|---|---|
+| | **koud** | | | | **warm** | | |
+| noord | 100 % | 100 % | 100 % | | 0 % | 100 % | 0 % |
+| oost | 0 % | 100 % | 100 % | | 0 % | 100 % | 100 % |
+| zuid | 0 % | 100 % | 0 % | | 0 % | 100 % | 0 % |
+| west | 0 % | 100 % | 0 % | | 0 % | 100 % | 0 % |
+| **totaal** | 26 % | **100 %** | 52 % | | **0 %** | **100 %** | 27 % |
+
+| | offset 0 | bochten (±1) |
+|---|---|---|
+| koud | 100 % | **39,3 %** |
+| warm | 100 % | **14,0 %** |
+
+Beide beheersen de rechte lijn volledig — dat is wat de warme policy meebracht
+en wat de koude er als eerste bij leert. Het verschil zit uitsluitend in de
+bochten, en daar is warm ruim twee keer slechter. Offset −1 staat bij warm op
+**exact 0 % in alle vier de richtingen**.
+
+### Het mechanisme: warm start met entropie 0,04
+
+De G.003-policy is volledig geconvergeerd (entropie 0,04) en begint dus
+zonder exploratie. Bij de eerste meting staat hij al op 35,2 % — alle offset-0
+werelden — en in 1M steps komt daar 3 procentpunt bij. De koude run start op
+2,9 % met entropie 1,43 en klimt naar 45,4 %.
+
+**Een geconvergeerde policy heeft geen entropie meer om een nieuwe vorm mee te
+vinden.** Dat is precies het scenario dat H-LADDER.md §5 als "regel B"
+beschreef: de prior "bouw rechtdoor in de drillrichting" moet afgebroken
+worden, en dat kost meer dan hem opbouwen.
+
+### Wat dit zegt over transfer
+
+De twee resultaten samen zijn niet tegenstrijdig maar complementair:
+
+| overgang | wat verandert | warm |
+|---|---|---|
+| G.002 → G.003 | dezelfde vorm, langer | **+74 pp** (F50) |
+| G.003 → H.001 | **andere vorm** | **−6 pp** |
+
+**Transfer werkt binnen een vorm en werkt tegen bij een nieuwe vorm.** Dat
+nuanceert de curriculum-aanname zonder hem te weerleggen: een warme start is
+geen gratis voorsprong maar een gerichte prior, en die helpt alleen als de
+volgende taak in dezelfde richting ligt.
+
+### Uitgewerkt tot stagnatie — de kloof wordt groter
+
+De cijfers hierboven zijn van 1M steps. Beide condities zijn daarna volgens
+het budgetprotocol doorgetrokken:
+
+| | 1M | 2M | 4M | 5M | 6M | protocol eind |
+|---|---|---|---|---|---|---|
+| **koud** | 45,4 % | — | 64,8 % | — | **69,3 %** | +2,82 pp (groeit nog) |
+| **warm** | 39,3 % | 45,2 % | — | **48,7 %** | — | +0,60 pp (bijna vlak) |
+
+Per patroon op de eindcheckpoints (greedy, 2048 werelden):
+
+| | offset 0 | bochten (±1) | totaal |
+|---|---|---|---|
+| koud 6M | 100 % | **64,9 %** (5 van 8 patronen) | **76,7 %** |
+| warm 5M | 100 % | **26,8 %** (2 van 8) | 51,4 % |
+
+**Het verschil groeit van 6 naar 21 procentpunt.** Koud stijgt nog, warm is
+gestagneerd met een entropie die op 0,18 blijft steken tegen 0,51 voor koud.
+
+### Correctie op de verklaring hierboven
+
+Tussentijds leek het lr-schema de hele verklaring: de warme run stond op 1M
+vrijwel stil (+0,43 pp) en groeide na een `--resume` ineens met +3,83 pp,
+puur omdat het schema over het nieuwe totaal opnieuw anneal en de lr terug
+omhoog sprong. Dat verklaart de eerste ronde, **maar niet het eindbeeld** —
+met dezelfde behandeling komt warm niet verder dan 48,7 % waar koud op 69,3 %
+zit en doorgroeit.
+
+Wat overblijft is dat de warme policy structureel minder exploreert: zijn
+entropie komt in vijf miljoen steps niet boven 0,20 uit. De prior is dus geen
+kwestie van stapgrootte maar van een verdeling die te scherp staat om een
+nieuwe vorm te vinden.
+
+### Voorbehouden
+
+- **Eén seed.** F49 liet zien dat de spreiding op deze ladder groot is; twee
+  extra seeds per conditie staan gepland. Het patroon is wel consistent over
+  vier rondes en groeit mee met het budget, wat een muntworp onwaarschijnlijk
+  maakt.
+- **`--resume` en "warm versus koud" lopen door elkaar.** Beide condities zijn
+  via resumes uitgewerkt, en elke resume zet de lr opnieuw aan. Een run van
+  6M in één keer is dus niet hetzelfde als 1M + 3M + 2M. Route genoteerd bij
+  elke run.
+
+---
+
 ## Meetregels
 
 - Elke meting hier is reproduceerbaar met het commando dat erbij staat.

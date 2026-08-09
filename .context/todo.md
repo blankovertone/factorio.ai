@@ -1,16 +1,67 @@
 # TODO — Factorio.AI
 
-**Laatste update:** 2026-08-08 (sessie 9)
-**Status:** 🔄 Fase 1 — **B.003 loopt vast op ~0,3** en vijf verklaringen zijn
-getoetst en verworpen (F31, F33, F34). De ladder telt vijf tasks: B.001 ·
-B.002 · B.003 · B.004 (plaatketen op coal) · B.005 (bouw de keten zelf).
-**Volgende:** de uitkomst van `--transport-bonus 0.4` op B.005 lezen — op
-**entropie**, niet op `frac_nonzero`.
+**Laatste update:** 2026-08-09 (sessie 10)
+**Status:** 🔄 Fase 1–2 — de **G-ladder is uitgespeeld** met de conv-head
+(G.001–G.003, elk 100 % van het plafond) en transfer is aangetoond: op G.003
+haalt warm 100 % waar koud op 26 % blijft (F50). De **H-ladder** is begonnen;
+H.001 introduceert de bocht, en daar keert het beeld: koud 76,7 %, warm 51,4 %
+(F51). De B/C-ladders zijn afgesloten — hun conclusies stonden op runs van
+1M steps, en die bleken structureel te kort (F45).
+**Volgende:** twee extra seeds op H.001, koud én warm, met evenveel steps als
+seed 1 kreeg (6M respectievelijk 5M) — om te scheiden of het gat van 21
+procentpunt een trend is of seed-ruis (F49 liet zien dat één seed hier geen
+meting is).
 
 **Einddoel:** raketlancering in Factorio 1.1 (DEC-06, DEC-07)
 
 Fasering en het waarom van de volgorde: [`docs/ROADMAP.md`](../docs/ROADMAP.md).
 Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
+
+---
+
+## 🔜 OPEN — na sessie 10
+
+### Direct
+- [ ] **De twaalf patronen visueel nakijken** (Koen, 2026-08-09). Klaar om te
+      openen: `experiments/traces/h001-patronen-koud.html` en
+      `-warm.html` — links de scripted oplossing, rechts wat de policy bouwt
+      op dezelfde wereld, met de doelcellen geel. Voor elk gemist patroon is
+      een **mislukte** wereld gekozen, niet een geslaagde. Gemaakt met
+      `scripts/h001_naast_elkaar.py`
+- [ ] **Is de noordbocht wel even bereikbaar?** De task is oplosbaar — scripted
+      haalt 100 % en 29 erts op alle twaalf, ook mét `dyn+frontier+instroom`.
+      Maar dat zegt niets over hoe smal het pad ernaartoe is. Meet de **random
+      vloer per patroon**: ligt die voor noordbochten lager dan voor de rest,
+      dan is het een bereikbaarheidsprobleem en geen leerprobleem
+- [ ] **H.001 met seed 0 en 2**, koud en warm. Warm via `--init` naar het
+      `.pt`-bestand (niet de runmap), anders zoekt hij `seed0/checkpoint.pt`
+      en faalt — alle seeds horen dezelfde G.003-gewichten te krijgen
+- [ ] **Vooraf vastgelegde voorspelling** (2026-08-09): missen seed 0 en 2
+      óók de bochten naar het NOORDEN, dan is het structureel en is de as niet
+      "vier richtingen × drie offsets" maar "vier absolute bochtrichtingen".
+      Missen zij andere patronen, dan is het seed-ruis en klopt die lezing niet
+- [ ] H-LADDER.md §6.3 bijstellen: "koud eerst, dan warm, dan beslissen" werkt
+      niet — op 1M leek warm een last, op 2M niet meer. Beide moeten tot
+      stagnatie vóór je vergelijkt
+- [ ] `--resume` en "warm vs koud" lopen door elkaar: elke resume zet de lr
+      opnieuw aan, dus 6M in één keer ≠ 1M + 3M + 2M. Route staat per run
+      genoteerd, maar één controle-run zou het scheiden
+
+### Daarna
+- [ ] H.002 (offset −2 … +2), H.003 (haaks), H.004 (180°, om de drill heen).
+      Budget uit de **werkelijke ketenlengte**, niet uit de hoek — bij 180° is
+      de route veel langer dan de straal
+- [ ] **Critic bordonafhankelijk maken**: `nn.Linear(c2·h·w, 1)` wordt global
+      average pooling + `nn.Linear(c2, 1)`. Zonder dat past geen checkpoint op
+      een groter bord (DEC-25, H-LADDER.md §6.4)
+- [ ] G.004 (afstand 8) als formele SC2-poging. Vraagt een vloermeting met
+      ~60 episodes in plaats van 6: "exact nul" is niet aantoonbaar, alleen
+      "p < 1e-4"
+
+### Losse eindjes
+- [ ] `scripts/q9_gap.py` (E.001) is stuk — zoekt `checkpoint-v2.pt`
+- [ ] `docs/SPELREGELS.md` loopt achter op multi-tile (R0, R6, R8, R33, R34)
+- [ ] `torch.use_deterministic_algorithms(True)` + de snelheidsprijs meten (F26)
 
 ---
 

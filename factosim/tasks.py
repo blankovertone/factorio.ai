@@ -906,6 +906,168 @@ def g003(cfg=None, **kw):
     return g001(cfg=cfg, budget=12, afstand=6, **kw)
 
 
+# ------------------------------------------------------------- de H-ladder
+#
+# De G-ladder legt de kist recht voor de drill; de agent hoeft alleen door te
+# leggen. De H-ladder schuift hem opzij, zodat de keten moet AFBUIGEN. Zie
+# docs/H-LADDER.md voor het ontwerp en de tekening waar deze geometrie uit
+# volgt.
+#
+# Wat H.001 als eerste meet is niet de bocht maar WELKE regel de G-policy
+# geleerd heeft. "Bouw naar de kist" en "bouw rechtdoor in de drillrichting"
+# verklaren elke G-run even goed, want daar vielen ze altijd samen. Hier niet.
+
+
+def h_opzetten(hoogte=12, breedte=12, afstand=3, offsets=(-1, 0, 1)):
+    """Alle (anker_y, anker_x, richting, offset) waar de hele keten op past.
+
+    De keten loopt `afstand` cellen vooruit, dan `|offset|` cellen opzij, dan
+    de inserter en de kist -- allebei nog een cel verder vooruit. Alles moet
+    binnen het bord vallen.
+    """
+    uit = []
+    for d in range(4):
+        for off in offsets:
+            for ay in range(hoogte - DRILL_H + 1):
+                for ax in range(breedte - DRILL_W + 1):
+                    uy, ux = _drill_uitvoer(np.int64(ay), np.int64(ax),
+                                            np.int64(d))
+                    ky, kx = _h_kist(uy, ux, d, off, afstand)
+                    # tussenliggende hoekpunten tellen ook mee
+                    hy = uy + _DY[d] * afstand
+                    hx = ux + _DX[d] * afstand
+                    if all(0 <= v < hoogte for v in (uy, hy, ky)) and \
+                       all(0 <= v < breedte for v in (ux, hx, kx)):
+                        uit.append((ay, ax, d, off))
+    return np.array(uit, np.int64)
+
+
+def _h_kist(uy, ux, d, off, afstand):
+    """Waar de kist ligt: `afstand` vooruit, `off` opzij, dan twee vooruit
+    (inserter + kist). Werkt op scalars en op arrays."""
+    p = (d + 1) % 4                       # 90 graden met de klok mee
+    y = uy + _DY[d] * (afstand + 2) + _DY[p] * off
+    x = ux + _DX[d] * (afstand + 2) + _DX[p] * off
+    return y, x
+
+
+def h001(cfg=None, budget=8, afstand=3, offsets=(-1, 0, 1), **kw):
+    """H.001 -- de kist ligt één tegel naast de lijn (offset -1, 0 of +1).
+
+    Koens opzet (2026-08-09), zie docs/H-LADDER.md §6.1. Vier windrichtingen
+    maal drie offsets is twaalf patronen, gelijk verdeeld.
+
+    **Offset 0 blijft in de mix**, en dat is geen detail: dan blijft rechtdoor
+    lonend waar het klopt en hoeft de policy zijn beste regel niet te
+    verwerpen maar uit te breiden. Alleen +-1 aanbieden zou hem dwingen af te
+    leren, en dat is duur -- de overgang B.001 -> B.002 kostte 250k steps aan
+    precies zo'n vuistregel.
+
+    **De inserter volgt uit de LAATSTE BELT, niet uit de drillrichting.** Dat
+    is de val uit H-LADDER.md §7.1 en hij is stil: `place()` accepteert een
+    verkeerd gedraaide inserter zonder morren, de render ziet er goed uit, en
+    de kist blijft leeg. Gemeten: laatste belt zuid met een inserter naar het
+    oosten geeft 0 erts, met een inserter naar het zuiden 29.
+
+    Er is **meer dan één goede route** -- laat afbuigen of meteen -- en beide
+    kosten evenveel belts. Het doelplan legt er één vast als referentie voor
+    `ScriptedAgent`; de reward hangt er niet van af (H-LADDER.md §3.2), zolang
+    `nabij_bonus` op nul blijft.
+    """
+    kw.setdefault("palette", {BELT})
+
+    def prebuild(e):
+        n, H, W = e.sim.N, e.cfg.height, e.cfg.width
+        rng = e.sim.rng
+        tabel = h_opzetten(H, W, afstand, offsets)
+
+        # Richting en offset eerst uniform, dan pas een anker daarbinnen: uit
+        # de hele tabel trekken zou de combinaties scheef verdelen zodra er
+        # van de ene meer plekken passen dan van de andere.
+        d = rng.integers(0, 4, size=n)
+        off = np.asarray(offsets)[rng.integers(0, len(offsets), size=n)]
+        keuze = np.empty((n, 4), np.int64)
+        for r in range(4):
+            for o in offsets:
+                groep = tabel[(tabel[:, 2] == r) & (tabel[:, 3] == o)]
+                k = (d == r) & (off == o)
+                if k.any():
+                    keuze[k] = groep[rng.integers(0, len(groep),
+                                                  size=int(k.sum()))]
+        ay, ax, d, off = keuze[:, 0], keuze[:, 1], keuze[:, 2], keuze[:, 3]
+        p = (d + 1) % 4
+
+        _zet_erts(e.sim, ay, ax)
+        uy, ux = _drill_uitvoer(ay, ax, d)
+        env = np.arange(n)
+
+        # -- de route: `afstand` vooruit, dan |off| opzij ---------------------
+        stap = np.arange(1, afstand + 1)
+        by = uy[:, None] + _DY[d][:, None] * stap[None]
+        bx = ux[:, None] + _DX[d][:, None] * stap[None]
+        # de laatste rechte belt buigt af zodra er een offset is
+        bd = np.repeat(d[:, None], afstand, axis=1)
+        buigt = off != 0
+        # De bochtcel wijst naar de kant waar de kist ligt -- `p` bij een
+        # positieve offset, de tegenovergestelde richting bij een negatieve.
+        # Altijd `p` gebruiken laat de belt bij offset -1 van de keten AF
+        # wijzen: `place()` accepteert dat, de render ziet er goed uit, en de
+        # kist blijft leeg (H-LADDER.md §7.1).
+        heen = np.where(off > 0, p, (p + 2) % 4)
+        bd[buigt, -1] = heen[buigt]
+
+        oy = by[:, -1:] + _DY[p][:, None] * np.sign(off)[:, None]
+        ox = bx[:, -1:] + _DX[p][:, None] * np.sign(off)[:, None]
+        # bij offset 0 valt die cel samen met de laatste rechte belt; hem toch
+        # meenemen zou hem dubbel tellen in min_zetten
+        heeft_bocht = off != 0
+        ly = np.where(heeft_bocht, oy[:, 0], by[:, -1])
+        lx = np.where(heeft_bocht, ox[:, 0], bx[:, -1])
+
+        iy, ix = ly + _DY[d], lx + _DX[d]
+        ky, kx = iy + _DY[d], ix + _DX[d]
+
+        # -- wat er staat: drill, de eerste belt, inserter, kist -------------
+        vast_y = [ay, uy, iy, ky]
+        vast_x = [ax, ux, ix, kx]
+        vast_e = [np.full(n, t, np.int8)
+                  for t in (DRILL, BELT, INSERTER, CHEST)]
+        # De inserter krijgt richting `d`: hij staat één cel vooruit van de
+        # laatste belt en pakt dus van achteren. Zou hij de drillrichting
+        # volgen op een afgebogen keten, dan pakt hij van een lege cel.
+        vast_d = [d, d, d, d]
+        _plaats(e.sim, np.tile(env, 4), np.concatenate(vast_y),
+                np.concatenate(vast_x), np.concatenate(vast_e),
+                np.concatenate(vast_d))
+
+        # -- het doelplan: vaste delen + de belts die de agent moet leggen ----
+        doel_y = [np.stack(vast_y, 1), by]
+        doel_x = [np.stack(vast_x, 1), bx]
+        doel_e = [np.stack(vast_e, 1), np.full((n, afstand), BELT, np.int8)]
+        doel_d = [np.stack(vast_d, 1), bd]
+        doel_g = [np.ones((n, 4), bool), np.ones((n, afstand), bool)]
+        # de bochtcel bestaat alleen bij offset != 0
+        doel_y.append(oy); doel_x.append(ox)
+        doel_e.append(np.full((n, 1), BELT, np.int8))
+        doel_d.append(d[:, None])
+        doel_g.append(heeft_bocht[:, None])
+
+        e.doel_y = np.concatenate(doel_y, axis=1)
+        e.doel_x = np.concatenate(doel_x, axis=1)
+        e.doel_ent = np.concatenate(doel_e, axis=1)
+        e.doel_dir = np.concatenate(doel_d, axis=1)
+        e.doel_geldig = np.concatenate(doel_g, axis=1)
+
+        e.rij_drill, e.kol_erts = ay, ax
+        e.rij_kist, e.kol_kist = ky, kx
+        e.richting, e.offset = d, off
+        zet_doel_afstand(e.sim, ky, kx)
+
+    return Task(prebuild, budget=budget, doelplan=True, target_item=ORE,
+                cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
+                **kw)
+
+
 def c002(cfg=None, budget=16, **kw):
     """C.002 -- C.001 met een opzet die per wereld verspringt.
 
@@ -935,6 +1097,7 @@ TASKS = {
     "B.005": b005,
     "C.001": c001, "C.002": c002,
     "G.001": g001, "G.002": g002, "G.003": g003,
+    "H.001": h001,
 }
 
 # De volgorde waarin getraind wordt. Elke task voegt precies één ding toe
@@ -951,6 +1114,10 @@ CURRICULUM_C = ["C.001", "C.002"]
 # en daarmee wordt de conv-kop bruikbaar, die als enige met de
 # bordgrootte meeschaalt.
 CURRICULUM_G = ["G.001", "G.002", "G.003"]
+
+# De H-ladder: de kist ligt niet meer op de lijn, dus de keten moet
+# afbuigen. Zie docs/H-LADDER.md.
+CURRICULUM_H = ["H.001"]
 
 
 def make(name, cfg=None, **kw):

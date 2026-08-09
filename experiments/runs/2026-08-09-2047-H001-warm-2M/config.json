@@ -1,0 +1,138 @@
+{
+  "task": "H.001",
+  "seeds": [
+    1
+  ],
+  "n_envs": 512,
+  "total_steps": 2000000,
+  "device": "cuda",
+  "git_hash": "807f79f8a00be403e64d6ac13d6e2679a9fbe7c6+dirty",
+  "smoke": false,
+  "grid": 12,
+  "env_config": {
+    "n_envs": 512,
+    "height": 12,
+    "width": 12,
+    "belt_period": 8,
+    "inserter_ticks": 18,
+    "drill_ticks": 30,
+    "furnace_ticks": 48,
+    "coal_ticks": 667,
+    "assembler_ticks": 15,
+    "machine_out_cap": 8,
+    "machine_in_cap": 8,
+    "furnace_recipe": [
+      1,
+      1,
+      2
+    ],
+    "assembler_recipe": [
+      2,
+      2,
+      3
+    ],
+    "seed": 0,
+    "ore_patch": [
+      7,
+      1,
+      2,
+      2
+    ],
+    "fast_replace": false
+  },
+  "env_params": {
+    "build_steps": 8,
+    "ticks_per_step": 40,
+    "settle_ticks": 600,
+    "first_item_bonus": 5.0,
+    "illegal_penalty": 0.05,
+    "klaar_bonus": 3.0,
+    "transport_bonus": 0.0,
+    "dode_belt_straf": 0.0,
+    "nabij_bonus": 0.0,
+    "dyn_masker": true,
+    "frontier": true,
+    "instroom": true,
+    "fast_replace": false,
+    "palette": {
+      "types": [
+        "belt"
+      ],
+      "build_actions": 576,
+      "n_actions": 2162
+    }
+  },
+  "baselines": {
+    "random": {
+      "frac_nonzero": 0.064697265625,
+      "mean_produced": 1.859619140625
+    },
+    "scripted": {
+      "frac_nonzero": 1.0,
+      "mean_produced": 29.0
+    }
+  },
+  "runs": [
+    {
+      "seed": 1,
+      "config": {
+        "total_steps": 2000000,
+        "num_steps": 0,
+        "lr": 0.00025,
+        "anneal_lr": true,
+        "gamma": 0.99,
+        "gae_lambda": 0.95,
+        "update_epochs": 4,
+        "num_minibatches": 4,
+        "clip_coef": 0.2,
+        "ent_coef": 0.01,
+        "vf_coef": 0.5,
+        "max_grad_norm": 0.5,
+        "norm_adv": true,
+        "target_kl": 0.0,
+        "channels": [
+          32,
+          64
+        ],
+        "conv_head": true,
+        "head_dilations": [],
+        "policy_seed": 1
+      },
+      "final_eval": {
+        "sampled": {
+          "frac_nonzero": 0.451904296875,
+          "mean_produced": 12.984619140625
+        },
+        "greedy": {
+          "frac_nonzero": 0.479248046875,
+          "mean_produced": 13.76708984375
+        }
+      },
+      "init": {
+        "pad": "\\\\192.168.0.175\\home\\sim_telemetry_data\\factosim\\checkpoints\\2026-08-09-1953-H001-warm\\seed1\\checkpoint.pt",
+        "task": "H.001",
+        "seed": 1,
+        "steps_done": 999424
+      },
+      "last_iteration": {
+        "iteration": 244,
+        "global_step": 1998848,
+        "mean_reward": 15.9228515625,
+        "frac_nonzero": 0.443359375,
+        "entropy": 0.17919179797172546,
+        "illegal_rate": 0.0,
+        "klaar_rate": 0.708984375,
+        "klaar_beurt": 5.460055096418733,
+        "policy_loss": -3.3848918974399567e-06,
+        "value_loss": 44.65715789794922,
+        "approx_kl": 1.885928213596344e-08,
+        "clipfrac": 0.0,
+        "explained_var": 0.5743342795115003,
+        "lr": 6.559999999999899e-07,
+        "early_stop_kl": 0
+      }
+    }
+  ],
+  "frac_nonzero_mean": 0.451904296875,
+  "frac_nonzero_std": 0.0
+}

@@ -154,7 +154,51 @@ geleerd wordt.
 
 ---
 
-## 5. Wat H.001 als eerste meet: wélke regel heeft hij geleerd?
+## 5. Wélke regel heeft hij geleerd? — **beantwoord: B**
+
+> **UITKOMST (2026-08-09).** Het is **hypothese B**. De warme policy begon
+> H.001 op **0,3516 met entropie 0,040** — exact 4 van de 12 patronen, dus
+> alleen de offset-0-werelden, en volledig deterministisch. Geen enkele bocht.
+>
+> | H.001 | 1M | 2M | 4M | 5M | 6M |
+> |---|---|---|---|---|---|
+> | **koud** | **0,4539** | **0,6289** | **0,6479** | **0,6848** | **0,6926** (10,7×) |
+> | warm (`--init` vanaf G.003) | 0,3926 | 0,4519 | — | 0,4873 (7,5×) | — |
+> | *rechtdoor-plafond (4/12)* | *0,3333* | | | | |
+>
+> Op **elk** gelijk budget wint koud. **De warme keten verliest hier voor het
+> eerst**, en protocolstap 3 wijst dus koud aan.
+>
+> **Het afleren is geen opstartkost maar een blijvende handicap.** Warm kreeg
+> 3M extra steps (2M → 5M) en won daarmee +0,035; zijn laatste venster zakte
+> naar +0,08×. Het gat van 0,20 bleef staan. De opleving die warm vlak vóór
+> die verlenging liet zien (+0,59× tegen +0,34× voor koud) was een
+> schommeling, geen keerpunt — één venster is hier geen trend.
+>
+> **Het mechanisme staat in de entropie**: 0,18 bij warm tegen 0,50 bij koud,
+> en die van warm bewoog sinds 1M niet meer. Een policy die deterministisch
+> binnenkomt op de verkeerde regel herstelt zijn exploratie niet vanzelf; hij
+> houdt een derde van de zoekruimte van een koude policy, miljoenen steps
+> lang.
+>
+> ⚠️ **Dit is één seed per tak.** Op G.002 was de spreiding tussen seeds 0,24
+> — grόter dan dit gat van 0,20. Zolang de twee extra seeds per tak er niet
+> zijn, is dit een sterke aanwijzing en geen bevinding. Zie §6.3b.
+>
+> **De regel die hieruit volgt:**
+>
+> | de nieuwe task vraagt… | transfer |
+> |---|---|
+> | hetzelfde gedrag (G.002 → G.003: langer rechtdoor) | **gratis** — 0,957 bij de eerste meting |
+> | ander gedrag (G.003 → H.001: bochten) | **een last** — kost meer dan het oplevert |
+>
+> Dat verklaart achteraf ook waarom G.003 gratis kwam: zes tegels rechtdoor
+> is nog steeds rechtdoor. De ladder tot en met G.003 heeft nooit iets anders
+> gevraagd dan één gedrag, en heeft dus nooit getoetst of de policy het doel
+> las.
+
+De redenering die tot deze meting leidde, hieronder bewaard — ze geldt bij
+elke volgende trede opnieuw.
 
 De warme policy lost G.001–G.003 op. Maar **welke** regel hij daarvoor
 gebruikt is nooit gemeten, en er zijn er twee die álle G-resultaten even goed
@@ -248,6 +292,46 @@ G.003 liet zien (§1).
 > dan draagt de geleerde regel over (A-achtig). Wint koud, of lopen ze gelijk,
 > dan zit de prior in de weg (B-achtig) en is de warme keten op déze overgang
 > geen versnelling.
+>
+> **Op H.001 uitgevoerd en het werkte** — koud 0,4539 tegen warm 0,3926, zie
+> §5. Houd deze stap dus aan bij elke trede; hij kost één extra run en
+> voorkomt dat er een halve ladder op een verkeerde prior gebouwd wordt.
+
+**Kijk bij de warme run naar de entropie in de eerste iteratie.** Start die
+onder ~0,1, dan komt er een uitgeconvergeerde policy binnen die eerst moet
+afleren voordat er iets bij kan. Op H.001 was dat 0,040 en de hele run stond
+in het teken van dat afleren. Dat is vooraf zichtbaar, niet pas achteraf.
+
+### 6.3b De volgorde bij een beslissing (Koen, 2026-08-09)
+
+Eén seed beslist niets, maar drie seeds van beide takken kosten zes runs. De
+gekozen volgorde houdt dat betaalbaar:
+
+1. **Eerst de leidende seed uitmelken** met `--resume` tot de groei stagneert
+   (venstertabel hierboven). Pas dan weet je wat die tak werkelijk haalt in
+   plaats van waar hij toevallig stond bij 1M.
+2. **Daarna twee extra seeds van elk**, om te zien of het verschil een trend
+   is of een uitzondering.
+
+> Dit is niet overdreven voorzichtig. Op G.002 lag de spreiding tussen seeds
+> op 0,7534 / 0,9893 / 0,7554 — groter dan het verschil tussen koud en warm
+> op H.001 (0,4539 tegen 0,3926). **Zonder meerdere seeds is dat verschil dus
+> niet te onderscheiden van toeval.**
+
+**Vraag bij die seeds meteen de uitsplitsing per offset op**, niet alleen het
+totaal. Op G.002 verschilde per seed wélke windrichting wegviel (F49), en
+alleen de uitsplitsing liet dat zien — het gemiddelde las als een structureel
+tekort terwijl het een muntworp was. Hetzelfde kan hier per offset gebeuren:
+
+| | offset −1 | offset 0 | offset +1 |
+|---|---|---|---|
+| warm (gemeten) | ~0 % | ~100 % | ~0 % |
+| koud | ? | ? | ? |
+
+Van warm is dit bekend uit de startwaarde 0,3516 bij entropie 0,040 — exact
+4 van de 12 patronen. Van koud niet: 0,4539 kan "alle rechte plus een derde
+van de bochten" zijn, maar net zo goed een heel andere verdeling met hetzelfde
+totaal.
 
 **4. Klein = een korte keten, niet een klein bord** (Koen, 2026-08-09).
 

@@ -92,6 +92,62 @@ entiteiten in `sim.py`, ertsveld naar 3×3, en SC1 opnieuw meten.
 
 ## BESLISSINGEN
 
+### DEC-26 · 2026-08-09 · Het budgetprotocol rekent in procentpunten, niet in ×vloer
+
+**Beslissing (Koen):** *"ja, klopt, ik zou ook omrekenen naar procentpunten,
+dat gaat algemener zijn dan dit."*
+
+Het protocol vergelijkt de laatste twee vensters van 20 % van een run en
+besluit daarop of er verlengd wordt. De drempels stonden in **×vloer**, en die
+maat is schaalafhankelijk: dezelfde relatieve groei geeft een ander getal
+zodra de vloer verandert.
+
+Gemeten op 2026-08-09: **+1,7 procentpunt** groei is `+0,20×` op G.001
+(vloer 0,086) en `+0,69×` op G.002 (vloer 0,025) — de eerste zegt "verleng 1M",
+de tweede "verleng 3M", bij precies dezelfde vooruitgang.
+
+| winst over het venster | actie |
+|---|---|
+| > +2,25 pp | +3M steps |
+| +0,75 … +2,25 pp | +2M |
+| +0,30 … +0,75 pp | +1M |
+| < +0,30 pp | stoppen — hij zit vast |
+
+Omgerekend uit de oorspronkelijke drempels bij de C.002-vloer van 0,15, waar
+ze op gekalibreerd waren. Let bij het stoppen ook op de entropie: zakt die
+onder ~0,1 terwijl de score ver van het plafond ligt, dan is die seed
+verloren.
+
+---
+
+### DEC-25 · 2026-08-09 · De conv-head is de standaard, de Linear-kop vervalt
+
+**Aanleiding (Koen):** *"De Linear-head vervalt. Niet omdat hij slecht
+presteert — hij haalt 4,80× op C.002 — maar omdat hij kwadratisch schaalt."*
+
+| bord | `Linear(c2·H·W → n_actions)` | `Conv2d(c2 → 15)` |
+|---|---|---|
+| 12×12 | 19,9M parameters | 8.640 |
+| 24×24 | 319M | 8.640 |
+| 48×48 | 5,1 miljard | 8.640 |
+
+Een echte Factorio-kaart is duizenden tegels breed, dus dit is geen
+optimalisatieprobleem maar een muur.
+
+**Wat de omslag mogelijk maakte:** de conv-kop loopt op C.002 vast op 2,04×
+(F47) omdat die task vraagt het héle bord te lezen. Op G.001, waar het doel op
+vaste korte afstand ligt, haalt dezelfde kop 100 % (F48). De beperking zat in
+de taakopzet, niet in de architectuur — en die niet-lokaliteit is een
+eigenschap van ons ontwerp, niet van het spel.
+
+**Openstaand:** de **critic** is nog wel grid-gebonden
+(`nn.Linear(c2·h·w, 1)`), dus een checkpoint past nog niet op een groter bord
+zonder die laag opnieuw te leren. De fix is dezelfde behandeling als
+`actor_speciaal`: global average pooling en `nn.Linear(c2, 1)`. Zie
+`docs/H-LADDER.md` §6.4.
+
+---
+
 ### DEC-24 · 2026-08-08 · De klaar-bonus normaliseert op wat de task minimaal vraagt
 
 **Beslissing (Koen):** *"ik zou de klaar-factor altijd 3 laten zijn bij het
