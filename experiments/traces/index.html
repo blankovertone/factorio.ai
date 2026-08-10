@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8"><title>factosim — de basisladder</title>
+<style>
+ body{font:15px/1.5 system-ui,sans-serif;margin:2rem auto;max-width:56rem;
+      padding:0 1rem;color:#1a1a1a;background:#fff}
+ h1{font-size:1.4rem;margin-bottom:.2rem}
+ p.sub{color:#666;margin-top:0}
+ table{border-collapse:collapse;width:100%}
+ th,td{padding:.45rem .6rem;border-bottom:1px solid #e5e5e5;text-align:left;
+       vertical-align:top}
+ th{font-weight:600;font-size:.85rem;color:#555;text-transform:uppercase;
+     letter-spacing:.03em}
+ td.naam{font-weight:600;font-variant-numeric:tabular-nums}
+ td.num{font-variant-numeric:tabular-nums;color:#444}
+ a{color:#0b5cad;text-decoration:none;margin-right:.5rem}
+ a:hover{text-decoration:underline}
+ .var{background:#fff3cd;padding:.05rem .35rem;border-radius:3px}
+ tr.ladder td{padding-top:1.4rem;font-weight:600;border-bottom:2px solid #333}
+ tr.ladder small{font-weight:400;color:#666}
+ @media(prefers-color-scheme:dark){
+   body{background:#161616;color:#e8e8e8} th{color:#aaa}
+   th,td{border-color:#333} td.num{color:#bbb} a{color:#6cb6ff}
+   .var{background:#4a3f13} tr.ladder td{border-color:#777}
+   tr.ladder small{color:#aaa}}
+</style>
+<h1>factosim — de leerladders</h1>
+<p class=sub>De scripted oplossing per task. Klik een seed om de bouwstappen
+te doorlopen. Wat elke task vraagt en waarom staat in
+<code>docs/CURRICULUM.md</code>. Wat getrainde runs ervan <i>gemaakt</i> hebben staat in <a href="runs.html">het runoverzicht</a>.</p>
+<table>
+<tr><th>Task<th>De agent plaatst<th>Zetten<th>Beurten<th>Wat varieert<th>Bekijk</tr>
+<tr class=ladder><td colspan=6>de basisladder <small>— gemeten op het oude masker (alleen entiteitstype)</small></tr>
+<tr><td class=naam>B.001<td>belt<td class=num>1<td class=num>6<td>niets<td><a href="B.001-scripted-seed0.html">seed 0</a></tr>
+<tr><td class=naam>B.002<td>belt<td class=num>1<td class=num>6<td><span class=var>plek</span><td><a href="B.002-scripted-seed0.html">seed 0</a><a href="B.002-scripted-seed1.html">seed 1</a><a href="B.002-scripted-seed2.html">seed 2</a></tr>
+<tr><td class=naam>B.003<td>belt<td class=num>1<td class=num>6<td><span class=var>opzet + plek</span><td><a href="B.003-scripted-seed0.html">seed 0</a><a href="B.003-scripted-seed1.html">seed 1</a><a href="B.003-scripted-seed2.html">seed 2</a></tr>
+<tr><td class=naam>B.004<td>inserter<td class=num>2<td class=num>6<td><span class=var>opzet + plek</span><td><a href="B.004-scripted-seed0.html">seed 0</a><a href="B.004-scripted-seed1.html">seed 1</a><a href="B.004-scripted-seed2.html">seed 2</a></tr>
+<tr><td class=naam>B.005<td>belt<td class=num>0–13<td class=num>16<td><span class=var>opzet + plek</span><td><a href="B.005-scripted-seed0.html">seed 0</a><a href="B.005-scripted-seed1.html">seed 1</a><a href="B.005-scripted-seed2.html">seed 2</a></tr>
+<tr class=ladder><td colspan=6>de C-ladder <small>— op het dynamische masker — F37; getallen staan náást de B-ladder, niet erachter</small></tr>
+<tr><td class=naam>C.001<td>belt<td class=num>4<td class=num>8<td>niets<td><a href="C.001-scripted-seed0.html">seed 0</a></tr>
+<tr><td class=naam>C.002<td>belt<td class=num>0–13<td class=num>16<td><span class=var>opzet + plek</span><td><a href="C.002-scripted-seed0.html">seed 0</a><a href="C.002-scripted-seed1.html">seed 1</a><a href="C.002-scripted-seed2.html">seed 2</a></tr>
+</table>

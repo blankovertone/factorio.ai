@@ -22,7 +22,8 @@ tensorboard/
 wandb/
 
 # Traces zijn HTML + JSON en lopen op tot tientallen MB per task.
-experiments/traces/
+# experiments/traces/
+# experiments/runs/
 
 # Spel-data: auteursrechtelijk beschermd (Wube). Prima voor eigen gebruik,
 # nooit in de geschiedenis -- dan hoeft die niet herschreven te worden als
