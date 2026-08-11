@@ -534,7 +534,11 @@ def main():
                        "fast_replace": args.fast_replace,
                        "budget_override": args.budget,
                        "afstand_override": args.afstand,
-                       "doelrichting": not args.geen_doelrichting,
+                       # Van de ENV, niet van de vlag: I.003 zet dit hard op
+                       # False omdat de pijlen daar de definitie van de task
+                       # zijn. Zonder deze regel meldt config.json `true` bij
+                       # een run die zonder pijlen draaide.
+                       "doelrichting": bool(_ref.doelrichting),
                        # Waarover de lr uitdooft. Bij een resume kan dit uit
                        # het checkpoint komen en dus afwijken van
                        # --total-steps; run_one print dat dan.

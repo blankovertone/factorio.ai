@@ -1309,6 +1309,293 @@ def i001(cfg=None, budget=19, min_manhattan=4, **kw):
                 **kw)
 
 
+def i003(cfg=None, **kw):
+    """I.003 -- I.001 zonder de pijlen. De ablatie van de richtingskanalen.
+
+    Koens opzet (2026-08-11). Exact dezelfde wereld als I.001: zelfde
+    opzettabel, zelfde budget, zelfde palette. Het enige verschil is dat
+    `k_doel_dy` en `k_doel_dx` op nul staan in plaats van naar de kist te
+    wijzen. Zelfde netwerkvorm dus, zelfde aantal kanalen -- een checkpoint
+    van I.001 past er zonder migratie op, en de vergelijking meet puur wat
+    die twee kanalen bijdragen.
+
+    **`doelrichting` wordt hier HARD gezet, niet via `setdefault`.** Dat is
+    een omkering van de normale voorrang: overal elders wint een CLI-vlag van
+    een task-default. `scripts/train.py:build_env()` geeft `doelrichting`
+    altijd expliciet mee, dus een `setdefault` zou stil overschreven worden en
+    dan zou I.003 identiek aan I.001 draaien zonder dat iets dat meldt. Bij
+    deze task zijn de pijlen geen instelling maar de definitie.
+    """
+    kw["doelrichting"] = False
+    return i001(cfg=cfg, **kw)
+
+
+FURNACE_H = int(GROOTTE_H[FURNACE])
+FURNACE_W = int(GROOTTE_W[FURNACE])
+_I2_CACHE = {}
+
+
+def _buren_van(y, x, h, w, hoogte, breedte):
+    """De cellen die aan een h x w-blok grenzen, met de kant waar ze liggen.
+
+    Geeft (cel, richting-naar-het-blok): een inserter op die cel met die
+    richting pakt van de cel áchter zich en zet in het blok.
+    """
+    uit = []
+    for dx in range(w):
+        uit.append(((y - 1, x + dx), 2))            # boven, wijst zuid
+        uit.append(((y + h, x + dx), 0))            # onder, wijst noord
+    for dy in range(h):
+        uit.append(((y + dy, x - 1), 1))            # links, wijst oost
+        uit.append(((y + dy, x + w), 3))            # rechts, wijst west
+    return [(c, d) for c, d in uit
+            if 0 <= c[0] < hoogte and 0 <= c[1] < breedte]
+
+
+def _i2_opzet(rng, hoogte, breedte, min_route, max_route):
+    """Eén I.002-opzet, of None als de trekking niet past.
+
+    Sampling in plaats van enumeratie: drill x richting x furnace x kist zijn
+    ruim zeven miljoen combinaties, en daar is de overgrote meerderheid van
+    ongeldig. Trekken en valideren is goedkoper dan alles aflopen.
+    """
+    DY, DX = (-1, 0, 1, 0), (0, 1, 0, -1)
+    ay = int(rng.integers(0, hoogte - DRILL_H + 1))
+    ax = int(rng.integers(0, breedte - DRILL_W + 1))
+    d = int(rng.integers(0, 4))
+    uy, ux = _drill_uitvoer(np.int64(ay), np.int64(ax), np.int64(d))
+    uy, ux = int(uy), int(ux)
+    if not (1 <= uy <= hoogte - 2 and 1 <= ux <= breedte - 2):
+        return None
+    drill = {(ay + i, ax + j) for i in range(DRILL_H) for j in range(DRILL_W)}
+
+    fy = int(rng.integers(0, hoogte - FURNACE_H + 1))
+    fx = int(rng.integers(0, breedte - FURNACE_W + 1))
+    oven = {(fy + i, fx + j) for i in range(FURNACE_H) for j in range(FURNACE_W)}
+    if oven & drill or (uy, ux) in oven:
+        return None
+
+    ky = int(rng.integers(0, hoogte))
+    kx = int(rng.integers(0, breedte))
+    if (ky, kx) in drill or (ky, kx) in oven or (ky, kx) == (uy, ux):
+        return None
+
+    # drie inserters rond de furnace: erts erin, platen eruit, coal erin
+    buren = _buren_van(fy, fx, FURNACE_H, FURNACE_W, hoogte, breedte)
+    buren = [(c, r) for c, r in buren
+             if c not in drill and c != (ky, kx) and c != (uy, ux)]
+    if len(buren) < 3:
+        return None
+    keuze = rng.permutation(len(buren))[:3]
+    (i1, r1), (i2, r2), (st, rst) = [buren[k] for k in keuze]
+
+    # inserter2 haalt UIT de furnace, dus hij wijst van de furnace af
+    r2_uit = (r2 + 2) % 4
+    start2 = (i2[0] + DY[r2_uit], i2[1] + DX[r2_uit])
+    # de coal-bron ligt achter de stoker
+    bron = (st[0] - DY[rst], st[1] - DX[rst])
+    # waar route 1 eindigt: de cel achter inserter1
+    eind1 = (i1[0] - DY[r1], i1[1] - DX[r1])
+
+    vast = {i1, i2, st, bron, start2, (uy, ux), (ky, kx)} | drill | oven
+
+    # inserter bij de kist: pakt van de cel erachter, zet in de kist
+    kbuur = [(c, r) for c, r in _buren_van(ky, kx, 1, 1, hoogte, breedte)
+             if c not in vast]
+    if not kbuur:
+        return None
+    i3, r3 = kbuur[int(rng.integers(0, len(kbuur)))]
+    eind2 = (i3[0] - DY[r3], i3[1] - DX[r3])
+
+    # Eén centrale controle in plaats van een check per cel. Die losse checks
+    # misten er stil twee -- de coal-bron en de kist-inserter mochten op de
+    # uitvoertegel van de drill landen, waar `_plaats` ze daarna overschreef
+    # met de voorgebouwde belt. De scripted agent bleef dan de rest van de
+    # beurten dezelfde onmogelijke cel proberen: 98,0 % in plaats van 100 %.
+    #
+    # `entiteit` is alles wat er vast staat, `route` is elk uiteinde dat vrij
+    # moet blijven. Niets mag elkaar raken.
+    entiteit = [i1, i2, st, bron, i3, (ky, kx)]
+    route = [(uy, ux), eind1, start2, eind2]
+    if len(set(entiteit + route)) < len(entiteit) + len(route):
+        return None
+    for c in entiteit + route:
+        if not (0 <= c[0] < hoogte and 0 <= c[1] < breedte):
+            return None
+        if c in drill or c in oven:
+            return None
+
+    blok = drill | oven | set(entiteit)
+    # Een bovengrens is geen luxe: zonder hem lopen de twee routes samen op
+    # tot 51 belts, en dan vraagt het budget 52 -- bij n_envs 128 blijven er
+    # dan 2 400 gradient-stappen per 1M over, tegen 24 992 op H.001. De taak
+    # zou niet aan de architectuur bezwijken maar aan het aantal updates.
+    #
+    # `start2` staat expliciet in de weg van route 1: die cel is de eerste,
+    # VOORGEBOUWDE belt van route 2 en heeft daar zijn eigen richting. Loopt
+    # route 1 er doorheen, dan overschrijft de agent hem en valt route 2 stil
+    # -- zonder dat er iets illegaals gebeurt.
+    pad1 = _i_bfs((uy, ux), eind1, blok | {start2}, hoogte, breedte)
+    if pad1 is None or not (min_route <= len(pad1) <= max_route):
+        return None
+    pad2 = _i_bfs(start2, eind2, blok | set(pad1), hoogte, breedte)
+    if pad2 is None or not (min_route <= len(pad2) <= max_route):
+        return None
+    return dict(ay=ay, ax=ax, d=d, fy=fy, fx=fx, ky=ky, kx=kx,
+                i1=i1, r1=r1, i2=i2, r2=r2_uit, st=st, rst=rst, bron=bron,
+                i3=i3, r3=r3, pad1=pad1, pad2=pad2)
+
+
+def i2_opzetten(hoogte=12, breedte=12, min_route=3, max_route=8,
+                n_doel=8000, seed=0):
+    """`n_doel` geldige I.002-opzetten, gecachet per bordgrootte.
+
+    Beide routes zitten erin: drill-uitvoer -> inserter bij de furnace, en
+    furnace-uitgang -> inserter bij de kist. De eerste cel van BEIDE routes is
+    voorgebouwd, want `instroom` erkent alleen een belt of drill als bron --
+    een inserter die op een lege cel zet geeft geen instroom, dus zonder die
+    voorgebouwde belt kan de agent de tweede route niet beginnen.
+    """
+    sleutel = (hoogte, breedte, min_route, max_route, n_doel, seed)
+    if sleutel in _I2_CACHE:
+        return _I2_CACHE[sleutel]
+
+    rng = np.random.default_rng(seed)
+    rijen, pogingen = [], 0
+    while len(rijen) < n_doel and pogingen < n_doel * 200:
+        pogingen += 1
+        o = _i2_opzet(rng, hoogte, breedte, min_route, max_route)
+        if o:
+            rijen.append(o)
+    if len(rijen) < n_doel // 2:
+        raise ValueError(f"te weinig opzetten: {len(rijen)} in {pogingen} pogingen")
+
+    n = len(rijen)
+    m1 = max(len(r["pad1"]) for r in rijen)
+    m2 = max(len(r["pad2"]) for r in rijen)
+    uit = {"n": n, "m1": m1, "m2": m2}
+    for k in ("ay", "ax", "d", "fy", "fx", "ky", "kx", "r1", "r2", "rst", "r3"):
+        uit[k] = np.array([r[k] for r in rijen], np.int64)
+    for k in ("i1", "i2", "st", "bron", "i3"):
+        uit[k + "_y"] = np.array([r[k][0] for r in rijen], np.int64)
+        uit[k + "_x"] = np.array([r[k][1] for r in rijen], np.int64)
+    for tag, m, eind_ins in (("p1", m1, "i1"), ("p2", m2, "i3")):
+        uit[tag + "_y"] = np.zeros((n, m), np.int64)
+        uit[tag + "_x"] = np.zeros((n, m), np.int64)
+        uit[tag + "_d"] = np.zeros((n, m), np.int64)
+        uit[tag + "_len"] = np.array([len(r["pad1" if tag == "p1" else "pad2"])
+                                      for r in rijen], np.int64)
+        for i, r in enumerate(rijen):
+            pad = r["pad1" if tag == "p1" else "pad2"]
+            naar = r[eind_ins]
+            for j, cel in enumerate(pad):
+                uit[tag + "_y"][i, j], uit[tag + "_x"][i, j] = cel
+                volgend = pad[j + 1] if j + 1 < len(pad) else naar
+                uit[tag + "_d"][i, j] = _richting_naar(cel, volgend)
+            for j in range(len(pad), m):
+                uit[tag + "_y"][i, j], uit[tag + "_x"][i, j] = pad[-1]
+                uit[tag + "_d"][i, j] = uit[tag + "_d"][i, len(pad) - 1]
+    _I2_CACHE[sleutel] = uit
+    return uit
+
+
+def i002(cfg=None, budget=15, min_route=3, max_route=8, n_opzetten=8000,
+         seed=0, **kw):
+    """I.002 -- I.001 met een furnace ertussen: erts -> plaat.
+
+    Koens opzet (2026-08-11). Alles staat vrij: drill, furnace en kist elk
+    ergens op het bord, de drill in elke richting. De agent legt TWEE ketens:
+    drill -> furnace en furnace -> kist. De kist telt PLATEN, geen erts, dus
+    een halve oplossing scoort exact nul: pas als BEIDE ketens af zijn komt er
+    reward. Met `transport_bonus` op 0 -- zoals I.001 draaide -- is er
+    onderweg dus geen enkel dicht signaal. De random vloer is niettemin niet
+    nul (0,0017 tegen 0,036 op I.001), dus er is gradient, maar twintig keer
+    dunner.
+
+    **De richtingskanalen blijven ongewijzigd** -- dat is de kern van de test.
+    `k_doel_dy`/`k_doel_dx` wijzen naar de kist, dus naar het EINDdoel. Voor
+    de eerste keten wijzen ze langs de furnace heen, niet ernaartoe. Of de
+    agent daar toch de weg vindt is precies wat we meten: helpt een
+    richtingssignaal dat maar de helft van de opgave beschrijft, of stuurt
+    het de eerste keten juist voorbij de furnace?
+
+    Voorgebouwd staat alles wat geen belt is, plus de EERSTE belt van beide
+    routes. Die tweede is geen cadeau maar een noodzaak: `_instroom()` erkent
+    alleen een belt (`sim.front`) en een drill (`sim.uit`) als bron, en een
+    inserter die op een lege cel zet geeft dus geen instroom. Zonder die belt
+    is er onder `--instroom` geen enkele geldige actie om route 2 te beginnen.
+    """
+    kw.setdefault("palette", {BELT})
+
+    def prebuild(e):
+        n, H, W = e.sim.N, e.cfg.height, e.cfg.width
+        t = i2_opzetten(H, W, min_route, max_route, n_opzetten, seed)
+        idx = e.sim.rng.integers(0, t["n"], size=n)
+        g = lambda k: t[k][idx]
+
+        ay, ax, d = g("ay"), g("ax"), g("d")
+        fy, fx = g("fy"), g("fx")
+        ky, kx = g("ky"), g("kx")
+        p1y, p1x, p1d, l1 = g("p1_y"), g("p1_x"), g("p1_d"), g("p1_len")
+        p2y, p2x, p2d, l2 = g("p2_y"), g("p2_x"), g("p2_d"), g("p2_len")
+
+        _zet_erts(e.sim, ay, ax)
+        env = np.arange(n)
+
+        # De negen vaste entiteiten. Volgorde: drill, furnace, kist,
+        # bron-kist, de drie inserters rond de furnace, de inserter bij de
+        # kist, en de eerste belt van elke route.
+        vast = [
+            (ay, ax, DRILL, d),
+            (fy, fx, FURNACE, np.zeros(n, np.int64)),
+            (ky, kx, CHEST, np.zeros(n, np.int64)),
+            (g("bron_y"), g("bron_x"), CHEST, np.zeros(n, np.int64)),
+            (g("i1_y"), g("i1_x"), INSERTER, g("r1")),
+            (g("i2_y"), g("i2_x"), INSERTER, g("r2")),
+            (g("st_y"), g("st_x"), INSERTER, g("rst")),
+            (g("i3_y"), g("i3_x"), INSERTER, g("r3")),
+            (p1y[:, 0], p1x[:, 0], BELT, p1d[:, 0]),
+            (p2y[:, 0], p2x[:, 0], BELT, p2d[:, 0]),
+        ]
+        _plaats(e.sim, np.tile(env, len(vast)),
+                np.concatenate([v[0] for v in vast]),
+                np.concatenate([v[1] for v in vast]),
+                np.concatenate([np.full(n, v[2], np.int8) for v in vast]),
+                np.concatenate([v[3] for v in vast]))
+
+        # De brandstoftoevoer: een kist die COAL levert en niet leegraakt.
+        # Zonder dit staat de furnace stil en komt er geen enkele plaat --
+        # stil, zonder foutmelding (DEC-23).
+        e.sim.chest_bron[:] = 0
+        e.sim.chest_bron[env, g("bron_y"), g("bron_x")] = COAL
+
+        # -- het doelplan: de vaste delen plus beide routes -------------------
+        vy = np.stack([v[0] for v in vast], 1)
+        vx = np.stack([v[1] for v in vast], 1)
+        ve = np.stack([np.full(n, v[2], np.int8) for v in vast], 1)
+        vd = np.stack([v[3] for v in vast], 1)
+        ok1 = np.arange(t["m1"])[None] < l1[:, None]
+        ok2 = np.arange(t["m2"])[None] < l2[:, None]
+        e.doel_y = np.concatenate([vy, p1y, p2y], axis=1)
+        e.doel_x = np.concatenate([vx, p1x, p2x], axis=1)
+        e.doel_ent = np.concatenate(
+            [ve, np.full((n, t["m1"] + t["m2"]), BELT, np.int8)], axis=1)
+        e.doel_dir = np.concatenate([vd, p1d, p2d], axis=1)
+        e.doel_geldig = np.concatenate(
+            [np.ones((n, len(vast)), bool), ok1, ok2], axis=1)
+
+        e.rij_drill, e.kol_erts = ay, ax
+        e.rij_kist, e.kol_kist = ky, kx
+        e.richting = d
+        e._patroon_id = d
+        e._patroon_namen = ["N", "O", "Z", "W"]
+        zet_doel_afstand(e.sim, ky, kx)
+
+    return Task(prebuild, budget=budget, doelplan=True, target_item=PLATE,
+                cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
+                **kw)
+
+
 # De basisladder (DEC-15). Namen zonder beschrijving: wat een task doet
 # staat in docs/CURRICULUM.md en nergens anders, zodat er maar één plek is
 # die bijgewerkt moet worden.
@@ -1318,7 +1605,7 @@ TASKS = {
     "C.001": c001, "C.002": c002,
     "G.001": g001, "G.002": g002, "G.003": g003,
     "H.001": h001,
-    "I.001": i001,
+    "I.001": i001, "I.002": i002, "I.003": i003,
 }
 
 # De volgorde waarin getraind wordt. Elke task voegt precies één ding toe
@@ -1343,7 +1630,10 @@ CURRICULUM_H = ["H.001"]
 # De I-ladder: drill en kist volledig vrij op het bord. Geen parametrisering
 # meer die wij bedacht hebben -- in het spel staat de kist ergens en zoek je
 # de weg.
-CURRICULUM_I = ["I.001"]
+CURRICULUM_I = ["I.001", "I.002"]
+
+# I.003 staat er bewust NIET in: het is geen trede maar een ablatie van
+# I.001. Wie de ladder afloopt moet hem niet tegenkomen.
 
 
 def make(name, cfg=None, **kw):
