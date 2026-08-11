@@ -54,7 +54,7 @@ def git_hash():
 def build_env(task, n_envs, seed, klaar_bonus=0.0, grid=12,
               transport_bonus=0.0, dode_belt_straf=0.0, nabij_bonus=0.0,
               dyn_masker=False, frontier=False, instroom=False,
-              fast_replace=False):
+              fast_replace=False, budget=None):
     # Het ertsveld moet op het bord passen; bij een klein grid schuift het mee.
     # Voor een variabele task doet de startplek er niet toe -- die wordt bij
     # elke reset toch overschreven -- maar hij mag niet buiten het bord vallen.
@@ -65,7 +65,8 @@ def build_env(task, n_envs, seed, klaar_bonus=0.0, grid=12,
                              fast_replace=fast_replace),
                 klaar_bonus=klaar_bonus, transport_bonus=transport_bonus,
                 dode_belt_straf=dode_belt_straf, nabij_bonus=nabij_bonus,
-                dyn_masker=dyn_masker, frontier=frontier, instroom=instroom)
+                dyn_masker=dyn_masker, frontier=frontier, instroom=instroom,
+                **({} if budget is None else {"budget": budget}))
 
 
 def _palette_info(env):
@@ -193,16 +194,23 @@ def laad_resume(pad, seed, task):
         print(f"[seed {seed}] checkpoint gemigreerd: "
               f"{ckpt['model']['body.0.weight'].shape[1]} -> "
               f"{model['body.0.weight'].shape[1]} observatiekanalen")
+    # Waarover de lr uitdooft, uit de ÉÉRSTE run. Zonder dit herrekent een
+    # vervolg het schema over het nieuwe `--total-steps` en springt de lr
+    # terug omhoog -- dan is "1M + 3M + 2M" iets anders dan "6M in één keer",
+    # en vergelijk je twee takken die verschillende lr-curves gelopen hebben.
+    anneal = int(ckpt.get("anneal_over") or ckpt.get("ppo_config", {})
+                 .get("total_steps") or gedaan)
     return (model, opt, gedaan,
             {"pad": str(kandidaat), "task": ckpt.get("task"),
-             "seed": ckpt.get("seed"), "steps_done": gedaan})
+             "seed": ckpt.get("seed"), "steps_done": gedaan,
+             "anneal_over": anneal})
 
 
 def run_one(args, seed, out_dir, device):
     env = build_env(args.task, args.n_envs, seed, args.klaar_bonus, args.grid,
                     args.transport_bonus, args.dode_belt_straf,
                     args.nabij_bonus, args.dyn_masker, args.frontier,
-                    args.instroom, args.fast_replace)
+                    args.instroom, args.fast_replace, args.budget)
     cfg = PPOConfig(total_steps=args.total_steps, num_steps=args.num_steps,
                     lr=args.lr, ent_coef=args.ent_coef, gamma=args.gamma,
                     num_minibatches=args.num_minibatches,
@@ -211,12 +219,24 @@ def run_one(args, seed, out_dir, device):
                     head_dilations=tuple(args.head_dilations))
 
     init_state, init_info = (None, None)
-    opt_state, start_step = None, 0
+    opt_state, start_step, anneal_over = None, 0, args.anneal_over
     if args.resume:
         init_state, opt_state, start_step, init_info = laad_resume(
             args.resume, seed, args.task)
+        # Een expliciete --anneal-over wint: die zegt wat je WIL, het
+        # checkpoint zegt alleen wat er was.
+        anneal_over = args.anneal_over or init_info.get("anneal_over")
         print(f"[seed {seed}] vervolg vanaf {init_info['pad']} "
               f"({start_step:,} van {args.total_steps:,} steps gedaan)")
+        if anneal_over and anneal_over != args.total_steps:
+            print(f"[seed {seed}] lr dooft uit over {anneal_over:,} steps "
+                  f"(schema van de eerste run) — niet over "
+                  f"{args.total_steps:,}, want dan springt hij terug omhoog")
+            if args.total_steps > anneal_over:
+                print(f"[seed {seed}] LET OP: je verlengt voorbij dat schema. "
+                      f"De lr blijft constant in plaats van uit te doven. "
+                      f"Zet --anneal-over bij de eerste run op het verwachte "
+                      f"eindtotaal om dat te vermijden")
         if start_step >= args.total_steps:
             raise SystemExit(
                 f"--total-steps ({args.total_steps:,}) is niet meer dan er al "
@@ -247,15 +267,18 @@ def run_one(args, seed, out_dir, device):
             print(f"  it {m['iteration']:4d}  step {m['global_step']:>9,}  "
                   f"frac_nonzero {m['frac_nonzero']:.4f}  "
                   f"reward {m['mean_reward']:7.3f}  "
-                  f"entropy {m['entropy']:5.2f}  "
-                  f"illegal {m['illegal_rate']:.3f}  "
+                  f"entropy {m['entropy']:5.2f}"
+                  # Genormaliseerd erbij: de ruwe entropie hangt af van hoeveel
+                  # acties er die beurt geldig waren, en dat verschilt per
+                  # conditie. Tussen runs is alleen deze vergelijkbaar (§2.2).
+                  f"/{m['entropy_norm']:.2f}n  "
                   f"klaar {m['klaar_rate']:.3f}@{m['klaar_beurt']:.1f}  "
                   f"{sps:,.0f} steps/s")
 
     print(f"[seed {seed}] trainen op {args.task}, {args.total_steps:,} env-steps")
     net, history, eind = train(env, cfg, device=device, on_iteration=log,
                                init_state=init_state, opt_state=opt_state,
-                               start_step=start_step)
+                               start_step=start_step, anneal_over=anneal_over)
     fh.close()
 
     ckpt_pad = ckpt_dir / "checkpoint.pt"
@@ -264,7 +287,8 @@ def run_one(args, seed, out_dir, device):
                 # Voor `--resume`: zonder deze twee begint een vervolg met een
                 # koude optimizer en een lr die terugspringt naar het begin.
                 "optimizer": eind["optimizer"],
-                "steps_done": eind["steps_done"]},
+                "steps_done": eind["steps_done"],
+                "anneal_over": eind["anneal_over"]},
                ckpt_pad)
     # De administratie wijst naar de gewichten, zodat een run op de andere
     # machine te volgen is ook al staat het bestand daar niet.
@@ -273,7 +297,7 @@ def run_one(args, seed, out_dir, device):
     eval_env = build_env(args.task, args.n_envs, seed + 10_000, args.klaar_bonus,
                          args.grid, args.transport_bonus, args.dode_belt_straf,
                          args.nabij_bonus, args.dyn_masker, args.frontier,
-                         args.instroom, args.fast_replace)
+                         args.instroom, args.fast_replace, args.budget)
     final = {"sampled": evaluate(eval_env, net, args.eval_episodes, device),
              "greedy": evaluate(eval_env, net, args.eval_episodes, device,
                                 greedy=True)}
@@ -365,6 +389,17 @@ def main():
                    help="aftrek per zelf geplaatste belt die nooit iets "
                         "gedragen heeft. Telt alleen mee als er geproduceerd "
                         "is, anders wordt niets bouwen de veiligste zet")
+    p.add_argument("--anneal-over", type=int, default=None, metavar="N",
+                   help="waarover de lr uitdooft. Default: --total-steps. Zet "
+                        "dit bij de EERSTE run op het verwachte EINDtotaal als "
+                        "je van plan bent te verlengen — dan is 1M+3M+2M exact "
+                        "gelijk aan 6M in één keer. Zonder dit eindigt run 1 op "
+                        "lr 0 en valt elk vervolg terug op een constante lr")
+    p.add_argument("--budget", type=int, default=None, metavar="N",
+                   help="bouwbeurten per episode; overschrijft wat de task "
+                        "zelf kiest. De scripted agent is op beurt 3-4 klaar, "
+                        "dus de rest levert alleen noop/klaar-beslissingen op "
+                        "en verdunt elke batch (review 2026-08-10 §2.5)")
     p.add_argument("--grid", type=int, default=12, metavar="N",
                    help="bordgrootte NxN (default 12). Een kleiner bord "
                         "verandert de actieruimte, dus checkpoints van een "
@@ -445,17 +480,26 @@ def main():
     results = [run_one(args, s, out_dir, args.device) for s in args.seeds]
 
     fn = [r["final_eval"]["sampled"]["frac_nonzero"] for r in results]
+    # De referentie-env voor de administratie: exact de vlaggen waarmee
+    # getraind is, zodat config.json de run beschrijft die er stond.
+    _ref = build_env(args.task, args.n_envs, 0, args.klaar_bonus, args.grid,
+                     args.transport_bonus, args.dode_belt_straf,
+                     args.nabij_bonus, args.dyn_masker, args.frontier,
+                     args.instroom, args.fast_replace, args.budget)
     summary = {
         "task": args.task, "seeds": args.seeds, "n_envs": args.n_envs,
         "total_steps": args.total_steps, "device": args.device,
         "git_hash": git_hash(), "smoke": args.smoke, "grid": args.grid,
-        "env_config": {f.name: getattr(build_env(args.task, args.n_envs, 0, 0.0, args.grid).cfg,
-                                       f.name) for f in fields(Config)},
-        "env_params": {"build_steps": build_env(args.task, args.n_envs, 0, 0.0, args.grid).build_steps,
-                       "ticks_per_step": build_env(args.task, args.n_envs, 0, 0.0, args.grid).ticks_per_step,
-                       "settle_ticks": build_env(args.task, args.n_envs, 0, 0.0, args.grid).settle_ticks,
-                       "first_item_bonus": build_env(args.task, args.n_envs, 0, 0.0, args.grid).first_item_bonus,
-                       "illegal_penalty": build_env(args.task, args.n_envs, 0, 0.0, args.grid).illegal_penalty,
+        # ÉÉN env met de echte vlaggen, niet vijf met de defaults. Die oude
+        # aanroepen lieten `--budget` en de maskers weg, dus `config.json`
+        # meldde `build_steps: 8` terwijl de run op 5 draaide -- de
+        # administratie beschreef een andere run dan er gedraaid was.
+        "env_config": {f.name: getattr(_ref.cfg, f.name) for f in fields(Config)},
+        "env_params": {"build_steps": _ref.build_steps,
+                       "ticks_per_step": _ref.ticks_per_step,
+                       "settle_ticks": _ref.settle_ticks,
+                       "first_item_bonus": _ref.first_item_bonus,
+                       "illegal_penalty": _ref.illegal_penalty,
                        "klaar_bonus": args.klaar_bonus,
                        "transport_bonus": args.transport_bonus,
                        "dode_belt_straf": args.dode_belt_straf,
@@ -464,11 +508,16 @@ def main():
                        "frontier": args.frontier,
                        "instroom": args.instroom,
                        "fast_replace": args.fast_replace,
+                       "budget_override": args.budget,
+                       # Waarover de lr uitdooft. Bij een resume kan dit uit
+                       # het checkpoint komen en dus afwijken van
+                       # --total-steps; run_one print dat dan.
+                       "anneal_over": args.anneal_over or args.total_steps,
                        # Zonder dit is achteraf niet te zien over hoeveel
                        # acties deze run gesampeld heeft -- en dan is de
                        # vloer waar hij tegen afgezet is niet meer te plaatsen.
                        "palette": _palette_info(
-                           build_env(args.task, args.n_envs, 0, 0.0, args.grid))},
+                           _ref)},
         "baselines": base, "runs": results,
         "frac_nonzero_mean": float(np.mean(fn)),
         "frac_nonzero_std": float(np.std(fn)),

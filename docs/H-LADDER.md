@@ -373,7 +373,7 @@ seed** zoekt: warm starten vanaf `seed1` vraagt dus `--seeds 1`.
 De conv-kop is gekozen omdat hij met de bordgrootte meeschaalt. Dat geldt voor
 de **actor**, maar niet voor het hele netwerk (`ppo.py:110-118`):
 
-| onderdeel | vorm | schaalt mee? |
+| onderdeel | vorm | past op elk bord? |
 |---|---|---|
 | `actor_ruimte` | `nn.Conv2d(c2, N_PER_CEL, 3)` | ✅ convolutie |
 | `actor_speciaal` | `nn.Linear(c2, …)` op `z.mean((2,3))` | ✅ global average pool |
@@ -383,6 +383,17 @@ de **actor**, maar niet voor het hele netwerk (`ppo.py:110-118`):
 > opnieuw te initialiseren. De actor blijft dan bruikbaar, maar de
 > waardefunctie moet from scratch — en zonder critic geen bruikbare advantages,
 > dus dat kost echte steps.
+
+> ⚠️ **"Schaalt mee" is misleidend zolang `head_dilations` leeg is.** De vorm
+> past op elk bord, maar het **bereik** niet: met de standaardinstelling kijkt
+> één actie-logit 3 tegels ver (`bereik()` in `ppo.py`). Op een groter bord
+> blijft dat 3 — de kop past dan wel, maar ziet een evenredig kleiner deel van
+> het bord. Alle G- en H-runs tot 2026-08-10 draaiden zo.
+>
+> Bordonafhankelijkheid vraagt dus **twee** dingen: een critic zonder vaste
+> bordmaat, én een bereik dat met het bord meegroeit (meer dilations). Het
+> eerste is een vormprobleem, het tweede een capaciteitsprobleem, en ze zijn
+> los van elkaar op te lossen.
 
 Gevolgen voor de volgorde:
 

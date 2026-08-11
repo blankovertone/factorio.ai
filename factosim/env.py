@@ -371,6 +371,27 @@ class FactoEnv:
         return self.observe()
 
     # ------------------------------------------------------------------
+    def patronen(self):
+        """(labels, namen) — welk deelprobleem elke wereld is, of None.
+
+        Op een task met meerdere symmetrische varianten is `frac_nonzero` een
+        TELLING en geen schaal: elk patroon is in de praktijk 0 % of 100 %, dus
+        het gemiddelde zegt hoevéél hij er mist en niet wélke. Zonder deze
+        uitsplitsing tijdens de training is achteraf ook niet te zien of een
+        patroon nooit gevonden is of gevonden en weer verloren -- en dat
+        onderscheid bepaalt of het een exploratie- of een interferentieprobleem
+        is.
+
+        Geeft None als de task geen varianten heeft; dan logt PPO alleen het
+        totaal. Een task vult `_patroon_id` en `_patroon_namen` in zijn
+        prebuild.
+        """
+        ids = getattr(self, "_patroon_id", None)
+        if ids is None:
+            return None
+        return ids, getattr(self, "_patroon_namen", None)
+
+    # ------------------------------------------------------------------
     def observe(self):
         s = self.sim
         N, H, W = s.N, s.H, s.W

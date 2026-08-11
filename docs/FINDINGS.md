@@ -2725,6 +2725,159 @@ nieuwe vorm te vinden.
 
 ---
 
+## F52 — H.001 is een exploratieprobleem, en de "moeilijke richting" bestaat niet
+
+**2026-08-10/11** · verwerking van `REVIEW-2026-08-10-H-ladder.md`. Alle
+metingen op H.001 met `--dyn-masker --frontier --instroom --klaar-bonus 3.0`.
+
+### De task is niet het probleem: de vloer is vlak
+
+Random vloer per patroon, 512 envs × 40 episodes = 20 480 werelden:
+
+| | offset −1 | offset 0 | offset +1 | rij |
+|---|---|---|---|---|
+| noord | 5,35 % | 7,86 % | 5,39 % | 6,25 % |
+| oost | 6,07 % | 9,96 % | 5,87 % | 7,30 % |
+| zuid | 5,59 % | 8,72 % | 4,88 % | 6,40 % |
+| west | 6,34 % | 8,84 % | 6,82 % | 7,34 % |
+| **kolom** | **5,84 %** | **8,83 %** | **5,75 %** | **6,83 %** |
+
+Spreiding 5,35–9,96 %, de bochten onderling binnen 1,5 procentpunt.
+`ScriptedAgent` haalt **100,00 % op alle twaalf**, ook mét alle maskers.
+**Geen bereikbaarheidsprobleem** — dat todo-punt is hiermee gesloten.
+
+### Het is ook geen representatieprobleem: de BC-probe haalt 100 %
+
+Supervised trainen op scripted-trajecten haalt exploratie volledig uit de
+vergelijking. 16 384 paren, 30 epochs:
+
+| bereik | dilations | blinde zetten | accuracy | per patroon |
+|---|---|---|---|---|
+| 3 | `[]` | **27 %** | **100,00 %** | 12 × 100 % |
+| 9 | `(2, 4)` | 0 % | 100,00 % | 12 × 100 % |
+
+"Blinde zetten" = het aandeel scripted zetten waarvan de doelkist verder ligt
+dan `bereik()`. Het netwerk reproduceert de policy exact, **óók blind op ruim
+een kwart van de zetten**. Op H.001 kan dat ook: de blindheid zit op beurt 0,
+en daar is de juiste zet voor alle twaalf patronen dezelfde (rechtdoor; de
+scripted agent buigt pas later af).
+
+**Dus: PPO vindt niet wat het netwerk moeiteloos kan uitdrukken.**
+
+### Waarom dat regime zo onvergeeflijk is
+
+Met `instroom` aan is de verdeling van geldige bouwacties **strikt binair**:
+elke wereld heeft er 4 of 0, nooit iets ertussen. De gemiddelden per beurt
+(4,00 → 3,10 → 2,38 → …) zijn puur de mengverhouding van levende en dode
+werelden.
+
+| beurt | % werelden met 0 bouwacties (random) |
+|---|---|
+| 1 | 22,4 % |
+| 2 | 40,6 % |
+| 3 | 60,0 % |
+| 7 | 92,5 % |
+
+Een verkeerd gedraaide belt is **onomkeerbaar**: de kop schuift mee tot hij
+tegen de rand loopt en dan is de episode voorbij. Wie op beurt 1 vastloopt
+scoort in 0,00 % van de gevallen. De hele task is dus een 4-aire boom van
+diepte 4 met de beloning uitsluitend aan het eind — precies het regime waarin
+een policy met lage entropie een niet-gevonden pad nooit meer vindt.
+
+### De "moeilijke richting" is een artefact
+
+F51 constateerde dat geen van beide policies een bocht naar het **noorden**
+kon maken, en dat leek structureel. Met `--head-dilations 2 4` (bereik 9,
+verder identiek) valt een **andere** as weg:
+
+| | bereik 3 (6M) | bereik 9 (1M) |
+|---|---|---|
+| bocht naar noord | 0 van 2 | **1 van 2** |
+| offset −1 geleerd | 2 van 4 | **3 van 4** |
+| offset +1 geleerd | **3 van 4** | **0 van 4** |
+| totaal | 69,3 % | 56,6 % (op 1/6 van het budget) |
+
+**Verander de architectuur en er verdwijnt een andere deelverzameling.** Dat
+sluit "een absolute richting is moeilijker" uit; wat er gebeurt is dat de
+policy zich op een willekeurig deel vastzet en de rest nooit meer vindt.
+
+> De voorspelling die op 2026-08-09 vooraf werd vastgelegd — *"missen seed 0
+> en 2 óók de noordbochten, dan is het structureel"* — is hiermee achterhaald
+> vóór hij getoetst werd. De as is niet de richting.
+
+### Wat dit betekent voor de volgorde
+
+Canonicalisatie en C4-equivariantie (review §4.4) richten zich op
+rotatiesymmetrie, en die is hiermee **niet** de bottleneck. Hetzelfde geldt
+voor extra observatiekanalen: start én doel zitten al in de observatie
+(`env.py` `k_uitvoer` en `k_doel`). Wat overblijft is exploratie: entropie,
+demonstraties, of een task die herstel toelaat.
+
+---
+
+## F53 — H.001 volledig opgelost met `ent_coef 0,10`; het plafond van 9/12 was exploratie
+
+**2026-08-11** · H.001, 1M steps, seed 1, `--dyn-masker --frontier --instroom
+--klaar-bonus 3.0 --conv-head --n-envs 128 --budget 5`. Eén variabele:
+`--ent-coef`.
+
+| ent_coef | eind | geleerd | verloren | nooit gevonden | `klaar` |
+|---|---|---|---|---|---|
+| 0,01 | 74,2 % | 9/12 | 2 | 1 | 0,75 |
+| 0,03 | 82,0 % | 10/12 | 2 | 0 | 0,89 |
+| 0,05 | 82,2 % | 10/12 | 2 | 0 | 0,90 |
+| **0,10** | **99,2 %** | **12/12** | **0** | **0** | **0,99** |
+
+Onafhankelijk geverifieerd met `scripts/h001_per_richting.py`, greedy op
+10 240 werelden: **100,0 % op elk van de twaalf patronen.**
+
+### Wat het plafond van 9/12 werkelijk was
+
+Zes eerdere condities bleven op 9/12 staan, ongeacht gradient-stappen
+(3 904 → 24 992), receptief veld (bereik 3 of 9) of batchgrootte. Dat leek
+een structurele grens.
+
+Per-patroon-logging liet zien dat elk patroon ooit gevonden werd en dat er
+drie weer wegzakten — W−1 van 75 % naar onder 10 % in **1 920 steps**, terwijl
+de lr nog vrijwel maximaal was. Daaruit is toen "interferentie, geen
+exploratie" geconcludeerd, en dat was **te snel**.
+
+Meer entropie helpt namelijk aan beide kanten:
+
+| | 0,01 → 0,03 | 0,05 → 0,10 |
+|---|---|---|
+| nooit gevonden | 1 → 0 | 0 → 0 |
+| verloren | 2 → 2 | **2 → 0** |
+
+De eerste sprong lost het vinden op, de tweede het **vasthouden**. Een breder
+blijvende policy herontdekt een ingestort patroon voordat hij zich vastzet.
+
+> **Het tegenintuïtieve getal:** bij `ent_coef 0,10` is de eind-entropie
+> *lager* (0,07) dan bij 0,05 (0,13). Meer entropie-bonus geeft dus geen
+> vagere policy — hij exploreert langer, vindt alles, en convergeert dán
+> scherp op een oplossing die compleet is in plaats van scherp op een
+> deelverzameling.
+
+### Wat hiermee vervalt
+
+- **De adaptieve herweging** (focus-run) was ontworpen tegen het vasthouden.
+  Niet meer nodig op H.001; bewaren voor als het op H.002 terugkomt.
+- **Herstel toelaten** (verwijder-actie, kosten per zet) richtte zich op
+  onomkeerbaarheid. Dat was al niet de oorzaak — alle patronen wérden gevonden
+  — en nu is het probleem weg. Blijft een goed idee voor realisme, geen
+  prioriteit voor leerbaarheid.
+- **C4-equivariantie** stond genoteerd als de structurele remedie tegen het
+  verliezen van oriëntaties. Met 12/12 is er niets te repareren.
+
+### Open
+
+`ent_coef 0,10` is 10× de CleanRL-default en tien keer wat hier tot vandaag
+gebruikt is. Of dat een eigenschap is van deze task — een 4-aire boom van
+diepte 4 met sparse reward — of van de hele ladder, is niet gemeten. Eén seed
+per punt; F49 blijft gelden.
+
+---
+
 ## Meetregels
 
 - Elke meting hier is reproduceerbaar met het commando dat erbij staat.

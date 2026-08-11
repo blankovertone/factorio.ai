@@ -53,12 +53,21 @@ def bouw(task, n_envs, seed, grid=12, **env_params):
     # Het ertsveld moet op het bord passen; bij een klein grid schuift het mee.
     y, x, h, w = ORE_PATCH
     patch = (min(y, grid - h), min(x, grid - w), h, w)
+    kw = {k: v for k, v in env_params.items()
+          if k in ("klaar_bonus", "transport_bonus", "dode_belt_straf",
+                   "nabij_bonus", "dyn_masker", "frontier", "instroom")}
+    # Het BUDGET hoort er ook bij. Een policy die op vijf beurten getraind is,
+    # geëvalueerd met acht, krijgt drie ongetrainde beurten cadeau -- dan meet
+    # je iets anders dan er getraind is. `budget_override` staat in
+    # `config.json`; `build_steps` daar was tot 2026-08-11 de default van de
+    # task en niet wat de run werkelijk gebruikte.
+    budget = env_params.get("budget_override") or env_params.get("build_steps")
+    if budget:
+        kw["budget"] = int(budget)
     return make(task, Config(n_envs=n_envs, height=grid, width=grid,
                              ore_patch=patch, seed=seed,
                              fast_replace=env_params.get("fast_replace", False)),
-                **{k: v for k, v in env_params.items()
-                   if k in ("klaar_bonus", "transport_bonus", "dode_belt_straf",
-                            "nabij_bonus", "dyn_masker", "frontier", "instroom")})
+                **kw)
 
 
 def lees_run(runmap, seed):

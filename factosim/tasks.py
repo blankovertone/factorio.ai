@@ -1063,6 +1063,15 @@ def h001(cfg=None, budget=8, afstand=3, offsets=(-1, 0, 1), **kw):
         e.richting, e.offset = d, off
         zet_doel_afstand(e.sim, ky, kx)
 
+        # Welk deelprobleem elke wereld is. PPO logt hierop uit, zodat tijdens
+        # de training zichtbaar wordt of een patroon nooit gevonden is of
+        # gevonden en weer verloren -- en dat onderscheid bepaalt of het een
+        # exploratie- of een interferentieprobleem is.
+        idx = np.searchsorted(np.asarray(offsets), off)
+        e._patroon_id = d * len(offsets) + idx
+        e._patroon_namen = [f"{r}{o:+d}" for r in ("N", "O", "Z", "W")
+                            for o in offsets]
+
     return Task(prebuild, budget=budget, doelplan=True, target_item=ORE,
                 cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
                 **kw)

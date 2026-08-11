@@ -249,7 +249,7 @@ def _init(layer, std):
 
 
 def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
-          init_state=None, opt_state=None, start_step=0):
+          init_state=None, opt_state=None, start_step=0, anneal_over=None):
     """Draai PPO en geef `(net, history, eindstand)` terug.
 
     `eindstand` bevat wat een **vervolg** nodig heeft: de optimizer-state en
@@ -269,6 +269,30 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
     """
     torch.manual_seed(cfg.policy_seed)
     device = torch.device(device)
+    # Waarover de lr uitdooft. Bij een vervolg komt dit uit het checkpoint,
+    # zodat het schema van de EERSTE run doorloopt in plaats van opnieuw te
+    # beginnen bij een hoger `--total-steps`.
+    anneal_over = anneal_over or cfg.total_steps
+
+    # Twee eisen die niet samen kunnen:
+    #   "1M + 3M == 4M in één keer"  -> het schema van run 1 aanhouden
+    #   "verlengen werkt"            -> lr > 0 voorbij dat totaal
+    # Voorbij `anneal_over` is `1 - gedaan` negatief en klemt de lr op nul; een
+    # resume van 1M naar 6M zou dan 5M steps met lr 0 draaien. Dat is geen
+    # doorlopend schema maar een dode run, en hij faalt STIL.
+    #
+    # De schone route is `--anneal-over` bij de eerste run op het verwachte
+    # eindtotaal zetten. Gebeurt dat niet, dan is dit het vangnet: houd de lr
+    # constant op de waarde waar het oude schema stond. Continu, geen sprong
+    # omhoog, en er wordt nog getraind.
+    hervat_constant = cfg.total_steps > anneal_over
+    if hervat_constant:
+        # Ondergrens omdat het oude schema precies op nul geëindigd kan zijn;
+        # zonder die grens is de terugval net zo dood. 5 % is een KEUZE, geen
+        # meting -- als een verlenging hierop uitkomt is dat een aanwijzing
+        # dat `--anneal-over` bij de eerste run te laag stond.
+        vast_lr = max(cfg.lr * max(0.0, 1.0 - start_step / max(1, anneal_over)),
+                      cfg.lr * 0.05)
 
     N = env.sim.N
     H, W = env.cfg.height, env.cfg.width
@@ -313,13 +337,30 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
 
     for it in range(1, n_iters + 1):
         if cfg.anneal_lr:
-            # Op de TOTALE looptijd, niet op dit deel -- anders springt de lr
-            # bij elk vervolg terug omhoog.
-            gedaan = global_step / max(1, cfg.total_steps)
-            opt.param_groups[0]["lr"] = cfg.lr * max(0.0, 1.0 - gedaan)
+            # Over `anneal_over`, niet over `cfg.total_steps`. Dat verschil
+            # doet ertoe zodra je verlengt: `--resume` naar een hoger totaal
+            # herrekent het schema, en dan SPRINGT de lr terug omhoog -- run 1
+            # eindigt op ~0 en run 2 begint op 1,88e-4. Daardoor is "1M + 3M +
+            # 2M" iets anders dan "6M in één keer", en waren de koud/warm-
+            # vergelijkingen van 2026-08-09 geen enkele variabele.
+            #
+            # `anneal_over` reist mee in het checkpoint, dus een vervolg loopt
+            # het oorspronkelijke schema uit in plaats van opnieuw te beginnen.
+            if hervat_constant:
+                opt.param_groups[0]["lr"] = vast_lr
+            else:
+                gedaan = global_step / max(1, anneal_over)
+                opt.param_groups[0]["lr"] = cfg.lr * max(0.0, 1.0 - gedaan)
 
         illegal_sum, ep_returns, ep_nonzero = 0.0, [], []
         ep_klaar, ep_klaar_beurt = [], []
+        geldig_som, geldig_n = 0.0, 0
+        per_patroon = {}
+        _pat = env.patronen()
+        _namen = (_pat[1] if _pat else None) or []
+
+        def patroon_naam(i):
+            return _namen[i] if i < len(_namen) else str(i)
         ep_running = torch.zeros(N, device=device)
 
         # ---------------------------------------------------------- rollout
@@ -332,6 +373,8 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
                 mask = torch.as_tensor(np.ascontiguousarray(
                     env.geldige_acties()), device=device)
                 mask_buf[t] = mask
+                geldig_som += float(mask.sum(dim=1).float().mean())
+                geldig_n += 1
             with torch.no_grad():
                 a, logp, _, v = net.act_and_value(next_obs, mask=mask)
             act_buf[t], logp_buf[t], val_buf[t] = a, logp, v
@@ -349,7 +392,17 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
             done = bool(dones[0])          # de env zet alle N tegelijk done
             if done:
                 ep_returns.append(float(ep_running.mean()))
-                ep_nonzero.append(float((info["produced"] > 0).mean()))
+                scoorde = info["produced"] > 0
+                ep_nonzero.append(float(scoorde.mean()))
+                # Per deelprobleem, want het gemiddelde zegt HOEVEEL hij mist
+                # en niet WELKE -- en op deze ladder is elk patroon in de
+                # praktijk 0 % of 100 %.
+                if _pat is not None:
+                    ids = env.patronen()[0]
+                    for p_id in np.unique(ids):
+                        k = ids == p_id
+                        per_patroon.setdefault(int(p_id), []).append(
+                            float(scoorde[k].mean()))
                 # Zegt hij dat hij klaar is, en hoe vroeg? Zonder deze twee
                 # meet een klaar-bonus-experiment zijn eigen doel niet.
                 zei = info["klaar_beurt"] > 0
@@ -430,6 +483,16 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
                 stop = True
                 break
 
+        # Hoeveel acties het masker deze iteratie gemiddeld overliet. Met een
+        # statisch masker is dat een constante; met `dyn_masker` verandert het
+        # per beurt en is het precies de noemer die `entropy_norm` nodig heeft.
+        if geldig_n:
+            gem_geldig = geldig_som / geldig_n
+        elif mask is not None:
+            gem_geldig = float(mask.sum())
+        else:
+            gem_geldig = float(env.n_actions)
+
         y = b_ret.cpu().numpy()
         var_y = float(y.var())
         metrics = {
@@ -438,6 +501,21 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
             "mean_reward": float(np.mean(ep_returns)) if ep_returns else float("nan"),
             "frac_nonzero": float(np.mean(ep_nonzero)) if ep_nonzero else float("nan"),
             "entropy": float(entropy.detach()),
+            # Genormaliseerd op wat er te kiezen viel. Met `instroom` heeft een
+            # beurt óf 4 bouwacties + noop + klaar (max ln 6), óf alleen noop +
+            # klaar (max ln 2) -- en die mengverhouding hangt af van hoe snel
+            # de policy klaar of dood is. De ruwe entropie vergelijkt daardoor
+            # appels met peren tussen condities; deze niet.
+            "entropy_norm": (float(entropy.detach()) / float(np.log(max(gem_geldig, 2)))
+                             if gem_geldig > 1 else float("nan")),
+            "n_geldig": gem_geldig,
+            # Per deelprobleem, als de task ze kent. Kolomnaam `fn_N-1`,
+            # `fn_O+0`, ... zodat `metrics.csv` meteen leesbaar is.
+            **{f"fn_{patroon_naam(i)}": float(np.mean(v))
+               for i, v in sorted(per_patroon.items())},
+            # Met `dyn_masker` aan ís het masker de plaatsingsregel, dus dit
+            # staat per definitie op nul en kan niets meer waarschuwen. Blijft
+            # staan voor runs zonder masker.
             "illegal_rate": illegal_sum / T,
             "klaar_rate": float(np.mean(ep_klaar)) if ep_klaar else float("nan"),
             "klaar_beurt": (float(np.mean(ep_klaar_beurt)) if ep_klaar_beurt
@@ -456,7 +534,8 @@ def train(env, cfg: PPOConfig, device="cuda", on_iteration=None,
             on_iteration(metrics)
 
     return net, history, {"optimizer": opt.state_dict(),
-                          "steps_done": global_step}
+                          "steps_done": global_step,
+                          "anneal_over": anneal_over}
 
 
 def evaluate(env, agent_or_net, episodes=4, device="cuda", greedy=False):
