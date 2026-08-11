@@ -139,10 +139,11 @@ def test_obs_vorm_en_kanaalaantal():
     obs = env.reset()
     assert obs.shape == (env.sim.N, env.n_channels, 9, 11)
     assert obs.dtype == np.float32
-    # +3 t.o.v. v1: beurtnummer (N16), uitvoertegel, en het doelkanaal (F41)
-    assert env.n_channels == N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 3
-    assert env.n_channels == 21
-    assert env.k_doel == env.n_channels - 1
+    # +5 t.o.v. v1: beurtnummer (N16), uitvoertegel, doelkanaal (F41) en de
+    # twee kanalen met de relatieve richting naar dat doel
+    assert env.n_channels == N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 5
+    assert env.n_channels == 23
+    assert env.k_doel_dx == env.n_channels - 1
 
 
 def test_obs_bevat_het_beurtnummer():

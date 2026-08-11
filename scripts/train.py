@@ -54,7 +54,8 @@ def git_hash():
 def build_env(task, n_envs, seed, klaar_bonus=0.0, grid=12,
               transport_bonus=0.0, dode_belt_straf=0.0, nabij_bonus=0.0,
               dyn_masker=False, frontier=False, instroom=False,
-              fast_replace=False, budget=None):
+              fast_replace=False, budget=None, afstand=None,
+              doelrichting=True):
     # Het ertsveld moet op het bord passen; bij een klein grid schuift het mee.
     # Voor een variabele task doet de startplek er niet toe -- die wordt bij
     # elke reset toch overschreven -- maar hij mag niet buiten het bord vallen.
@@ -66,7 +67,9 @@ def build_env(task, n_envs, seed, klaar_bonus=0.0, grid=12,
                 klaar_bonus=klaar_bonus, transport_bonus=transport_bonus,
                 dode_belt_straf=dode_belt_straf, nabij_bonus=nabij_bonus,
                 dyn_masker=dyn_masker, frontier=frontier, instroom=instroom,
-                **({} if budget is None else {"budget": budget}))
+                doelrichting=doelrichting,
+                **({} if budget is None else {"budget": budget}),
+                **({} if afstand is None else {"afstand": afstand}))
 
 
 def _palette_info(env):
@@ -80,18 +83,27 @@ def _palette_info(env):
 
 def baselines(task, n_envs, seed, device, episodes=8, grid=12,
               dyn_masker=False, frontier=False, instroom=False,
-              fast_replace=False):
+              fast_replace=False, budget=None, afstand=None):
     """Vloer en plafond, met dezelfde evaluatiefunctie als de policy zelf.
 
     **En in dezelfde env.** Een masker dat ongeldige zetten wegneemt tilt de
     vloer mee omhoog -- op C.002 van 0,034 naar 0,082. Zou de baseline zonder
     masker gemeten worden, dan telt die winst als prestatie van de agent en
     lijkt elk resultaat ruim twee keer zo goed als het is.
+
+    **Ook `budget` en `afstand` horen erbij.** Ze werden hier eerst niet
+    doorgegeven, en dan meet je de vloer van een ANDERE task: een keten van 6
+    kreeg de vloer van een keten van 3 (0,0869 in plaats van iets veel lagers),
+    waardoor elk resultaat erop veel te bescheiden leest.
+
+    `doelrichting` staat er bewust NIET bij: een random agent kijkt niet naar
+    de observatie, dus die kanalen kunnen zijn vloer niet verschuiven.
     """
     def mk():
         return build_env(task, n_envs, seed, grid=grid,
                          dyn_masker=dyn_masker, frontier=frontier,
-                         instroom=instroom, fast_replace=fast_replace)
+                         instroom=instroom, fast_replace=fast_replace,
+                         budget=budget, afstand=afstand)
     # Agent en evaluatie op dezelfde env-instantie: een RandomAgent leest het
     # masker van de env die hij meekreeg, en dat moet de wereld zijn waarin
     # hij ook speelt.
@@ -210,7 +222,8 @@ def run_one(args, seed, out_dir, device):
     env = build_env(args.task, args.n_envs, seed, args.klaar_bonus, args.grid,
                     args.transport_bonus, args.dode_belt_straf,
                     args.nabij_bonus, args.dyn_masker, args.frontier,
-                    args.instroom, args.fast_replace, args.budget)
+                    args.instroom, args.fast_replace, args.budget,
+                    args.afstand, not args.geen_doelrichting)
     cfg = PPOConfig(total_steps=args.total_steps, num_steps=args.num_steps,
                     lr=args.lr, ent_coef=args.ent_coef, gamma=args.gamma,
                     num_minibatches=args.num_minibatches,
@@ -297,7 +310,8 @@ def run_one(args, seed, out_dir, device):
     eval_env = build_env(args.task, args.n_envs, seed + 10_000, args.klaar_bonus,
                          args.grid, args.transport_bonus, args.dode_belt_straf,
                          args.nabij_bonus, args.dyn_masker, args.frontier,
-                         args.instroom, args.fast_replace, args.budget)
+                         args.instroom, args.fast_replace, args.budget,
+                    args.afstand, not args.geen_doelrichting)
     final = {"sampled": evaluate(eval_env, net, args.eval_episodes, device),
              "greedy": evaluate(eval_env, net, args.eval_episodes, device,
                                 greedy=True)}
@@ -389,6 +403,14 @@ def main():
                    help="aftrek per zelf geplaatste belt die nooit iets "
                         "gedragen heeft. Telt alleen mee als er geproduceerd "
                         "is, anders wordt niets bouwen de veiligste zet")
+    p.add_argument("--afstand", type=int, default=None, metavar="N",
+                   help="ketenlengte van de task; overschrijft de default. "
+                        "Bij 6 ligt de kist in 67 %% van de zetten buiten het "
+                        "bereik van een actie-logit (scripts/zicht_op_doel.py)")
+    p.add_argument("--geen-doelrichting", action="store_true",
+                   help="zet de twee richtingkanalen op NUL in plaats van ze "
+                        "te vullen. Zelfde netwerkvorm, geen informatie — zo "
+                        "meet een vergelijking puur wat die kanalen bijdragen")
     p.add_argument("--anneal-over", type=int, default=None, metavar="N",
                    help="waarover de lr uitdooft. Default: --total-steps. Zet "
                         "dit bij de EERSTE run op het verwachte EINDtotaal als "
@@ -473,7 +495,8 @@ def main():
     base = baselines(args.task, args.n_envs, args.seeds[0], args.device,
                      grid=args.grid, dyn_masker=args.dyn_masker,
                      frontier=args.frontier, instroom=args.instroom,
-                     fast_replace=args.fast_replace)
+                     fast_replace=args.fast_replace, budget=args.budget,
+                     afstand=args.afstand)
     print(f"  random   frac_nonzero {base['random']['frac_nonzero']:.4f}")
     print(f"  scripted frac_nonzero {base['scripted']['frac_nonzero']:.4f}")
 
@@ -485,7 +508,8 @@ def main():
     _ref = build_env(args.task, args.n_envs, 0, args.klaar_bonus, args.grid,
                      args.transport_bonus, args.dode_belt_straf,
                      args.nabij_bonus, args.dyn_masker, args.frontier,
-                     args.instroom, args.fast_replace, args.budget)
+                     args.instroom, args.fast_replace, args.budget,
+                    args.afstand, not args.geen_doelrichting)
     summary = {
         "task": args.task, "seeds": args.seeds, "n_envs": args.n_envs,
         "total_steps": args.total_steps, "device": args.device,
@@ -509,6 +533,8 @@ def main():
                        "instroom": args.instroom,
                        "fast_replace": args.fast_replace,
                        "budget_override": args.budget,
+                       "afstand_override": args.afstand,
+                       "doelrichting": not args.geen_doelrichting,
                        # Waarover de lr uitdooft. Bij een resume kan dit uit
                        # het checkpoint komen en dus afwijken van
                        # --total-steps; run_one print dat dan.

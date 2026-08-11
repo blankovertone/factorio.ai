@@ -288,11 +288,51 @@ def migreer_v4_naar_v5(state_dict, opt_state=None):
 
 
 def migreer_naar_nu(state_dict, opt_state=None):
-    """Alle migraties op volgorde -- v3 -> v4 -> v5.
+    """Alle migraties op volgorde -- v3 -> v4 -> v5 -> v6.
 
     Eén ingang, zodat wie een oud checkpoint laadt niet hoeft te weten van
     welke generatie het is. Elke stap laat een checkpoint dat al nieuw genoeg
     is ongemoeid.
     """
     sd, opt = migreer_v3_naar_v4(state_dict, opt_state)
-    return migreer_v4_naar_v5(sd, opt)
+    sd, opt = migreer_v4_naar_v5(sd, opt)
+    return migreer_v5_naar_v6(sd, opt)
+
+
+# De twee richtingkanalen staan achter het doelkanaal: index 21 en 22.
+DOELRICHTING_KANALEN = (21, 22)
+
+
+def migreer_v5_naar_v6(state_dict, opt_state=None):
+    """Een v5-checkpoint (21 kanalen) bruikbaar maken op v6 (23).
+
+    v6 voegt de **relatieve richting naar het doel** toe: twee kanalen met
+    `(doel_y - y) / H` en `(doel_x - x) / W`. Zonder die is een actie-logit
+    blind voor alles buiten zijn receptieve veld -- bij een keten van zes
+    tegels geldt dat voor 67 % van de zetten.
+
+    Zelfde truc als de vorige migraties: de nieuwe kanalen komen op gewicht
+    nul binnen, dus het netwerk gedraagt zich direct erna exact zoals daarvoor.
+    De optimizer-momenten gaan mee; zonder dat breekt `--resume` op een
+    shape-mismatch.
+    """
+    sd = dict(state_dict)
+    w = sd.get("body.0.weight")
+    if w is None or w.shape[1] != 21:
+        return sd, opt_state
+
+    for k in DOELRICHTING_KANALEN:
+        sd["body.0.weight"] = voeg_kanaal_toe(sd["body.0.weight"], k)
+    if opt_state is None:
+        return sd, None
+
+    opt = {k: (dict(v) if k == "state" else v) for k, v in opt_state.items()}
+    moment = opt.get("state", {}).get(0)
+    if moment is not None:
+        moment = dict(moment)
+        for sleutel in ("exp_avg", "exp_avg_sq"):
+            if sleutel in moment and moment[sleutel].shape[1] == 21:
+                for k in DOELRICHTING_KANALEN:
+                    moment[sleutel] = voeg_kanaal_toe(moment[sleutel], k)
+        opt["state"][0] = moment
+    return sd, opt

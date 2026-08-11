@@ -172,8 +172,12 @@ def test_v4_naar_v5_laat_een_nieuw_checkpoint_ongemoeid():
 
 
 def test_migreer_naar_nu_doet_v3_in_een_keer():
-    """Een v3-checkpoint (19 kanalen) moet in één aanroep op 21 uitkomen."""
+    """Een v3-checkpoint (19 kanalen) moet in één aanroep op 23 uitkomen.
+
+    De keten is v3 -> v4 (coal) -> v5 (doelkanaal) -> v6 (doelrichting); wie
+    een oud checkpoint laadt hoeft niet te weten van welke generatie het is.
+    """
     import torch
     from factosim.train.migrate import migreer_naar_nu
     sd, _ = migreer_naar_nu({"body.0.weight": torch.randn(32, 19, 3, 3)})
-    assert sd["body.0.weight"].shape == (32, 21, 3, 3)
+    assert sd["body.0.weight"].shape == (32, 23, 3, 3)

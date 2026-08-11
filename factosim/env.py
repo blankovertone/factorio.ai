@@ -63,7 +63,7 @@ class FactoEnv:
                  illegal_penalty=0.05, palette=None, klaar_bonus=0.0,
                  transport_bonus=0.0, dode_belt_straf=0.0,
                  nabij_bonus=0.0, dyn_masker=False, frontier=False,
-                 instroom=False):
+                 instroom=False, doelrichting=True):
         self.cfg = cfg
         self.sim = FactoSim(cfg)
         self.build_steps = build_steps
@@ -114,13 +114,18 @@ class FactoEnv:
         #     en die rekensom hoeft de agent niet zelf te ontdekken
         #    
         #  +1 doelkanaal -- welke kist de bestemming is (F41)
-        self.n_channels = N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 1 + 1 + 1
+        #  +2 relatieve richting naar dat doel (dy, dx), zodat een actie-logit
+        #     weet waar het heen moet ook als het buiten zijn receptieve veld
+        #     ligt -- bij een keten van 6 tegels is dat 67 % van de zetten
+        self.n_channels = N_ENT + 4 + 1 + (N_ITEM - 1) + 2 + 1 + 1 + 1 + 2
         # De laatste twee bij naam, niet als `n_channels - 1`. Toen het
         # doelkanaal erbij kwam wees die uitdrukking stilletjes naar het
         # verkeerde kanaal, en drie tests keken naar de verkeerde kaart.
         self.k_beurt = N_ENT + 4 + 1 + (N_ITEM - 1) + 2
         self.k_uitvoer = self.k_beurt + 1
         self.k_doel = self.k_uitvoer + 1
+        self.k_doel_dy = self.k_doel + 1
+        self.k_doel_dx = self.k_doel_dy + 1
 
         # Het palette: welke entiteitstypes deze task laat plaatsen. None =
         # alles. De actieruimte blijft er even groot van -- zie action_mask().
@@ -146,6 +151,7 @@ class FactoEnv:
         # "bouw voort aan wat er staat".
         self.dyn_masker = dyn_masker
         self.frontier = frontier
+        self.doelrichting = doelrichting
         # `instroom` is de strengste van de drie, en alleen voor BELTS: een
         # belt mag alleen waar er IETS naartoe duwt -- de kop van een keten.
         #
@@ -428,8 +434,57 @@ class FactoEnv:
         #
         # Een BRON-kist telt niet mee: die levert juist aan (de coal-toevoer
         # van B.004) en is het tegenovergestelde van een bestemming.
-        obs[:, c] = (s.ent == CHEST) & (s.chest_bron == 0); c += 1
+        doelmasker = (s.ent == CHEST) & (s.chest_bron == 0)
+        obs[:, c] = doelmasker; c += 1
+
+        # RELATIEVE richting naar het doel, twee kanalen, geschaald op [-1, 1].
+        #
+        # Waarom relatief en niet absoluut: "het doel ligt 3 omhoog en 2 naar
+        # rechts" betekent hetzelfde op elke plek van het bord, en dat is
+        # precies wat een convolutie kan delen. Een positiekanaal ("jij bent
+        # cel 5,7") zou de translatie-equivariantie breken -- de eigenschap
+        # waarvoor de conv-kop boven Linear gekozen is.
+        #
+        # Waarom nodig: een actie-logit ziet met `head_dilations=[]` drie
+        # tegels ver. Gemeten met ScriptedAgent ligt de kist bij een keten van
+        # 3 tegels in 33 % van de zetten buiten dat bereik, bij 4 tegels 50 %
+        # en bij 6 tegels 67 %. Dilations verhelpen dat tot 12x12, maar het
+        # bereik moet dan meegroeien met het bord -- en op een echt
+        # Factorio-veld kun je dat niet blijven stapelen. Deze twee kanalen
+        # hebben dat probleem niet: één getal per cel, ongeacht bordgrootte.
+        if self.doelrichting:
+            dy, dx = self._doelrichting(doelmasker)
+            obs[:, c] = dy
+            obs[:, c + 1] = dx
+        # Uit laten staat de kanalen op nul in plaats van ze weg te halen: dan
+        # is de netwerkvorm identiek en meet een vergelijking puur de
+        # INFORMATIE, niet het aantal parameters.
+        c += 2
         return obs
+
+    # ------------------------------------------------------------------
+    def _doelrichting(self, doelmasker):
+        """(N,H,W) x2: verschil tot de doelcel, gedeeld door H resp. W.
+
+        Afgeleid uit het doelkanaal en niet uit een nieuw veld dat elke task
+        moet invullen -- zo werkt het meteen voor B, C, G en H zonder dat er
+        iets aan `tasks.py` verandert. `sim.doel_afstand` is hier niet
+        bruikbaar: die bewaart alleen de afstand, niet de positie.
+
+        Werelden zonder doelkist krijgen nul in beide kanalen. Zonder die
+        uitzondering zou `argmax` op een lege rij cel 0 aanwijzen en een
+        richting suggereren die nergens heen wijst.
+        """
+        s = self.sim
+        plat = doelmasker.reshape(s.N, -1)
+        heeft = plat.any(axis=1)
+        idx = plat.argmax(axis=1)
+        yy, xx = np.meshgrid(np.arange(s.H), np.arange(s.W), indexing="ij")
+        dy = (idx // s.W)[:, None, None] - yy[None]
+        dx = (idx % s.W)[:, None, None] - xx[None]
+        aan = heeft[:, None, None]
+        return (np.where(aan, dy / s.H, 0.0).astype(np.float32),
+                np.where(aan, dx / s.W, 0.0).astype(np.float32))
 
     # ------------------------------------------------------------------
     def _uitvoerkanaal(self):
