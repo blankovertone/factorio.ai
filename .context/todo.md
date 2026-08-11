@@ -1,16 +1,17 @@
 # TODO — Factorio.AI
 
-**Laatste update:** 2026-08-09 (sessie 10)
-**Status:** 🔄 Fase 1–2 — de **G-ladder is uitgespeeld** met de conv-head
-(G.001–G.003, elk 100 % van het plafond) en transfer is aangetoond: op G.003
-haalt warm 100 % waar koud op 26 % blijft (F50). De **H-ladder** is begonnen;
-H.001 introduceert de bocht, en daar keert het beeld: koud 76,7 %, warm 51,4 %
-(F51). De B/C-ladders zijn afgesloten — hun conclusies stonden op runs van
-1M steps, en die bleken structureel te kort (F45).
-**Volgende:** twee extra seeds op H.001, koud én warm, met evenveel steps als
-seed 1 kreeg (6M respectievelijk 5M) — om te scheiden of het gat van 21
-procentpunt een trend is of seed-ruis (F49 liet zien dat één seed hier geen
-meting is).
+**Laatste update:** 2026-08-11 (sessie 11)
+**Status:** 🔄 Fase 1 is voorbij. De **I-ladder** loopt: I.001 (drill en kist
+volledig vrij, vier richtingen) haalt **98 % van het plafond** met de
+conv-head — een taak zonder enige parametrisering van ons (F54). H.001 is
+onderweg volledig opgelost, en niet met een kanaal maar met hyperparameters:
+0,4539 → 0,9941 via `--n-envs 128` en `--ent-coef 0.10` (F53). De
+richtingkanalen zijn nu **los getoetst**: warm +50,7 pp, koud niets (F55), en
+de reden is architectonisch — de conv-actor ziet 7×7, de critic het hele bord
+(F56). De B/C-ladders blijven afgesloten (F45).
+**Volgende:** I.003 met `--head-dilations 4 4` op 500k — is bereik 3 de
+volledige verklaring, of speelt er meer? Zes minuten, en het antwoord bepaalt
+of het afstandsveld-kanaal gebouwd moet worden.
 
 **Einddoel:** raketlancering in Factorio 1.1 (DEC-06, DEC-07)
 
@@ -19,7 +20,37 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
 
 ---
 
-## 🔜 OPEN — na sessie 10
+## 🔜 OPEN — na sessie 11
+
+### Direct
+- [ ] **I.003 met `--head-dilations 4 4`, 500k, seed 1, warm** vanaf
+      `2026-08-11-1317-H6-warm-richting`. Eén variabele tegen de bestaande
+      0,391 (F55). Bereik gaat van 3 naar 11, dus de kist ligt altijd binnen
+      zicht. Richting 0,9 → het receptieve veld was de volledige verklaring en
+      de pijlen zijn een goedkope vervanging voor bereik. Blijft hij op ~0,4 →
+      er speelt iets anders, en dan zou een afstandsveld óók falen
+- [ ] **I.002 doortrekken** vanaf `2026-08-11-1505-I002-warm` (greedy 0,1709,
+      vloer 0,0010). De afgebroken map `-1520-I002-warm-2M` heeft alleen een
+      `metrics.csv`, geen config en geen checkpoint — opnieuw beginnen of
+      weggooien. Let op: `--anneal-over` expliciet meegeven bij het verlengen
+- [ ] **I.001 koud, 3M** — het eerste voorbehoud van F54. Alle I-resultaten
+      zijn warm gestart; wat een koude start doet is niet gemeten
+
+### Als er een dag zonder GPU is
+- [ ] **De planner-toets op de mini-boom** (`docs/PLANNER.md` §8). Kan een
+      planner uit "ik wil GEAR" zelf de subdoelen afleiden die nu met de hand
+      in `tasks.py` staan? Groen of rood in een pytest, geen trainingsrun
+- [ ] **Q13–Q15 uit `docs/PLANNER.md` naar `decisions.md`** overzetten:
+      gebiedsindeling, het foutcontract planner↔policy, rate-doel of
+      "meer is beter"
+
+### Overgenomen uit sessie 10 (nog open)
+- [ ] **De twaalf patronen visueel nakijken** (Koen, 2026-08-09):
+      `experiments/traces/h001-patronen-koud.html` en `-warm.html`
+- [ ] **H.001 met seed 0 en 2**, koud en warm — F49 blijft gelden, en alle
+      I-resultaten staan nog op één seed
+
+## Ouder — na sessie 10
 
 ### Direct
 - [ ] **De twaalf patronen visueel nakijken** (Koen, 2026-08-09). Klaar om te

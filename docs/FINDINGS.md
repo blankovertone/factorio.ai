@@ -2953,6 +2953,187 @@ zwakker.
 
 ---
 
+## F55 — De richtingkanalen los getoetst: +50,7 pp warm, niets koud
+
+**2026-08-11** · I.001 / I.003 op 12x12, 500k steps, seed 1, `--n-envs 128
+--ent-coef 0.10 --conv-head --dyn-masker --frontier --instroom --klaar-bonus
+3.0 --anneal-over 3000000`. I.003 is I.001 met `k_doel_dy`/`k_doel_dx` op nul
+-- zelfde wereld, zelfde netwerkvorm, zelfde aantal parameters.
+
+Dit sluit het derde voorbehoud van F54 ("de richtingkanalen zijn hier niet
+los getoetst"). Alle vier de cellen zijn `frac_nonzero` uit de rollout rond
+step 500k, zodat de referentie (die daar geen eval heeft) meedoet:
+
+| | mét pijlen | zonder pijlen | verschil |
+|---|---|---|---|
+| **warm** | 0,8984 | 0,3906 | **+50,7 pp** |
+| **koud** | 0,1172 | 0,0859 | +3,1 pp |
+
+Vloer 0,0361, plafond 1,0000.
+
+### Het scherpste getal staat bij iteratie 1
+
+Vóór er één gradient-stap op de task is gezet -- dus puur wat het
+H.001-checkpoint meebrengt:
+
+| | mét pijlen | zonder pijlen |
+|---|---|---|
+| iteratie 1 | **0,5000** | **0,2344** |
+
+**De helft van de overdraagbare prestatie zit in die twee kanalen.** Daarna
+leert de policy zonder pijlen wel bij (0,234 -> 0,391 over 500k), maar hij
+haalt de referentie niet in.
+
+### De koude tak zegt niets, en dat was voorspelbaar
+
+Budget 19 x `n_envs` 128 geeft 205 iteraties, dus 3 290 gradient-stappen --
+precies het regime dat F45 als te kort ontmaskerde. Beide koude runs liggen
+vlak boven de vloer en `greedy` draait de volgorde zelfs om (0,1387 zonder
+pijlen tegen 0,1338 mét). Op één seed en deze lengte is dat ruis.
+
+### Wat dit NIET meet
+
+De warme meting is *"een policy die op pijlen vertrouwde, krijgt ze
+afgenomen"*. Dat is een sterker effect dan *"nooit gehad"*. De koude tak zou
+dat tweede moeten beantwoorden en is daarvoor te kort. Of een policy die
+vanaf nul zonder pijlen leert er uiteindelijk komt, is open.
+
+Runs: `2026-08-11-1542-I003-warm-geen-pijlen`, `-1537-I001-koud-met-pijlen`,
+`-1533-I003-koud-geen-pijlen`, referentie `-1409-I001-warm-3M`.
+
+---
+
+## F56 — Waarom ze werken: de critic ziet het bord, de actie-logit niet
+
+**2026-08-11** · Interventiemeting op het checkpoint van F55
+(`I003-warm-geen-pijlen`, seed 1). Reproduceerbaar met
+`python scripts/ziet_de_logit_het_doel.py experiments/runs/<map> --seed 1`.
+
+De aanleiding was een terechte tegenwerping: de kist STAAT in de observatie,
+dus het netwerk weet waar hij is -- waarom helpt een richtingkanaal dan nog?
+**Omdat weten en kunnen gebruiken twee verschillende plekken zijn in hetzelfde
+netwerk.**
+
+Geen formule maar een interventie: de kist in de observatie verplaatsen en
+kijken wat er beweegt. Gemeten aan de 12 bouw-logits van de uitvoertegel:
+
+| kist verplaatst naar afstand | max \|dlogit\| | \|dvalue\| |
+|---|---|---|
+| 4 tot 10 tegels | **0,000e+00** | 1,2 - 5,0 |
+| 2 tegels (binnen bereik) | 3,075 | 7,76 |
+
+Die nul is geen afronding maar bit-identiek. Met de pijlen aan reageert
+dezelfde logit op élke verplaatsing: 3,45 op afstand 9, 7,67 op 6, 11,09 op
+4, 19,90 op 8 -- niet monotoon in afstand, want het signaal is een richting
+en geen nabijheid.
+
+### De verklaring zit in de architectuur, niet in de training
+
+- **De critic** is `Linear` over de volledige geflatte body (`ppo.py:117`) en
+  ziet alle 144 cellen. Vandaar dat `|dvalue|` altijd meebeweegt.
+- **De actor** is bij `--conv-head` één `Conv2d(64, 15, 3, padding=1)`. De
+  logits van cel (y,x) volgen uit een venster van `receptief_veld()` rond die
+  cel en uit niets anders. Zonder dilations is dat 7x7, dus bereik 3.
+- Er loopt **geen pad** van de critic terug naar de ruimtelijke feature-map.
+  Ze zijn parallel, niet in serie. De critic stuurt de actor alleen via de
+  advantage -- een leersignaal achteraf, geen invoer.
+
+### Hoe vaak dat bijt op I.001
+
+Gemeten over 4096 werelden: de kist ligt in **85,1 %** van de opzetten buiten
+bereik 3 van de logit op de uitvoertegel. Manhattan drill-kist: mediaan 8,
+max 19.
+
+De richtingkanalen heffen die afhankelijkheid op omdat ze in *elke* cel staan
+ingevuld: ze leggen de kistpositie binnen het venster van iedere logit,
+ongeacht bordgrootte. Dat is dezelfde conclusie als F54 ("de verste kisten
+gaan het best"), nu langs een onafhankelijke weg.
+
+> **Geldt alleen voor de conv-kop.** De `Linear` actor ziet per logit het hele
+> bord; daar zijn de pijlen overbodig. De ruil is 19,9M parameters tegen 8 640
+> en een net dat aan 12x12 vastzit (F58).
+
+---
+
+## F57 — I.002 gebouwd: twee ketens, plafond 100 %, vloer 0,0017
+
+**2026-08-11** · I.002 = I.001 met een furnace ertussen: erts -> plaat. Drill,
+furnace en kist elk vrij op het bord, alle vier de richtingen. De agent legt
+TWEE ketens (drill->furnace, furnace->kist) en de kist telt PLATEN.
+
+| | frac_nonzero |
+|---|---|
+| random, met masker | **0,0017** |
+| warm 500k, greedy | 0,1709 |
+| warm 500k, sampled | 0,0654 |
+| `ScriptedAgent` | **1,0000** (3 seeds, alle vier de richtingen, 20,4 platen) |
+
+De vloer is twintig keer dunner dan op I.001 (0,036). Dat is inherent: een
+halve oplossing scoort exact nul, want alleen platen tellen. Met
+`transport_bonus` op 0 is er onderweg geen dicht signaal.
+
+### Twee stille fouten, allebei van dezelfde soort
+
+De coal-bron en de kist-inserter mochten op de **uitvoertegel van de drill**
+landen, waar `_plaats()` ze overschreef met de voorgebouwde belt. Niets
+illegaals in de simulator, geen foutmelding, en de render zag er goed uit --
+de scripted agent bleef alleen de rest van zijn beurten dezelfde onmogelijke
+cel proberen. Zichtbaar als 98,0 % in plaats van 100 %. Vervangen door één
+centrale overlapcontrole in `_i2_opzet()`.
+
+> Zonder de verplichte plafondmeting vooraf was dit een trainingsresultaat van
+> "de agent haalt 98 %" geworden, met een taak die 2 % van de tijd onoplosbaar
+> is.
+
+### Waarom de routes begrensd zijn op 8
+
+`_instroom()` erkent alleen een belt (`sim.front`) en een drill (`sim.uit`)
+als bron -- **een inserter geeft geen instroom**. Daarom is de eerste belt van
+BEIDE routes voorgebouwd; zonder dat heeft de agent onder `--instroom` geen
+enkele geldige zet om route 2 te beginnen.
+
+En zonder bovengrens lopen de twee routes samen op tot 51 belts. Budget 52 bij
+`n_envs` 128 laat 2 400 gradient-stappen per 1M over, tegen 24 992 op H.001 --
+dan bezwijkt de taak aan het aantal updates en niet aan de architectuur. Met
+`max_route 8` is het 4-14 belts, budget 15, 8 320 stappen per 1M.
+
+Run: `2026-08-11-1505-I002-warm`. De verlenging naar 2M is op 562k afgebroken.
+
+---
+
+## F58 — De conv-head maakt checkpoints 460x kleiner, en dat is de hele actor
+
+**2026-08-11** · Geteld op de bestanden zelf in
+`\192.168.0.175\home\sim_telemetry_dataactosim\checkpoints`.
+
+| | Linear-kop (`D5-alles`) | conv-kop (`E1-convhead`) |
+|---|---|---|
+| parameters | **19 960 947** | **42 578** |
+| bestandsgrootte | 228,44 MB | 0,50 MB |
+| `body.0.weight` | (32, 21, 3, 3) | (32, 21, 3, 3) |
+| `body.2.weight` | (64, 32, 3, 3) | (64, 32, 3, 3) |
+| de actor | `actor.weight` (2162, 9216) = 19 924 992 | `actor_ruimte.weight` (15, 64, 3, 3) = **8 640** |
+| `critic.weight` | (1, 9216) | (1, 9216) |
+
+**Eén laag is 99,8 % van alles.** De `Linear` actor had voor elk van de 2 162
+acties een gewicht naar elk van de 9 216 features; de conv-actor heeft één
+3x3-kernel per (type, richting), gedeeld over alle 144 cellen.
+
+De grens is scherp: alles tot `2026-08-09-1229-D5-alles` is 45-228 MB, alles
+vanaf `2026-08-09-1304-E1-convhead` is 0,50-0,51 MB. Dilations zitten
+ertussenin: 1,35 MB bij `2 4`, 1,77 MB bij `2 4 8`.
+
+Geen dataverlies: `model`, `optimizer`, `ppo_config`, `seed`, `steps_done`,
+`task` en `init` staan er onveranderd in (en vanaf 2026-08-11 ook
+`anneal_over`). `body.0` groeide van 21 naar 23 invoerkanalen -- dat zijn de
+twee richtingkanalen van F55.
+
+Dit is niet alleen schijfruimte. De conv-kop werkt op **elk** bord; een
+`Linear` actor van (2162, 9216) zit aan 12x12 vastgeklonken, en opschalen naar
+64x64 (fase 4) zou daar een compleet nieuw netwerk zijn.
+
+---
+
 ## Meetregels
 
 - Elke meting hier is reproduceerbaar met het commando dat erbij staat.

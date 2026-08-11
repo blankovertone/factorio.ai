@@ -7,6 +7,83 @@ Werklog per dag. Nieuwste bovenaan.
 
 ---
 
+## 2026-08-11 — Sessie 11: de I-ladder, de pijlen los getoetst, en een tegenwerping die raak was
+
+De dag begon met H.001 afmaken en eindigde bij een ontwerpvraag over de raket.
+Twee dingen zijn wezenlijk: de richtingkanalen zijn nu los gemeten (F55/F56),
+en de I-ladder staat er met een taak die twee ketens vraagt (F57).
+
+### Wat er gebouwd is
+
+- **Twee richtingkanalen** in de observatie (v6, 23 kanalen): `k_doel_dy` en
+  `k_doel_dx`, relatief en geschaald op [-1, 1]. Migratie zet ze op nul, dus
+  oude checkpoints laden gewoon door
+- **`--geen-doelrichting`**: kanalen op nul in plaats van weg, zodat de
+  netwerkvorm identiek blijft en een vergelijking puur de INFORMATIE meet
+- **I.001** — drill en kist volledig vrij op het bord, alle vier de
+  richtingen, route via BFS (dus U-vormen en omwegen zitten erin)
+- **I.002** — I.001 met een furnace ertussen: erts → plaat, twee ketens,
+  vier inserters, een coal-bron die niet leegraakt
+- **I.003** — I.001 zonder de pijlen. Een echte task en geen losse vlag,
+  anders boekt de administratie hem als I.001 (zoals bij de H6-runs gebeurde)
+- **`scripts/ziet_de_logit_het_doel.py`** — interventiediagnose: verplaats de
+  kist in de observatie en kijk wat er beweegt
+- **`docs/PLANNER.md`** — ontwerpvoorstel voor hoe de receptenboom bij de
+  agent komt. Niets van gebouwd
+
+### Wat er gemeten is
+
+- **H.001 volledig opgelost via hyperparameters** — 0,4539 → 0,6631
+  (`n_envs` 128) → 0,8320 (`ent_coef` 0,03) → **0,9941** (`ent_coef` 0,10).
+  Van 7/12 naar 12/12 windrichtingen, geen kanaal toegevoegd
+- **I.001 op 0,9834** (3M, warm) — F54
+- **De pijlen los getoetst** (F55): warm +50,7 pp, koud +3,1 pp. Bij iteratie
+  1, vóór enige training: 0,500 mét tegen 0,234 zonder — de helft van de
+  overdraagbare prestatie zit in die twee kanalen
+- **Waarom ze werken** (F56): verplaats de kist en de bouw-logit verandert
+  **exact 0,000** zodra hij buiten bereik 3 ligt, terwijl de value met 1,2–5,0
+  meebeweegt. De critic leest het hele bord, de conv-actor een venster van 7×7
+- **I.002**: scripted 100 % over 3 seeds en alle vier de richtingen, random
+  vloer 0,0017, eerste warme run greedy 0,1709 (F57)
+- **Checkpoints 460× kleiner** sinds de conv-head (F58): 19 960 947 → 42 578
+  parameters, en 99,8 % daarvan is die ene actor-laag
+
+### Waar het misging
+
+- **Twee stille fouten in I.002**: de coal-bron en de kist-inserter mochten op
+  de uitvoertegel van de drill landen, waar `_plaats()` ze overschreef met de
+  voorgebouwde belt. Niets illegaals, geen melding, render zag er goed uit.
+  Zichtbaar als 98,0 % scripted in plaats van 100 %. Zonder de verplichte
+  plafondmeting vooraf was dit een trainingsresultaat geworden op een taak die
+  2 % van de tijd onoplosbaar is
+- **`--init` met een UNC-pad** faalt via bash (de leidende backslashes worden
+  opgegeten). De runmap doorgeven werkt wel
+- **Een claim in `PLANNER.md` was onjuist.** Er stond dat de sprongen "telkens
+  zonder één hyperparameter" kwamen. Koen weerlegde dat met de H.001-tabel
+  hierboven. Gecorrigeerd: het zijn twee assen die verschillende problemen
+  aanpakken — `ent_coef` loste exploratie op, de kanalen informatie
+- **De verlenging van I.002 naar 2M** is op 562k afgebroken;
+  `2026-08-11-1520-I002-warm-2M` bevat alleen een `metrics.csv`
+
+### Waar we staan
+
+Fase 1 is voorbij: het leert, en op een taak zonder enige parametrisering van
+ons (I.001, 98 % van het plafond). De open trede is I.002 — twee ketens
+achter elkaar, en dat is een kwalitatief andere vraag dan alles ervoor. Het is
+ook de atomaire eenheid van de receptenboom: drill → furnace → kist ís
+`ore → plate`, één knoop.
+
+### Volgende keer
+
+1. I.003 met `--head-dilations 4 4` op 500k (~6 min) — is bereik 3 de volledige
+   verklaring van 0,391 tegen 0,898, of speelt er meer? Dat antwoord bepaalt
+   of het afstandsveld-idee (GPS-kanaal, `PLANNER.md`-gesprek) nodig is
+2. I.002 doortrekken vanaf `2026-08-11-1505-I002-warm`
+3. Eventueel: de planner-toets op de mini-boom `ORE → PLATE → GEAR`
+   (`PLANNER.md` §8) — een dag, geen GPU
+
+---
+
 ## 2026-08-09 — Sessie 10: het masker gerepareerd, de conv-head aan het werk, en twee ladders erbij
 
 Lange dag met een omslag halverwege. De B/C-lijn liep dood op de architectuur;
