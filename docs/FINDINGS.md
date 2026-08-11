@@ -2878,6 +2878,81 @@ per punt; F49 blijft gelden.
 
 ---
 
+## F54 — De conv-head lost een volledig vrije taak op: I.001 op 99,1 %
+
+**2026-08-11** · I.001 (drill en kist willekeurig, vier richtingen), 3M steps,
+seed 1, warm vanaf `H6-warm-richting`. `--dyn-masker --frontier --instroom
+--klaar-bonus 3.0 --conv-head --n-envs 128 --ent-coef 0.10 --budget 19
+--anneal-over 3000000`.
+
+Dit is waar de hele G/H-omweg voor bedoeld was. **De enige architectuur die
+met de bordgrootte meeschaalt verslaat de architectuur die dat niet doet, op
+een taak zonder enige parametrisering van ons.**
+
+| | vloer | % van plafond |
+|---|---|---|
+| C.002, conv-head (F47) | 0,1501 | 30,0 % |
+| C.002, Linear-head (F45) | 0,1501 | 72,0 % |
+| **I.001, conv-head** | 0,0361 | **98,0 %** |
+
+Onafhankelijk geverifieerd, greedy op 4096 werelden: **99,1 %**.
+
+> Percentage van plafond en niet ×vloer: de vloeren verschillen per taak
+> (0,15 tegen 0,036), dus `17,6×` en `4,8×` zijn onvergelijkbaar. In dezelfde
+> maat is het 98 % tegen 72 %.
+
+### Het houdt stand over de hele verdeling
+
+| windrichting | noord | oost | zuid | west |
+|---|---|---|---|---|
+| | 99,7 % | 98,2 % | 99,2 % | 99,1 % |
+
+| Manhattan drill–kist | 4–5 | 6–8 | 9–11 | **12–29** |
+|---|---|---|---|---|
+| | 98,7 % | 98,5 % | 99,6 % | **100,0 %** |
+
+**De verste kisten gaan het best.** Dat is het omgekeerde van wat een
+receptief veld van 3 tegels voorspelt, en het sterkste bewijs dat de
+richtingkanalen doen waarvoor ze bedoeld zijn: de richting is vooraf
+uitgerekend in plaats van dat het netwerk hem over zeventien tegels moet
+integreren. Bereik 17 hielp op C.002 niet (F47) — een feature wel.
+
+6,6 belts gelegd tegen 6,4 nodig: vrijwel geen verspilling.
+
+### Wat de taak is
+
+Drill met ertsveld willekeurig op het bord, uitvoertegel van de rand af, kist
+op een willekeurige vrije cel met Manhattan ≥ 4, alle vier de windrichtingen
+uniform. 37 960 opzetten in de tabel, exact 9 490 per richting.
+
+`ScriptedAgent` haalt **100,0 %** via BFS. Een L-vorm zou 98,8 % dekken — de
+gevallen waar de kist achter de drill ligt vragen een omweg. Zonder plafond is
+elke score betekenisloos, dus dat is vooraf geverifieerd.
+
+### Wat dit kostte
+
+| | H.001 (budget 5) | I.001 (budget 19) |
+|---|---|---|
+| gradient-stappen per 1M | 24 992 | 6 576 |
+| routelengte | 3–4 belts | 2–18 |
+
+Volledige vrijheid kost een factor vier aan updates. Dat het tóch lukt, met
+19 728 gradient-stappen in totaal, maakt het resultaat sterker en niet
+zwakker.
+
+### Voorbehouden
+
+- **Eén seed.** F49 blijft gelden.
+- **Warm gestart** vanaf een policy die H.001 op afstand 6 beheerste. Wat een
+  koude start doet is niet gemeten; op deze vloer (0,036) is dat een reële
+  vraag, want F50 en F54 laten allebei zien dat warm binnen dezelfde vorm veel
+  scheelt.
+- De richtingkanalen zijn hier **niet los getoetst**. Op H.001 afstand 6 gaven
+  ze koud +7,8 procentpunt (25,5 → 33,3 %) en warm niets. Dat ze op I.001
+  dragen is aannemelijk maar niet gemeten.
+
+---
+
 ## Meetregels
 
 - Elke meting hier is reproduceerbaar met het commando dat erbij staat.

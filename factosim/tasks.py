@@ -1098,6 +1098,217 @@ def c002(cfg=None, budget=16, **kw):
     return b005(cfg=cfg, budget=budget, **kw)
 
 
+# ------------------------------------------------------------- de I-ladder
+#
+# Drill en kist staan VOLLEDIG VRIJ op het bord, in alle vier de richtingen.
+# Dat is geen parameter van H.001 maar een andere taak: daar lag de kist op
+# (afstand, offset) van de uitvoertegel, en die parametrisering is een
+# vereenvoudiging van ons, geen eigenschap van het spel.
+#
+# C.002 deed iets vergelijkbaars en daar liep de conv-head op vast (F47:
+# 2,04x, ongeacht budget of receptief veld). Twee verschillen: C.002 eist dat
+# de kist rechts van het erts ligt, dus de keten loopt daar altijd dezelfde
+# kant op -- geen richtingvariatie. En de observatie kent inmiddels de
+# relatieve richting naar het doel, wat de taak lokaal maakt. Of dat genoeg
+# is, is precies de vraag.
+
+_I_CACHE = {}
+
+
+def _i_bfs(start, doel, verboden, hoogte, breedte):
+    """Kortste pad van `start` naar `doel` over vrije cellen, 4-verbonden.
+
+    BFS en geen L-vorm: een L dekt 98,8 % van de opzetten, de rest vraagt een
+    omweg om de drill. Met BFS is elke opzet bruikbaar, en het pad is het
+    kortste, zodat `min_zetten` klopt. U-vormen en langere omwegen komen er
+    vanzelf uit -- het pad is niet aan een vorm gebonden.
+    """
+    from collections import deque
+    if start == doel:
+        return [start]
+    q, vorig = deque([start]), {start: None}
+    while q:
+        y, x = q.popleft()
+        for dy, dx in zip((-1, 0, 1, 0), (0, 1, 0, -1)):
+            n = (y + dy, x + dx)
+            if not (0 <= n[0] < hoogte and 0 <= n[1] < breedte):
+                continue
+            if n in vorig or n in verboden:
+                continue
+            vorig[n] = (y, x)
+            if n == doel:
+                pad = [n]
+                while vorig[pad[-1]] is not None:
+                    pad.append(vorig[pad[-1]])
+                return pad[::-1]
+            q.append(n)
+    return None
+
+
+def _richting_naar(van, naar):
+    """Windrichting van een cel naar de aangrenzende volgende."""
+    return {(-1, 0): 0, (0, 1): 1, (1, 0): 2, (0, -1): 3}[
+        (naar[0] - van[0], naar[1] - van[1])]
+
+
+def i_opzetten(hoogte=12, breedte=12, min_manhattan=4):
+    """Elke (drill, richting, kist) met zijn kortste route, als arrays.
+
+    Eenmalig ~4 s voor een 12x12 bord, daarna gecachet. Dat mag: dit draait
+    niet per reset maar één keer per bordgrootte.
+
+    De uitvoertegel blijft van de rand af (`[1, hoogte-2] x [1, breedte-2]`),
+    anders heeft de keten geen kant op. `min_manhattan` houdt triviale werelden
+    eruit waar de kist naast de uitvoertegel ligt.
+    """
+    sleutel = (hoogte, breedte, min_manhattan)
+    if sleutel in _I_CACHE:
+        return _I_CACHE[sleutel]
+
+    DY, DX = (-1, 0, 1, 0), (0, 1, 0, -1)
+    rijen = []
+    for ay in range(hoogte - DRILL_H + 1):
+        for ax in range(breedte - DRILL_W + 1):
+            drill = {(ay + dy, ax + dx)
+                     for dy in range(DRILL_H) for dx in range(DRILL_W)}
+            for d in range(4):
+                uy, ux = _drill_uitvoer(np.int64(ay), np.int64(ax), np.int64(d))
+                uy, ux = int(uy), int(ux)
+                if not (1 <= uy <= hoogte - 2 and 1 <= ux <= breedte - 2):
+                    continue
+                for ky in range(hoogte):
+                    for kx in range(breedte):
+                        if (ky, kx) in drill or (ky, kx) == (uy, ux):
+                            continue
+                        if abs(ky - uy) + abs(kx - ux) < min_manhattan:
+                            continue
+                        beste = None
+                        for di in range(4):
+                            iy, ix = ky - DY[di], kx - DX[di]
+                            if not (0 <= iy < hoogte and 0 <= ix < breedte):
+                                continue
+                            if (iy, ix) in drill:
+                                continue
+                            ly, lx = iy - DY[di], ix - DX[di]
+                            if not (0 <= ly < hoogte and 0 <= lx < breedte):
+                                continue
+                            if (ly, lx) in drill or (ly, lx) == (ky, kx):
+                                continue
+                            pad = _i_bfs((uy, ux), (ly, lx),
+                                         drill | {(ky, kx), (iy, ix)},
+                                         hoogte, breedte)
+                            if pad and (beste is None or len(pad) < len(beste[1])):
+                                beste = (di, pad, (iy, ix))
+                        if beste:
+                            rijen.append((ay, ax, d, ky, kx, beste[0],
+                                          beste[2], beste[1]))
+    if not rijen:
+        raise ValueError(f"geen opzetten voor {hoogte}x{breedte}, "
+                         f"min_manhattan {min_manhattan}")
+
+    maxlen = max(len(r[7]) for r in rijen)
+    n = len(rijen)
+    uit = {
+        "anker_y": np.array([r[0] for r in rijen], np.int64),
+        "anker_x": np.array([r[1] for r in rijen], np.int64),
+        "richting": np.array([r[2] for r in rijen], np.int64),
+        "kist_y": np.array([r[3] for r in rijen], np.int64),
+        "kist_x": np.array([r[4] for r in rijen], np.int64),
+        "ins_dir": np.array([r[5] for r in rijen], np.int64),
+        "ins_y": np.array([r[6][0] for r in rijen], np.int64),
+        "ins_x": np.array([r[6][1] for r in rijen], np.int64),
+        "route_y": np.zeros((n, maxlen), np.int64),
+        "route_x": np.zeros((n, maxlen), np.int64),
+        "route_dir": np.zeros((n, maxlen), np.int64),
+        "route_len": np.array([len(r[7]) for r in rijen], np.int64),
+        "maxlen": maxlen,
+    }
+    for i, r in enumerate(rijen):
+        pad, ins = r[7], r[6]
+        for j, cel in enumerate(pad):
+            uit["route_y"][i, j], uit["route_x"][i, j] = cel
+            # elke belt wijst naar de volgende cel; de laatste naar de inserter
+            volgend = pad[j + 1] if j + 1 < len(pad) else ins
+            uit["route_dir"][i, j] = _richting_naar(cel, volgend)
+        # padding herhaalt de laatste cel, zodat een index buiten de route
+        # nooit naar (0,0) wijst en per ongeluk iets op het bord raakt
+        for j in range(len(pad), maxlen):
+            uit["route_y"][i, j], uit["route_x"][i, j] = pad[-1]
+            uit["route_dir"][i, j] = uit["route_dir"][i, len(pad) - 1]
+    _I_CACHE[sleutel] = uit
+    return uit
+
+
+def i001(cfg=None, budget=19, min_manhattan=4, **kw):
+    """I.001 -- drill en kist volledig vrij, alle vier de richtingen.
+
+    Koens opzet (2026-08-11). Drill met ertsveld ergens op het bord, de kist
+    ergens anders, en de agent legt de keten ertussen.
+
+    **De agent is vrij in de route.** Het doelplan legt de kortste vast als
+    referentie voor `ScriptedAgent`, maar de reward hangt alleen af van wat er
+    in de kist komt -- een U-vorm of een omweg scoort even goed zolang het erts
+    aankomt. Zie H-LADDER.md §3.2: het doelplan bepaalt de LENGTE, voor de
+    normalisatie van de klaar-bonus, niet de cellen.
+
+    Budget 19 dekt de langste route in de tabel (18 belts). Dat kost
+    gradient-stappen -- bij `n_envs 128` zijn het er 5 952 per 1M tegen 24 992
+    bij budget 5 -- en dat is de prijs van volledige vrijheid.
+    """
+    kw.setdefault("palette", {BELT})
+
+    def prebuild(e):
+        n, H, W = e.sim.N, e.cfg.height, e.cfg.width
+        t = i_opzetten(H, W, min_manhattan)
+        idx = e.sim.rng.integers(0, len(t["anker_y"]), size=n)
+
+        ay, ax = t["anker_y"][idx], t["anker_x"][idx]
+        d = t["richting"][idx]
+        ky, kx = t["kist_y"][idx], t["kist_x"][idx]
+        iy, ix = t["ins_y"][idx], t["ins_x"][idx]
+        idir = t["ins_dir"][idx]
+        ry, rx = t["route_y"][idx], t["route_x"][idx]
+        rdir, rlen = t["route_dir"][idx], t["route_len"][idx]
+
+        _zet_erts(e.sim, ay, ax)
+        env = np.arange(n)
+
+        # -- wat er staat: drill, de belt op de uitvoertegel, inserter, kist --
+        vast_y = [ay, ry[:, 0], iy, ky]
+        vast_x = [ax, rx[:, 0], ix, kx]
+        vast_e = [np.full(n, tp, np.int8)
+                  for tp in (DRILL, BELT, INSERTER, CHEST)]
+        # De inserter wijst naar de KIST, niet in de drillrichting: hij pakt
+        # van de cel achter zich, en dat is de laatste belt (H-LADDER.md §7.1).
+        vast_d = [d, rdir[:, 0], idir, idir]
+        _plaats(e.sim, np.tile(env, 4), np.concatenate(vast_y),
+                np.concatenate(vast_x), np.concatenate(vast_e),
+                np.concatenate(vast_d))
+
+        # -- het doelplan: de vaste delen plus de hele route ------------------
+        geldig = np.arange(t["maxlen"])[None] < rlen[:, None]
+        e.doel_y = np.concatenate([np.stack(vast_y, 1), ry], axis=1)
+        e.doel_x = np.concatenate([np.stack(vast_x, 1), rx], axis=1)
+        e.doel_ent = np.concatenate(
+            [np.stack(vast_e, 1), np.full((n, t["maxlen"]), BELT, np.int8)],
+            axis=1)
+        e.doel_dir = np.concatenate([np.stack(vast_d, 1), rdir], axis=1)
+        e.doel_geldig = np.concatenate([np.ones((n, 4), bool), geldig], axis=1)
+
+        e.rij_drill, e.kol_erts = ay, ax
+        e.rij_kist, e.kol_kist = ky, kx
+        e.richting = d
+        # Voor de per-patroon-logging: alleen de windrichting -- een offset
+        # bestaat hier niet.
+        e._patroon_id = d
+        e._patroon_namen = ["N", "O", "Z", "W"]
+        zet_doel_afstand(e.sim, ky, kx)
+
+    return Task(prebuild, budget=budget, doelplan=True, target_item=ORE,
+                cfg=cfg or Config(height=12, width=12, ore_patch=ORE_PATCH),
+                **kw)
+
+
 # De basisladder (DEC-15). Namen zonder beschrijving: wat een task doet
 # staat in docs/CURRICULUM.md en nergens anders, zodat er maar één plek is
 # die bijgewerkt moet worden.
@@ -1107,6 +1318,7 @@ TASKS = {
     "C.001": c001, "C.002": c002,
     "G.001": g001, "G.002": g002, "G.003": g003,
     "H.001": h001,
+    "I.001": i001,
 }
 
 # De volgorde waarin getraind wordt. Elke task voegt precies één ding toe
@@ -1127,6 +1339,11 @@ CURRICULUM_G = ["G.001", "G.002", "G.003"]
 # De H-ladder: de kist ligt niet meer op de lijn, dus de keten moet
 # afbuigen. Zie docs/H-LADDER.md.
 CURRICULUM_H = ["H.001"]
+
+# De I-ladder: drill en kist volledig vrij op het bord. Geen parametrisering
+# meer die wij bedacht hebben -- in het spel staat de kist ergens en zoek je
+# de weg.
+CURRICULUM_I = ["I.001"]
 
 
 def make(name, cfg=None, **kw):
