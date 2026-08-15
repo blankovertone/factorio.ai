@@ -118,7 +118,7 @@ Factorio.AI/
 │   ├── rules/             <- werkafspraken (response-style, verification, ...)
 │   └── skills/            <- project-skills (factosim-dev, rl-experiment)
 ├── .context/              <- todo, journal, decisions
-├── factosim/              <- de package
+├── factosim/              <- de RL-kant: simulator + lerende agent
 │   ├── sim.py             <- simulator
 │   ├── env.py             <- RL-wrapper
 │   ├── tasks.py           <- curriculum, groeit taak voor taak
@@ -126,12 +126,24 @@ Factorio.AI/
 │   ├── bench.py           <- doorvoer + random baseline
 │   ├── agents/            <- policies (random, scripted, leerbaar)
 │   └── train/             <- PPO en trainingsloop
+├── architect/             <- de planlaag: puur rekenen, geen leren
+│   ├── tree.py            <- receptengraaf + rate-solver
+│   └── power.py           <- MW -> reactoren, turbines, panelen
 ├── scripts/               <- losse runbare scripts (demo, train, export)
+│   └── architect/         <- build_recipes, rocket_plan
 ├── tests/                 <- pytest: simulator-invarianten
+│   └── architect/         <- invarianten van de solver
 ├── experiments/           <- runs (administratie, in git) + traces (gitignored)
 ├── docs/                  <- ARCHITECTURE, ROADMAP, FINDINGS, FACTORIO-DATA
+│   └── architect/         <- ARCHITECT, PLANNER
 └── data/                  <- ruwe data (data.raw dumps, blueprints)
 ```
+
+**`factosim` versus `architect`.** Twee losse packages, en die scheiding is
+opzet: `architect` bevat geen neurale of gevectoriseerde code en weet niets
+van tegels, `factosim` weet niets van recepten voorbij zijn eigen `Config`.
+De afhankelijkheid loopt één kant op — `architect` mag `factosim` gebruiken
+om een kandidaat-layout te laten doorrekenen, nooit andersom.
 
 ---
 

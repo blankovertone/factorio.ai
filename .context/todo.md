@@ -1,26 +1,62 @@
 # TODO — Factorio.AI
 
-**Laatste update:** 2026-08-11 (sessie 11)
-**Status:** 🔄 Fase 1 is voorbij. De **I-ladder** loopt: I.001 (drill en kist
-volledig vrij, vier richtingen) haalt **98 % van het plafond** met de
-conv-head — een taak zonder enige parametrisering van ons (F54). H.001 is
-onderweg volledig opgelost, en niet met een kanaal maar met hyperparameters:
-0,4539 → 0,9941 via `--n-envs 128` en `--ent-coef 0.10` (F53). De
-richtingkanalen zijn nu **los getoetst**: warm +50,7 pp, koud niets (F55), en
-de reden is architectonisch — de conv-actor ziet 7×7, de critic het hele bord
-(F56). De B/C-ladders blijven afgesloten (F45).
-**Volgende:** I.003 met `--head-dilations 4 4` op 500k — is bereik 3 de
-volledige verklaring, of speelt er meer? Zes minuten, en het antwoord bepaalt
-of het afstandsveld-kanaal gebouwd moet worden.
+**Laatste update:** 2026-08-12 (sessie 12)
+**Status:** 🔀 **Koerswijziging.** De tegel-voor-tegel RL-lijn gaat niet
+verder: elke trede vroeg een kanaal of een hyperparameter van ons (F37, F41,
+F53, F55), en `ScriptedAgent` verslaat de policy op elke task (I.002: 1,0000
+tegen 0,1709). Het ontwerp dat ervoor in de plaats komt staat in
+[`docs/architect/ARCHITECT.md`](../docs/architect/ARCHITECT.md): architect (demand-pull over de
+receptenboom) → blok-catalogus (vast blueprint-boek) → builder. Gebaseerd op
+de opzet die Koen in het echte spel heeft laten werken.
+**Volgende:** Koens oordeel op **Q21 — belts of requests als transport**
+(`ARCHITECT.md` §10). Die vraag bepaalt de rest: bij requests verdampt het
+routing-probleem en blijft er vrijwel geen lerende component over, en dan
+verandert het einddoel van het project (Q16).
 
-**Einddoel:** raketlancering in Factorio 1.1 (DEC-06, DEC-07)
-
-Fasering en het waarom van de volgorde: [`docs/ROADMAP.md`](../docs/ROADMAP.md).
-Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
+> ⚠️ **`.venv` is stuk** — `No Python at '...\Python312\python.exe'`. De
+> CUDA-omgeving start niet, dus trainen kan niet. `.venv-werk` (cpu) werkt
+> wel; daar draait de demo op (24 platen, F1).
 
 ---
 
-## 🔜 OPEN — na sessie 11
+## 🔀 OPEN — na sessie 12 (de nieuwe lijn)
+
+### Direct
+- [ ] **Q16–Q21 beantwoorden** (`ARCHITECT.md` §10, koppen in
+      `decisions.md`). Begin bij Q21 (transport) en Q16 (algoritme of policy);
+      die twee bepalen samen of dit nog een RL-project is
+- [ ] **Daarna pas** een DEC voor de koerswijziging + `CLAUDE.md` herschrijven.
+      Daar staat nu nog "een neuraal netwerk dat Factorio uitspeelt" en dat
+      sluit niet meer aan
+- [ ] **De eerste toets** (`ARCHITECT.md` §8): demand-pull-lus met drie
+      handgemaakte blokken, doel GEAR, spiraalplaatsing. Geen GPU, groen of
+      rood. Toetst poortcontract + volgorde + plaatsing in één keer
+- [ ] **`.venv` herstellen** — alleen nodig als er nog getraind gaat worden
+
+### Weten voor je verder gaat
+- **De agent was blind door onze eigen keuze.** De conv-head ziet 7×7
+  (bereik 3); de Linear-kop die hij verving zag het hele bord.
+  `--head-dilations` lost het op en staat sinds F43 op default uit. Wie een
+  oud resultaat erbij haalt: dat is met bereik 3 gemeten
+- **F44 zegt dat het netwerk het kán**: gedragskloning van `ScriptedAgent`
+  gaf 100 % accuracy op precies de afstanden waar PPO nul scoorde. Het
+  probleem was exploratie, niet capaciteit
+- **De I-ladder is niet af, hij is stilgelegd.** I.003 (`--head-dilations
+  4 4`), I.002 doortrekken en I.001 koud staan hieronder en blijven geldige
+  metingen — ze zijn alleen niet meer de hoofdlijn
+
+---
+
+**Einddoel:** raketlancering in Factorio 1.1 (DEC-06, DEC-07) — **de weg
+ernaartoe staat ter discussie, zie Q16**
+
+Fasering en het waarom van de volgorde: [`docs/ROADMAP.md`](../docs/ROADMAP.md).
+Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
+Het nieuwe ontwerp: [`docs/architect/ARCHITECT.md`](../docs/architect/ARCHITECT.md).
+
+---
+
+## ⏸️ STILGELEGD — de RL-ladder (was: open na sessie 11)
 
 ### Direct
 - [ ] **I.003 met `--head-dilations 4 4`, 500k, seed 1, warm** vanaf
@@ -37,10 +73,10 @@ Cijfers en baselines: [`docs/FINDINGS.md`](../docs/FINDINGS.md).
       zijn warm gestart; wat een koude start doet is niet gemeten
 
 ### Als er een dag zonder GPU is
-- [ ] **De planner-toets op de mini-boom** (`docs/PLANNER.md` §8). Kan een
+- [ ] **De planner-toets op de mini-boom** (`docs/architect/PLANNER.md` §8). Kan een
       planner uit "ik wil GEAR" zelf de subdoelen afleiden die nu met de hand
       in `tasks.py` staan? Groen of rood in een pytest, geen trainingsrun
-- [ ] **Q13–Q15 uit `docs/PLANNER.md` naar `decisions.md`** overzetten:
+- [ ] **Q13–Q15 uit `docs/architect/PLANNER.md` naar `decisions.md`** overzetten:
       gebiedsindeling, het foutcontract planner↔policy, rate-doel of
       "meer is beter"
 

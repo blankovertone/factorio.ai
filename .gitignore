@@ -32,6 +32,11 @@ wandb/
 data/data-raw-dump.json
 data/base/
 data/sprites/
+# Ook de afgeleide receptendata valt hieronder: het is Wube's prototypedata,
+# alleen gefilterd. Reproduceerbaar met scripts/build_recipes.py (vaste tag),
+# dus het script is het artefact, niet het bestand.
+data/factorio-1.1/
+data/recipes-1.1.json
 *.zip
 
 # Machine-specifiek: permissies verschillen per machine, niet delen

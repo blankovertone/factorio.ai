@@ -7,6 +7,93 @@ Werklog per dag. Nieuwste bovenaan.
 
 ---
 
+## 2026-08-12 — Sessie 12: geen enkele run, en de grootste koerswijziging tot nu toe
+
+Een sessie zonder training en zonder meting. Koen stelde de opzet zelf ter
+discussie en de uitkomst is dat de tegel-voor-tegel RL-lijn niet verder gaat.
+
+### Work completed
+
+- **`docs/architect/ARCHITECT.md`** geschreven — drie lagen (architect / blok-catalogus /
+  builder), het poortcontract als koppeling, welke modules er nodig zijn, en
+  wat de sim daarvoor mist. Niets van gebouwd
+- **Q16–Q21** in `decisions.md` gezet, met een verwijzing naar §10 van dat
+  document. Bewust géén DEC: het ontwerp ligt er, het oordeel niet
+- `scripts/demo.py` als sanity check: 24 platen, klopt met F1
+
+### Environment & installations
+
+| Tool | Versie | Locatie | Doel |
+|---|---|---|---|
+| — | — | — | niets geïnstalleerd |
+
+**Stuk gevonden:** `.venv` (de CUDA-omgeving) start niet meer —
+`No Python at 'C:\Users\koenv\AppData\Local\Programs\Python\Python312\python.exe'`.
+De basis-Python waar de venv naar wijst is weg. `.venv-werk` (cpu) werkt wel;
+daar is de demo op gedraaid. **Trainen kan nu niet.**
+
+### Meetresultaten
+
+Geen. Er is deze sessie niets gemeten, dus er gaat niets naar
+`docs/FINDINGS.md`. De cijfers die in het gesprek gebruikt zijn (F44, F45,
+F53–F58) stonden er al.
+
+### Decisions made
+
+Geen DEC. Wel een richting waar Koen zich achter uitsprak: **de huidige opzet
+gaat niet verder** — "we zijn het zodanig aan het verfijnen voor enkel nog
+maar belts dat elke extra item dat er bij komt extra parameters gaat nodig
+hebben." Vastleggen als DEC zodra Q16–Q21 beantwoord zijn.
+
+### Waar het gesprek op uitkwam
+
+- **De agent was blind door een keuze van ons, niet door een eigenschap van
+  RL.** De conv-head ziet 7×7 (bereik 3); de Linear-kop die vervangen werd,
+  zag het hele bord. `--head-dilations` lost het op en staat sinds F43 op
+  default uit. Koen bracht dit al vroeg in; het is pas in sessie 11 gemeten
+  (F56). Dat is de kern van zijn bezwaar en het klopt
+- **F44 is het sterkste tegenbewijs tegen "AI kan dit niet"**: gedragskloning
+  van de scripted agent gaf 100 % accuracy op precies de afstanden waar PPO
+  nul scoorde. Het netwerk kán het; PPO vindt het niet
+- **Maar de schaalzorg blijft staan.** Elke trede had een kanaal of een
+  hyperparameter van ons nodig (F37, F41, F53, F55). Dat is geen systeem dat
+  zichzelf opschaalt naar veertien lagen
+- **`ScriptedAgent` verslaat de policy op elke task** (I.002: 1,0000 tegen
+  0,1709). Op de huidige schaal is het antwoord op "hebben we AI nodig" dus
+  meetbaar nee. Daaruit volgt een ontwerpregel: een task verdient zijn plaats
+  alleen als scripten duur is
+
+### Wat Koens eigen Factorio-AI blootlegde
+
+Het belangrijkste van de sessie kwam aan het eind. Zijn werkende opzet in het
+echte spel had géén blok-ontwerper: een vast **blueprint-boek**, gebouwd door
+**drones**, met een selectieregel erboven. De volgorde was **demand-pull**
+(controleveld → science-stations die kleuren requesten → red/green → ijzer en
+koper → mijnveld) en de plaatsing een **spiraal naar buiten**.
+
+Dat maakte §2 en §3 van het document meteen te zwaar; beide zijn herschreven.
+En het legde bloot dat zijn stations hun invoer **requesten** — transport liep
+dus via logistiek, niet via geroute belts. Onze sim kent alleen belts, dus we
+zijn twaalf sessies bezig geweest met de moeilijkste transportvariant (Q21).
+
+### Blockers / issues
+
+- **`.venv` is stuk** — geen training mogelijk tot dat hersteld is
+- **Q16 is de beslissende vraag**: als de builder een routing-algoritme wordt
+  en transport via requests loopt, blijft er geen lerende component over. Dat
+  verandert het einddoel in `CLAUDE.md` en hoort expliciet te gebeuren
+- `CLAUDE.md` beschrijft nog het oude einddoel ("een neuraal netwerk dat
+  Factorio uitspeelt") en sluit niet aan op `ARCHITECT.md`
+
+### Next steps
+
+- [ ] Koens oordeel op Q16–Q21, te beginnen bij Q21 (belts of requests)
+- [ ] Daarna pas: DEC voor de koerswijziging + `CLAUDE.md` herschrijven
+- [ ] De eerste toets uit `ARCHITECT.md` §8 — demand-pull-lus met drie
+      handgemaakte blokken, doel GEAR, geen GPU
+
+---
+
 ## 2026-08-11 — Sessie 11: de I-ladder, de pijlen los getoetst, en een tegenwerping die raak was
 
 De dag begon met H.001 afmaken en eindigde bij een ontwerpvraag over de raket.
@@ -28,7 +115,7 @@ en de I-ladder staat er met een taak die twee ketens vraagt (F57).
   anders boekt de administratie hem als I.001 (zoals bij de H6-runs gebeurde)
 - **`scripts/ziet_de_logit_het_doel.py`** — interventiediagnose: verplaats de
   kist in de observatie en kijk wat er beweegt
-- **`docs/PLANNER.md`** — ontwerpvoorstel voor hoe de receptenboom bij de
+- **`docs/architect/PLANNER.md`** — ontwerpvoorstel voor hoe de receptenboom bij de
   agent komt. Niets van gebouwd
 
 ### Wat er gemeten is

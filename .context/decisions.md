@@ -7,6 +7,24 @@ andere documenten ernaar kunnen verwijzen zonder te kopiëren.
 
 ## OPEN VRAGEN
 
+### Q16–Q21 · 2026-08-12 · De koerswijziging naar blokken — zes vragen
+Volledig uitgeschreven in [`docs/architect/ARCHITECT.md`](../docs/architect/ARCHITECT.md) §10.
+Hier alleen de kop, zodat ze vindbaar zijn vanuit dit bestand:
+
+| | vraag | waarom het bindt |
+|---|---|---|
+| **Q16** | Is de builder een algoritme of een policy? | Bij "algoritme" zit er in het hele ontwerp geen neuraal netwerk meer, en verandert het einddoel van het project |
+| **Q17** | Alle technologie ontgrendeld tot de raket staat? | Bepaalt of de boom statisch is; met onderzoek erbij is de architect geen eenmalige DAG-oplossing meer |
+| **Q18** | Wat is de eenheid van een regio? | Vaste rechthoeken of vrije gebieden — bepaalt de moeilijkheid van de plaatsing |
+| **Q19** | Blijft `env.py` bestaan? | Zonder RL-lijn heeft de wrapper geen gebruiker; verwijderen raakt de reproduceerbaarheid van F1–F58 |
+| **Q20** | Waar komt de kaart vandaan? | Gegenereerd of uit een echte save; het tweede vraagt de mod-route van fase 5 |
+| **Q21** | Belts of requests als transport? | De opzet die in het echte spel wérkte, liet stations hun invoer requesten. Onze sim kent alleen belts — de moeilijkste variant. **Zwaarste vraag van de zes** |
+
+**Nog niets van besloten.** Er staat deze sessie bewust geen DEC tegenover:
+het ontwerp ligt er, het oordeel van Koen niet. Q13–Q15 uit
+[`docs/architect/PLANNER.md`](../docs/architect/PLANNER.md) zijn nog steeds niet naar dit bestand
+overgezet en gaan deels op in het bovenstaande.
+
 ### Q12 · 2026-08-06 · De experimentadministratie synct niet mee
 `experiments/runs/` is op beide machines uitgesloten van de OneDrive-sync
 (DEC-10, `docs/WORKFLOW.md`) én staat in `.gitignore`. Dat was bedoeld om
