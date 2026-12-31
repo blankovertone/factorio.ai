@@ -1,10 +1,11 @@
 # L1 — Wat ontbreekt er?
 
-**Status:** voorstel van 2026-12-31, wacht op akkoord van Koen. Nog niets gebouwd.
+**Status:** goedgekeurd door Koen op 2026-12-31 (DEC-28). Nog niets gebouwd.
 
 ## Doel
 
-De AI krijgt een kleine fabriek die geen platen (meer) levert. Ze moet zien
+De AI krijgt een opdracht (ijzererts of ijzerplaten in een chest) en een kleine
+fabriek die dat niet (meer) levert. Ze moet zien
 wat er mis is en het herstellen. Wie een fout herkent en oplost, moet weten
 waar elk onderdeel voor dient.
 
@@ -17,7 +18,7 @@ waar elk onderdeel voor dient.
 | | inserter staat omgekeerd | inserter draaien | Koen |
 | **Voorraad** | coal is op (drill, furnace of inserter) | coal bijvullen | Koen |
 | | erts onder de drill is op | drill verplaatsen naar erts | Koen |
-| | chest is vol | chest bijzetten of leegmaken | Claude |
+| | chest is vol | chest leegmaken | Claude, oplossing van Koen |
 | **Verbinding** | belt stopt te vroeg voor de inserter | belt verlengen | Koen |
 | | belt loopt tegen de chest, zonder inserter | inserter ertussen | Koen |
 | | inserter staat op de verkeerde plaats | inserter verplaatsen | Koen |
@@ -34,24 +35,28 @@ Bij een hindernis stopt de belt ervoor en gaat hij erachter verder. Een boom kan
 weg; water en een klif in deze taak niet (landfill en cliff explosives komen
 later). De AI moet dus leren wat weg kan en waar ze omheen moet.
 
-**Eerst nodig in `game/`:** `remove` kan nu geen bomen weghalen. Dat moet erbij,
-en `clear()` moet gekapte bomen daarna terugzetten.
+**Eerst nodig in `game/`:** bomen weghalen (en door `clear()` laten terugzetten),
+en een chest leegmaken zonder ze af te breken.
 
 ## Wat de AI ziet
 
-Het bouwveld: machines met richting, inhoud, brandstof en toestand, belts, erts
+De opdracht en het bouwveld: machines met richting, inhoud, brandstof en toestand, belts, erts
 met hoeveelheid, items op de grond en hindernissen. De naam van de fout krijgt
 ze **niet**. De toestand die het spel zelf toont ("no fuel") ziet ze wel, net
 als een speler.
 
 ## Wat ze kan doen
 
-Plaatsen (met richting), weghalen (ook bomen), vullen, of "klaar" zeggen. Draaien is
+Plaatsen (met richting), weghalen (ook bomen), vullen, een chest leegmaken, of "klaar" zeggen. Draaien is
 weghalen en opnieuw plaatsen. Na "klaar", of na 20 acties, loopt de tijd.
 
 ## Beloning
 
-- **Geslaagd:** in de minuut erna komen er platen bij in een chest
+- **Geslaagd:** in de minuut erna komt het gevraagde product **nieuw** in een chest
+  terecht. Is de opdracht erts, dan telt erts; is ze platen, dan telt erts niet.
+  Anders kan ze de furnace overslaan en toch beloond worden
+- **Alleen wat een inserter of drill aflevert telt**, niet wat er al lag of wat
+  de AI er zelf in stopt
 - **Kleine aftrek per actie**, zodat alles afbreken en opnieuw bouwen niet loont
 - **Geen beloning voor tussenstappen:** daar kan ze anders op gaan mikken
 
@@ -79,10 +84,3 @@ Telkens 3 seeds, naast willekeurig en script.
 
 Zelf een fabriek ontwerpen, materiaal verzamelen of plannen. Dat komt in stap 5.
 Coal en machines komen hier nog uit het niets.
-
-## Vragen aan Koen
-
-1. **Mag de AI de status van het spel zien ("no fuel")?** Advies: ja, een speler
-   ziet die ook. Bij de richting- en verbindingsfouten moet ze dan nog altijd
-   zelf de oorzaak zoeken
-2. **Kloppen de grenzen hierboven?** Advies: zo beginnen

@@ -9,6 +9,17 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-28 · 2026-12-31 · Eerste leertaak: "Wat ontbreekt er?"
+
+**Beslissing (Koen):** de AI herstelt een kleine fabriek met een fout erin.
+Koen gaf de meeste fouten, met hindernissen erbij (boom, water, klif). Volledige
+taak: `docs/leertaken/L1-wat-ontbreekt-er.md`.
+
+- **De AI mag de status van het spel zien** ("no fuel"), net als een speler
+- **Een volle chest wordt leeggemaakt**
+- **Zowel erts als plaat kan een succes zijn.** Uitwerking door Claude: het telt
+  als het bij de opdracht past, anders loont het om de furnace over te slaan
+
 ### DEC-27 · 2026-12-31 · Nieuwe start: eerst het echte spel, dan een script, dan het netwerk
 
 **Beslissing (Koen):** opnieuw beginnen met de basis en telkens zwaarder maken.
