@@ -49,7 +49,7 @@ def relabel(name: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--name", required=True, help="directory in runs/")
-    parser.add_argument("--step", type=int, default=1, help="of learning task L1")
+    parser.add_argument("--step", type=int, default=2, help="of learning task L1")
     parser.add_argument("--train", type=int, default=30_000, help="episodes")
     parser.add_argument("--validation", type=int, default=2_000, help="episodes")
     parser.add_argument("--servers", type=int, default=8)

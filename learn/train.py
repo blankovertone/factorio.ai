@@ -1,9 +1,10 @@
 """Learns to answer like the script.
 
-    python -m learn.train --data runs/step1/train.jsonl.gz --validation runs/step1/validation.jsonl.gz --out runs/step1/seed0
+    python -m learn.train --data runs/l1/train.jsonl.gz --validation runs/l1/validation.jsonl.gz --out runs/l1/try
     python -m learn.train ... --tiny 200     proof that it can learn anything at all
 
-Writes best.pt (the best on the validation situations), last.pt and log.jsonl.
+Writes log.jsonl and a few candidates, step1000.pt and so on. Agreement with the
+script does not tell which one plays best: that is for learn.choose.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
+from torch import Tensor
 
 from learn import data
 from learn.actions import DONE, TILES
@@ -22,6 +24,8 @@ from learn.collect import say
 from learn.network import Network, Shape, choose, load, loss, save
 
 BATCH = 256
+CANDIDATES = 4
+DIFFERS = 10.0  # a situation where the network disagreed comes up this much more often
 
 
 @torch.inference_mode()
@@ -43,8 +47,8 @@ def agreement(net: Network, samples: data.Samples) -> dict[str, float]:
 
 
 def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int, steps: int, rate: float = 1e-3,
-          start_from: Path | None = None, shape: Shape = Shape(), check_every: int = 500) -> dict[str, float]:
-    """Returns the validation numbers of the model that was kept."""
+          start_from: Path | None = None, shape: Shape = Shape(), check_every: int = 500) -> list[Path]:
+    """Returns the candidates, all from the second half of the training."""
     torch.manual_seed(seed)
     out.mkdir(parents=True, exist_ok=True)
     samples, validation = samples.to("cuda"), validation.to("cuda")
@@ -53,12 +57,14 @@ def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int,
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, rate, total_steps=steps, pct_start=0.05)
     say(f"{sum(p.numel() for p in net.parameters())} weights, {len(samples)} situations, "
         f"{len(validation)} to validate, {steps} steps of {BATCH}")
-    best: dict[str, float] = {}
+    keep = {steps - i * (steps // 2 // CANDIDATES) for i in range(CANDIDATES)}
+    candidates: list[Path] = []
+    chance = torch.cumsum(torch.where(samples.differs, DIFFERS, 1.0).double(), 0)
     begin, summed = time.monotonic(), torch.zeros((), device="cuda")
     with open(out / "log.jsonl", "w", encoding="utf-8") as log:
         for step in range(1, steps + 1):
             net.train()
-            field, globals_, label = samples.batch(torch.randint(len(samples), (BATCH,), device="cuda"))
+            field, globals_, label = samples.batch(draw(chance, BATCH))
             with torch.autocast("cuda", torch.bfloat16):
                 answer = net(field, globals_)
             value = loss(answer, label)
@@ -68,6 +74,9 @@ def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int,
             optimizer.step()
             schedule.step()
             summed += value.detach()
+            if step in keep:
+                candidates.append(out / f"step{step}.pt")
+                save(net, candidates[-1], seed=seed, step=step)
             if step % check_every and step != steps:
                 continue
             since = (step - 1) % check_every + 1
@@ -79,11 +88,13 @@ def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int,
             log.write(json.dumps(line) + "\n")
             log.flush()
             say(" ".join(f"{k} {v:.4f}" if isinstance(v, float) else f"{k} {v}" for k, v in line.items()))
-            if not best or line["same"] > best["same"]:
-                best = line
-                save(net, out / "best.pt", seed=seed, **line)
-    save(net, out / "last.pt", seed=seed, **line)
-    return best
+    return candidates
+
+
+def draw(chance: Tensor, n: int) -> Tensor:
+    """n situations; `chance` is the running total of their weights."""
+    at = torch.rand(n, device=chance.device, dtype=torch.double) * chance[-1]
+    return torch.searchsorted(chance, at, right=True).clamp(max=len(chance) - 1)
 
 
 def main() -> None:
@@ -101,9 +112,9 @@ def main() -> None:
         validation = samples = samples.first(args.tiny)
     else:
         validation = data.load([args.validation])
-    best = train(samples, validation, args.out, args.seed, args.steps, start_from=args.start_from,
+    candidates = train(samples, validation, args.out, args.seed, args.steps, start_from=args.start_from,
                  check_every=100 if args.tiny else 500)
-    say(f"best: {best}")
+    say(f"candidates: {', '.join(map(str, candidates))}")
 
 
 if __name__ == "__main__":

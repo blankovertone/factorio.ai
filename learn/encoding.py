@@ -1,9 +1,9 @@
 """What the network sees: the observation as numbers per tile.
 
-Items are encoded by the part they play in the assignment (the product, the ore
-it takes, coal, something else) and not by name, and the product by what must
-happen to it. "The chest is full of what is asked" then looks the same for iron
-and copper, and another product does not need another network.
+Items are encoded by the part they play in the assignment and not by name: the
+product, something that goes into it and how many recipes away that is, a fuel, or
+something else (see recipes.py). "The chest is full of what is asked" then looks
+the same for iron and copper, and another product needs no other network.
 
 Kept sparse: of the 32 x 32 x channels numbers almost all are zero. A batch only
 becomes a full tensor on the graphics card.
@@ -16,7 +16,6 @@ from typing import NamedTuple
 
 import numpy as np
 
-from game.chains import PRODUCTS
 from tasks.episode import BUILDINGS, MAX_ACTIONS
 from tasks.faults import SIZE
 from tasks.flow import is_full
@@ -28,12 +27,15 @@ STATUSES = ("working", "normal", "no_fuel", "no_ingredients", "no_minable_resour
 REASONS = ("occupied", "empty", "no ore", "wrong ore", "outside the area", "does not burn coal", "not accepted",
            "full", "no chest", "nothing in it", "water", "cliff", "tree", "rock", "blocked", "not available",
            "not empty")
-ROLES = ("product", "raw", "coal", "other")
+ROLES = ("product", "input", "fuel", "other")
+FAR = 4  # steps; only a scale, more is possible
 NATURE = {"~": "water", "C": "cliff", "T": "tree"}
 ENOUGH_ORE = 50
 
 CHANNELS = (
     "assigned_chest",
+    "failed_here",
+    *(f"at_start:{n}" for n in BUILDINGS),  # on its top-left tile: free to put back there
     # "blocked": nothing can ever stand here, whatever the reason. Lava must look
     # like something to go around the first time it is seen.
     "blocked", *(f"ground:{k}" for k in NATURE.values()),
@@ -45,14 +47,17 @@ CHANNELS = (
     "entrance", "exit",
     *(f"status:{s}" for s in STATUSES), "status:other",
     "burns", "no_fuel", "fuel", "burning",
-    *(f"holds:{r}" for r in ROLES), "slots", "room", "chest_full",
+    *(f"holds:{r}" for r in ROLES),
+    # Of the inputs it holds: a furnace can hold ore and plates while it makes steel.
+    "steps:least", "steps:most",
+    "slots", "room", "chest_full",
     "lane:left", "lane:right",
-    "ore", "ore_enough", "other_ore",
+    "ore", "ore_enough", "ore_steps", "other_ore",
     *(f"loose:{r}" for r in ROLES),
 )
 CHANNEL = {name: i for i, name in enumerate(CHANNELS)}
 PRICE = 10  # a drill then costs about 0.2, a belt 0.02
-GLOBALS = (*(f"price:{n}" for n in BUILDINGS), "furnace_steps", "product_burns", "actions_left",
+GLOBALS = (*(f"price:{n}" for n in BUILDINGS), "steps", "product_is_fuel", "actions_left",
            *(f"failed:{r}" for r in REASONS), "failed:other")
 GLOBAL = {name: i for i, name in enumerate(GLOBALS)}
 
@@ -68,16 +73,23 @@ def amount(n: float) -> float:
     return math.log1p(n) / 8
 
 
-def roles(item: str, product: str) -> list[str]:
-    """Ore can be the product and the raw material at the same time."""
-    found = [r for r, name in (("product", product), ("raw", PRODUCTS[product]), ("coal", "coal")) if item == name]
-    return found or ["other"]
+class Known(NamedTuple):
+    """The assignment, and what the recipes say about it."""
+    product: str
+    steps: dict[str, int]
+    fuels: list[str]
 
 
-def by_role(contents: dict[str, int], product: str) -> dict[str, int]:
+def roles(item: str, known: Known) -> list[str]:
+    """Coal can be the product and the fuel at the same time."""
+    found = [] if item not in known.steps else ["input" if known.steps[item] else "product"]
+    return found + ["fuel"] * (item in known.fuels) or ["other"]
+
+
+def by_role(contents: dict[str, int], known: Known) -> dict[str, int]:
     total: dict[str, int] = {}
     for item, n in contents.items():
-        for role in roles(item, product):
+        for role in roles(item, known):
             total[role] = total.get(role, 0) + n
     return total
 
@@ -86,7 +98,7 @@ def slots(contents: dict[str, int]) -> int:
     return sum(-(-n // STACK.get(item, 50)) for item, n in contents.items())
 
 
-def _of_building(e: dict, product: str) -> dict[str, float]:
+def _of_building(e: dict, known: Known) -> dict[str, float]:
     """What is the same on every tile of a building."""
     f = {f"is:{e['name'] if e['name'] in BUILDINGS else 'other'}": 1.0, f"direction:{e['direction']}": 1.0}
     if e.get("underground"):
@@ -96,20 +108,26 @@ def _of_building(e: dict, product: str) -> dict[str, float]:
     if "fuel" in e:
         n = sum((e["fuel"] or {}).values())
         f |= {"burns": 1.0, "no_fuel": float(n == 0), "fuel": amount(n), "burning": float("burning" in e)}
-    f |= {f"holds:{role}": amount(n) for role, n in by_role(e["contents"], product).items()}
+    f |= {f"holds:{role}": amount(n) for role, n in by_role(e["contents"], known).items()}
+    if inputs := [known.steps[item] for item in e["contents"] if known.steps.get(item)]:
+        f |= {"steps:least": min(inputs) / FAR, "steps:most": max(inputs) / FAR}
     if e["name"] == "wooden-chest":
-        left = room(e["contents"], product)
+        left = room(e["contents"], known.product)
         f |= {"slots": slots(e["contents"]) / CHEST_SLOTS, "room": min(max(left, 0) / ROOM, 1.0),
-              "chest_full": float(is_full(e, product))}
+              "chest_full": float(is_full(e, known.product))}
     for side, items in (e.get("lanes") or {}).items():
         f[f"lane:{side}"] = amount(sum((items or {}).values()))
     return f
 
 
 def _fields(observation: dict) -> dict[tuple[str, int, int], float]:
-    product = observation["assignment"]["product"]
+    known = Known(observation["assignment"]["product"], observation["steps"], observation["fuels"])
     x, y = observation["assignment"]["chest"]
     f: dict[tuple[str, int, int], float] = {("assigned_chest", x, y): 1.0}
+    # These two are new in the task: not every version of it has them yet.
+    if observation.get("failed_at"):
+        f["failed_here", *observation["failed_at"]] = 1.0
+    f |= {(f"at_start:{name}", x, y): 1.0 for name, x, y in observation.get("at_start", [])}
     for y, row in enumerate(observation["ground"]):
         for x, c in enumerate(row):
             if observation["blocked"][y][x] == "1":
@@ -117,21 +135,22 @@ def _fields(observation: dict) -> dict[tuple[str, int, int], float]:
             if c in NATURE:
                 f[f"ground:{NATURE[c]}", x, y] = 1.0
     for e in observation["state"]:
-        same = _of_building(e, product)
+        same = _of_building(e, known)
         for j in range(e["h"]):
             for i in range(e["w"]):
                 edges = {"west": i == 0, "north": j == 0, "east": i == e["w"] - 1, "south": j == e["h"] - 1}
                 here = same | {f"edge:{k}": 1.0 for k, on in edges.items() if on}
                 f |= {(name, e["x"] + i, e["y"] + j): v for name, v in here.items()}
     for o in observation["ores"]:
-        if o["name"] == PRODUCTS[product]:
+        if o["name"] in known.steps:
             f["ore", o["x"], o["y"]] = amount(o["amount"])
+            f["ore_steps", o["x"], o["y"]] = known.steps[o["name"]] / FAR
             f["ore_enough", o["x"], o["y"]] = min(o["amount"] / ENOUGH_ORE, 1.0)
         else:
             f["other_ore", o["x"], o["y"]] = amount(o["amount"])
     loose: dict[tuple[str, int, int], int] = {}
     for g in observation["ground_items"]:
-        for role in roles(g["name"], product):
+        for role in roles(g["name"], known):
             key = f"loose:{role}", g["x"], g["y"]
             loose[key] = loose.get(key, 0) + g["count"]
     return f | {key: amount(n) for key, n in loose.items()}
@@ -142,9 +161,8 @@ def _globals(observation: dict) -> np.ndarray:
     product, failed = observation["assignment"]["product"], observation["failed"]
     for name, price in observation["prices"].items():
         g[GLOBAL[f"price:{name}"]] = price * PRICE
-    # How many times the ore goes through a furnace before it is the product.
-    g[GLOBAL["furnace_steps"]] = PRODUCTS[product] != product
-    g[GLOBAL["product_burns"]] = product == "coal"
+    g[GLOBAL["steps"]] = max(observation["steps"].values()) / FAR  # from the ground to the product
+    g[GLOBAL["product_is_fuel"]] = product in observation["fuels"]
     g[GLOBAL["actions_left"]] = observation["actions_left"] / MAX_ACTIONS
     if failed:
         g[GLOBAL[f"failed:{failed if failed in REASONS else 'other'}"]] = 1

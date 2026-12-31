@@ -22,6 +22,7 @@ from game.rcon import RconError
 from game.server import Server, ServerError
 from game.world import World
 from learn.actions import same_effect
+from learn.recipes import RepairWithRecipes
 from tasks.episode import Action, Repair
 from tasks.players import PLAYERS, Player, make
 from tasks.teacher import script
@@ -31,6 +32,10 @@ FIRST_CORE = 8  # the lower ones are for the other work on this pc
 NOISE = "noise"  # the script, with random actions in between
 CLEAN = 0.4  # part of the noise episodes where the script plays undisturbed
 NOISY_STEP = 0.35  # chance of a random action, in the others
+
+
+def is_model(player: str) -> bool:
+    return player.endswith(".pt")
 
 
 @dataclass(frozen=True)
@@ -132,7 +137,7 @@ def _lane(server: Server, jobs: mp.Queue, results: mp.Queue, turn: Lock) -> None
     try:
         world = _connect(server, turn)
         world.speed = 10_000
-        env, players = Repair(world), Players()
+        env, players = RepairWithRecipes(world), Players()
         while (job := jobs.get()) is not None:
             results.put(play(env, players.get(job), job))
     except Exception:  # a process would die in silence

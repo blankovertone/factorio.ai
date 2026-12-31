@@ -7,13 +7,15 @@ import numpy as np
 import pytest
 from decoding import decode
 
+from game.chains import PRODUCTS
 from learn.actions import DONE, Label, same_effect, to_action, to_label
-from learn.encoding import CHANNEL, encode
+from learn.encoding import CHANNEL, FAR, encode
+from learn.recipes import Recipes
 from tasks.episode import BUILDINGS, KINDS, Action
 from tasks.teacher import script
 
 BLANK = {"assignment": {"product": "iron-ore", "chest": [9, 9]}, "ground": ["." * 32] * 32,
-         "blocked": ["0" * 32] * 32, "prices": {}, "ores": [], "state": [],
+         "blocked": ["0" * 32] * 32, "prices": {}, "steps": {"iron-ore": 0}, "fuels": ["coal"], "ores": [], "state": [],
          "ground_items": [], "failed": None, "actions_left": 20}
 
 
@@ -45,6 +47,48 @@ def test_ground_with_an_unknown_name_is_still_blocked():
     lava = copy.deepcopy(BLANK) | {"ground": ["L" + "." * 31] + ["." * 32] * 31,
                                    "blocked": ["1" + "0" * 31] + ["0" * 32] * 31}
     assert set(encode(lava).index) - set(encode(BLANK).index) == {CHANNEL["blocked"] * 32 * 32}
+
+
+def test_where_an_action_failed_and_what_stood_there_at_the_start():
+    """The next version of the task shows these; an older one does not."""
+    observation = BLANK | {"failed": "occupied", "failed_at": [31, 4],
+                           "at_start": [["burner-mining-drill", 3, 4], ["transport-belt", 5, 4]]}
+    back = decode(encode(observation))
+    assert (back["failed_at"], back["at_start"]) == ([31, 4], observation["at_start"])
+    assert decode(encode(BLANK))["failed_at"] is None and decode(encode(BLANK))["at_start"] == []
+
+
+def _values(observation: dict, x: int, y: int) -> dict[str, float]:
+    e = encode(observation)
+    return {name: float(v) for i, v in zip(e.index, e.value, strict=True)
+            for name, c in CHANNEL.items() if i == (c * 32 + y) * 32 + x}
+
+
+def test_steel_needs_no_other_input():
+    """Two recipes away from the ore: the same numbers, only further."""
+    recipes = Recipes({"iron-plate": ["iron-ore"], "steel-plate": ["iron-plate"]}, ["coal"])
+    furnace = {"name": "stone-furnace", "x": 4, "y": 4, "w": 2, "h": 2, "direction": 0, "fuel": {"coal": 5},
+               "contents": {"coal": 5, "iron-ore": 7, "iron-plate": 3}}
+    ore = [{"name": "iron-ore", "x": 1, "y": 1, "amount": 80}]
+    seen = {}
+    for product in ("iron-plate", "steel-plate"):
+        o = BLANK | {"assignment": {"product": product, "chest": [9, 9]}, "steps": recipes.steps(product),
+                     "state": [furnace], "ores": ore}
+        seen[product] = _values(o, 4, 4) | {"of the ore": _values(o, 1, 1)["ore_steps"]}
+    plate, steel = seen["iron-plate"], seen["steel-plate"]
+    assert plate["holds:product"] > 0 and "holds:product" not in steel
+    assert (plate["steps:least"], plate["steps:most"], plate["of the ore"]) == (1 / FAR, 1 / FAR, 1 / FAR)
+    assert (steel["steps:least"], steel["steps:most"], steel["of the ore"]) == (1 / FAR, 2 / FAR, 2 / FAR)
+    assert "holds:other" not in steel
+
+
+def test_the_recipes_come_from_the_game(w):
+    recipes = Recipes.read(w)
+    for product, ore in PRODUCTS.items():
+        assert recipes.steps(product) == {product: 0} | ({ore: 1} if ore != product else {})
+    assert recipes.steps("steel-plate") == {"steel-plate": 0, "iron-plate": 1, "iron-ore": 2}
+    assert recipes.steps("automation-science-pack")["copper-ore"] == 2
+    assert {"coal", "wood"} <= set(recipes.fuels) and "iron-ore" not in recipes.fuels
 
 
 def test_the_fault_cannot_leak():

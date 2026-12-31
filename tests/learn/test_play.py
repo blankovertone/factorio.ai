@@ -12,14 +12,14 @@ from learn import play as playing
 from learn.evaluate import evaluate, faults_of, successes, table
 from learn.network import Network, Shape, save
 from learn.play import NOISE, Job, Played, Players, play
-from tasks.episode import Repair
+from learn.recipes import RepairWithRecipes
 
 
 class OneLane:
     """Like Lanes, on the server of the tests."""
 
     def __init__(self, w):
-        self.env, self.players = Repair(w), Players()
+        self.env, self.players = RepairWithRecipes(w), Players()
 
     def play(self, jobs, log):
         return [play(self.env, self.players.get(j), j) for j in jobs]

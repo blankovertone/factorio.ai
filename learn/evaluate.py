@@ -13,11 +13,12 @@ import argparse
 import json
 from collections import Counter, defaultdict
 from collections.abc import Iterable
+from itertools import cycle
 from pathlib import Path
 
 from learn import seeds
 from learn.collect import say
-from learn.play import Job, Lanes, Played, lanes
+from learn.play import Job, Lanes, Played, is_model, lanes
 from tasks.faults import NAMES, WITH_OBSTACLE
 
 FAILURES = 5  # examples to show
@@ -29,9 +30,11 @@ def faults_of(step: int, without: Iterable[str] = ()) -> list[str]:
 
 def evaluate(playing: Lanes, players: list[str], step: int, which: range, count: int,
              faults: list[str], disturb: int = 0, first: int = 0) -> list[Played]:
-    """`count` seeds per fault, and different ones for every fault."""
+    """`count` seeds per fault, and different ones for every fault. After random
+    actions "no fault" cannot succeed any more, so there it is played as it is."""
     chosen = seeds.take(which, first, count * len(faults))
-    jobs = [Job(p, seed, step, faults[i % len(faults)], disturb=disturb) for i, seed in enumerate(chosen) for p in players]
+    jobs = [Job(p, seed, step, fault, disturb=0 if fault == "no_fault" else disturb)
+            for fault, seed in zip(cycle(faults), chosen) for p in players]
     return sorted(playing.play(jobs, say), key=lambda e: (e.job.player, e.fault, e.job.seed))
 
 
@@ -45,7 +48,7 @@ def successes(episodes: list[Played]) -> dict[str, float]:
 
 def _short(player: str) -> str:
     """A model is called by its two directories, like seed0/dagger1."""
-    return "/".join(Path(player).parent.parts[-2:]) if player.endswith(".pt") else player
+    return "/".join(Path(player).parent.parts[-2:]) if is_model(player) else player
 
 
 def table(episodes: list[Played], players: list[str]) -> str:
@@ -92,7 +95,7 @@ def write(path: Path, episodes: list[Played]) -> None:
 
 def show(episodes: list[Played], players: list[str]) -> None:
     print(table(episodes, players))
-    for p in [p for p in players if p.endswith(".pt")]:
+    for p in [p for p in players if is_model(p)]:
         mine = [e for e in episodes if e.job.player == p]
         print(f"{p}: {agreement(mine)}")
         for e in [e for e in mine if not e.success][:FAILURES]:
@@ -102,21 +105,20 @@ def show(episodes: list[Played], players: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--players", nargs="+", required=True, help="random, near, idle, script or a model file")
-    parser.add_argument("--step", type=int, default=1, help="of learning task L1")
+    parser.add_argument("--step", type=int, default=2, help="of learning task L1")
     parser.add_argument("--seeds", type=int, default=100, help="per fault")
     parser.add_argument("--on", choices=["validation", "test"], default="validation",
                         help="test only for a final result")
     parser.add_argument("--first", type=int, default=0, help="skip this many seeds, used by an earlier result")
     parser.add_argument("--without", nargs="*", choices=NAMES, default=[])
     parser.add_argument("--disturb", type=int, default=0,
-                        help="random actions first; leaves out no_fault, which must stay untouched")
+                        help="random actions first, except for no_fault")
     parser.add_argument("--servers", type=int, default=8)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     which = seeds.TEST if args.on == "test" else seeds.VALIDATION
-    without = [*args.without, *(["no_fault"] if args.disturb else [])]
     with lanes(args.servers) as playing:
-        episodes = evaluate(playing, args.players, args.step, which, args.seeds, faults_of(args.step, without),
+        episodes = evaluate(playing, args.players, args.step, which, args.seeds, faults_of(args.step, args.without),
                             args.disturb, args.first)
     show(episodes, args.players)
     if args.out:

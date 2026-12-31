@@ -8,7 +8,7 @@ import math
 import numpy as np
 
 from game.chains import PRODUCTS
-from learn.encoding import (CHANNEL, CHANNELS, DIRECTIONS, GLOBAL, GLOBALS, PRICE, REASONS, STATUSES, Encoded, slots)
+from learn.encoding import (CHANNEL, CHANNELS, DIRECTIONS, FAR, GLOBAL, GLOBALS, PRICE, REASONS, STATUSES, Encoded, slots)
 from tasks.episode import BUILDINGS, MAX_ACTIONS
 from tasks.faults import SIZE
 from tasks.flow import is_full
@@ -22,7 +22,7 @@ def _number(v: float) -> int:
 
 
 def _contents(value, prefix: str, product: str) -> dict[str, int]:
-    names = {"product": product, "raw": PRODUCTS[product], "coal": "coal", "other": ELSE}
+    names = {"product": product, "input": PRODUCTS[product], "fuel": "coal", "other": ELSE}
     return {name: _number(value(f"{prefix}:{role}")) for role, name in names.items() if value(f"{prefix}:{role}")}
 
 
@@ -54,9 +54,12 @@ def decode(encoded: Encoded) -> dict:
     field = field.reshape(len(CHANNELS), SIZE, SIZE)
     g = {name: encoded.globals[i] for name, i in GLOBAL.items()}
     assert len(encoded.globals) == len(GLOBALS)
-    product = "iron-plate" if g["furnace_steps"] else "coal" if g["product_burns"] else "iron-ore"
+    product = "iron-plate" if g["steps"] else "coal" if g["product_is_fuel"] else "iron-ore"
     (chest_y,), (chest_x,) = np.nonzero(field[CHANNEL["assigned_chest"]])
     letters = {"ground:water": "~", "ground:cliff": "C", "ground:tree": "T"}
+    failed_at = [[int(x), int(y)] for y, x in zip(*np.nonzero(field[CHANNEL["failed_here"]]), strict=True)]
+    at_start = [[n, int(x), int(y)] for n in BUILDINGS
+                for y, x in zip(*np.nonzero(field[CHANNEL[f"at_start:{n}"]]), strict=True)]
     ground, blocked = ([[c] * SIZE for _ in range(SIZE)] for c in ".0")
     state, ores, loose = [], [], []
     for y in range(SIZE):
@@ -74,6 +77,8 @@ def decode(encoded: Encoded) -> dict:
     return {"assignment": {"product": product, "chest": [int(chest_x), int(chest_y)]},
             "ground": ["".join(row) for row in ground], "blocked": ["".join(row) for row in blocked], "ores": ores, "state": state, "ground_items": loose,
             "failed": next((r for r in REASONS if g[f"failed:{r}"]), None),
+            "failed_at": failed_at[0] if failed_at else None, "at_start": sorted(at_start),
+            "steps": {PRODUCTS[product]: round(float(g["steps"]) * FAR), product: 0}, "fuels": ["coal"],
             # Prices are a whole number of thousandths or halves of it.
             "prices": {n: round(float(g[f"price:{n}"]) / PRICE, 5) for n in BUILDINGS},
             "actions_left": round(float(g["actions_left"]) * MAX_ACTIONS)}

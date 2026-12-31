@@ -22,10 +22,10 @@ import torch
 from torch import Tensor
 
 from learn import actions, encoding
-from learn.actions import to_label
+from learn.actions import same_effect, to_label
 from learn.encoding import encode
 from learn.network import NAMES, to_fields
-from learn.play import Played
+from learn.play import Played, is_model
 from tasks.episode import Action
 from tasks.teacher import script
 
@@ -45,8 +45,10 @@ def write(path: Path, episodes: Iterable[Played]) -> int:
     with gzip.open(unfinished, "wt", encoding="utf-8", compresslevel=3) as f:
         for e in episodes:
             for observation, t in zip(e.observations, e.trace, strict=True):
+                # What a network did: where the script disagrees there is most to learn.
+                did = t["did"] if is_model(e.job.player) and not t["disturbed"] else None
                 f.write(json.dumps({"seed": e.job.seed, "fault": e.fault, "step": e.job.step, "player": e.job.player,
-                                    "answer": t["script"], "observation": observation}) + "\n")
+                                    "did": did, "answer": t["script"], "observation": observation}) + "\n")
                 lines += 1
     unfinished.replace(path)
     return lines
@@ -65,16 +67,18 @@ class Samples:
     start: Tensor
     globals: Tensor
     label: Tensor
+    differs: Tensor  # the network did something else here
 
     def __len__(self) -> int:
         return len(self.label)
 
     def to(self, device: str) -> Samples:
-        return Samples(*(t.to(device) for t in (self.index, self.value, self.start, self.globals, self.label)))
+        return Samples(*(t.to(device) for t in vars(self).values()))
 
     def first(self, n: int) -> Samples:
         end = self.start[n]
-        return Samples(self.index[:end], self.value[:end], self.start[:n + 1], self.globals[:n], self.label[:n])
+        return Samples(self.index[:end], self.value[:end], self.start[:n + 1], self.globals[:n], self.label[:n],
+                       self.differs[:n])
 
     def batch(self, chosen: Tensor) -> tuple[Tensor, Tensor, Tensor]:
         """field, globals and label of the chosen situations."""
@@ -91,7 +95,9 @@ def _encode_lines(lines: list[str]) -> tuple[np.ndarray, ...]:
     encoded = [encode(r["observation"]) for r in rows]
     return (np.concatenate([e.index for e in encoded]), np.concatenate([e.value for e in encoded]),
             np.array([len(e.index) for e in encoded]), np.stack([e.globals for e in encoded]),
-            np.array([to_label(Action(**r["answer"])) for r in rows], np.int64))
+            np.array([to_label(Action(**r["answer"])) for r in rows], np.int64),
+            np.array([r["did"] is not None and not same_effect(r["observation"], Action(**r["did"]), Action(**r["answer"]))
+                      for r in rows], bool))
 
 
 def _relabel_lines(lines: list[str]) -> str:
@@ -116,9 +122,9 @@ def _spread(work: Callable[[list[str]], Any], path: Path) -> Iterator[Any]:
 
 
 def join(parts: list[tuple[np.ndarray, ...]]) -> Samples:
-    index, value, count, globals_, label = (np.concatenate(p) for p in zip(*parts, strict=True))
+    index, value, count, globals_, label, differs = (np.concatenate(p) for p in zip(*parts, strict=True))
     start = np.concatenate([[0], np.cumsum(count)])
-    return Samples(*map(torch.from_numpy, (index, value, start, globals_, label)))
+    return Samples(*map(torch.from_numpy, (index, value, start, globals_, label, differs)))
 
 
 def load(paths: list[Path]) -> Samples:
@@ -131,7 +137,7 @@ def load(paths: list[Path]) -> Samples:
             part = tuple(np.concatenate(p) for p in zip(*_spread(_encode_lines, path), strict=True))
             np.savez(cache, *part, encoding=ENCODING)
         else:
-            part = tuple(saved[f"arr_{i}"] for i in range(5))
+            part = tuple(saved[f"arr_{i}"] for i in range(6))
         parts.append(part)
     return join(parts)
 
