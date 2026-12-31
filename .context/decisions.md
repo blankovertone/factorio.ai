@@ -16,6 +16,7 @@ hoe snel. De AI werkt daarnaartoe en bepaalt zelf wat ervoor nodig is.
 
 - **Opbouw:** één lab continu laten werken op red science, dan green science
   erbij in balans, uiteindelijk bv. 1 raket per 5 minuten
+- **Het eindpunt is waar mogelijk een science**, tot de raket
 - **Stroom is een aparte leertaak**, met een stoomcentrale
 - **Optimaal** telt ook bouwkost, plaats en doorvoer mee
 - **100.000 ore:** zo snel mogelijk verwerken tot de meeste red science, dus

@@ -116,6 +116,12 @@ regel: eerst script, dan netwerk.
       naar science ging (33.333); elk gebouw en elke belt gaat daarvan af. Daarna
       telt de snelheid. Grens voor de hoeveelheid: voorstel 95%, vast te leggen
       na metingen
+- [ ] 5.6d 100.000 ore voor red én green science samen: een andere verdeling en
+      opbouw dan enkel red
+- [ ] 5.6e Ore op: de mijn verhuizen en de belts opnieuw aansluiten of opruimen
+- [ ] 5.6f Organisatie: gebieden met elk hun eigen product ("city blocks"), zodat
+      niet alles door elkaar loopt
+- [ ] 5.6g Treinen: ore van verder halen en de blocks verbinden
 - [ ] 5.7 Blueprints als versneller, van zaken die het zelf al kan bouwen
 - [ ] 5.8 Olie en vloeistoffen, blauwe science
 - [ ] 5.9 Alles tot en met de raket. Eindpunt (voorbeeld van Koen): 1 raket per
