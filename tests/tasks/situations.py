@@ -13,7 +13,7 @@ DONE = Action("done")
 def situation(product, parts, changes=Changes(), fault="belt_gap", amount=1000):
     """A chain with its drill on (4, 10), for tests that must know the tiles."""
     chain = tuple(replace(p, x=p.x + 4, y=p.y + 10) for p in parts)
-    return Situation(0, fault, product, chain, (Ore(chains.PRODUCTS[product], 3, 9, 4, 4, amount),), changes, (), 3600)
+    return Situation(0, fault, product, chain, (Ore(chains.ORES[product], 3, 9, 4, 4, amount),), changes, (), 3600)
 
 
 def finish(env, *actions):

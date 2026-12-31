@@ -6,7 +6,7 @@ import time
 
 from game.server import Server
 from game.world import World
-from tasks.episode import Action, Repair
+from tasks.episode import TRIALS, Action, Repair, Trial
 from tasks.faults import DESCRIPTION, SIZE
 from tasks.teacher import plan
 
@@ -16,7 +16,7 @@ X0, Y0 = 80, -16
 # Around the field, with the text: its reset takes the old text away.
 FRAME = 4
 FRAME_W, FRAME_H = 60, SIZE + 2 * FRAME
-TEST_SPEED = 6  # the test takes 90 seconds; nobody wants to watch all of that
+TEST_SPEED = 6  # the test takes 90 seconds or more; nobody wants to watch all of that
 
 
 def next_action(observation: dict) -> tuple[Action, str]:
@@ -30,11 +30,12 @@ def next_action(observation: dict) -> tuple[Action, str]:
     return action, {"place": f"place {action.name}", "remove": "remove what is here", "fill": "fill with coal"}[action.kind]
 
 
-def show_one(w: World, frame: World, fault: str, seed: int, pause: float) -> bool:
+def show_one(w: World, frame: World, fault: str, seed: int, pause: float,
+             product: str | None = None) -> bool:
     frame.reset()
     w.speed = World.speed
     env = Repair(w)
-    observation, finished, total = env.reset(seed, fault), False, 0.0
+    observation, finished, total = env.reset(seed, fault, product=product), False, 0.0
     product = env.situation.product
     line = iter(range(1, SIZE + FRAME))  # room for every action and the result
     w.label(f"Asked: {product} in the chest. Fault: {DESCRIPTION[fault]}", 0, -2)
@@ -55,7 +56,7 @@ def show_one(w: World, frame: World, fault: str, seed: int, pause: float) -> boo
             time.sleep(pause)
     good = "rightly left alone" if fault == "no_fault" else "repaired"
     result = good if info["success"] else "NOT repaired"
-    w.label(f"{result}: {info['gained']['chest']} {product} in the last minute", SIZE + 1, next(line))
+    w.label(f"{result}: {info['gained']['chest']} {product} in the last {TRIALS.get(product, Trial()).count // 60} seconds", SIZE + 1, next(line))
     w.label(f"reward {total:.3f}, buildings of no use: {info['waste']}", SIZE + 1, next(line))
     w.say(f"[AI] {result}")
     w.resume()
@@ -65,7 +66,8 @@ def show_one(w: World, frame: World, fault: str, seed: int, pause: float) -> boo
     return info["success"]
 
 
-def show(name: str, game_port: int, rcon_port: int, faults: list[str], seed: int, pause: float) -> None:
+def show(name: str, game_port: int, rcon_port: int, faults: list[str], seed: int, pause: float,
+         product: str | None = None) -> None:
     # as_is: connecting must not freeze what somebody is looking at.
     rcon = Server(name, game_port, rcon_port).connect()
     w = World(rcon, X0, Y0, SIZE, SIZE, as_is=True)
@@ -73,6 +75,6 @@ def show(name: str, game_port: int, rcon_port: int, faults: list[str], seed: int
     try:
         w.spectate()
         for i, fault in enumerate(faults):  # another seed each time: other products and shapes
-            show_one(w, frame, fault, seed + i, pause)
+            show_one(w, frame, fault, seed + i, pause, product)
     finally:
         w.resume()  # also after Ctrl+C

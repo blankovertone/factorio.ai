@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import NamedTuple
 
 from game.world import NORTH, Result, World
 from tasks.faults import MAX_ACTIONS, SIZE, Situation, generate, stage
@@ -40,6 +41,21 @@ COUNT_TICKS = 3600
 ENOUGH = 13
 
 
+class Trial(NamedTuple):
+    """How long the test takes, and how much of each thing must be fresh."""
+    travel: int = TRAVEL_TICKS
+    count: int = COUNT_TICKS
+    enough: int = ENOUGH  # of the product: made, and arrived in the chest
+    mined: int = ENOUGH
+
+
+# One steel takes 5 plates and 16 seconds, so a chain makes 3 a minute and the
+# first takes 40 to 50 seconds. What was under way when the drill stopped gives
+# no more than 1 after this travel time (F73).
+# A brick takes two stone: 7 or 8 in the usual minute.
+TRIALS = {"steel-plate": Trial(travel=3600, count=7200, enough=5, mined=25), "stone-brick": Trial(enough=6)}
+
+
 @dataclass(frozen=True)
 class Action:
     """`name`, `direction` and `underground` are only for "place"."""
@@ -65,8 +81,8 @@ class Repair:
         self.situation: Situation | None = None
         self.finished = True
 
-    def reset(self, seed: int, fault: str | None = None, step: int = 2) -> dict:
-        return self.start(generate(seed, fault, step))
+    def reset(self, seed: int, fault: str | None = None, step: int = 2, product: str | None = None) -> dict:
+        return self.start(generate(seed, fault, step, product))
 
     def start(self, situation: Situation) -> dict:
         self.situation = situation
@@ -145,15 +161,16 @@ class Repair:
 
     def _test(self) -> dict:
         """Does the product keep coming? Three things must all be fresh in the
-        counted minute, or an old stock would pass for a repair:
+        counted time, or an old stock would pass for a repair:
           chest  what arrived in the chest of the assignment
           made   what the furnace made (or the drill, when ore is asked)
           mined  the ore from under the drills that are connected to that chest"""
         product, chest = self.situation.product, self.situation.chest
+        trial = TRIALS.get(product, Trial())
         start = entity_at(self.state, *chest)
-        self.w.run(TRAVEL_TICKS)
+        self.w.run(trial.travel)
         before, made = Look(self.w.state(), self.w.ores()), self.w.produced(product)
-        left = self.w.run_and_count(COUNT_TICKS, *chest, product)
+        left = self.w.run_and_count(trial.count, *chest, product)
         after, made = Look(self.w.state(), self.w.ores()), self.w.produced(product) - made
         flow = Flow(product, chest, before, after, self.w.links())
 
@@ -165,7 +182,7 @@ class Repair:
             # chest must also have gained since "done".
             arrived = in_chest[2] - max(in_chest[:2])
         gained = {"chest": arrived, "made": made, "mined": flow.mined}
-        works = min(gained.values()) >= ENOUGH
+        works = min(arrived, gained["made"]) >= trial.enough and flow.mined >= trial.mined
         success = works and (self.situation.fault != "no_fault" or not self.changed)
         useless = [(entity_at(after.state, *t)["name"], *t) for t in flow.useless(is_full(start, product))]
         # Without a success everything was for nothing. Also what is no longer

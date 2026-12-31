@@ -7,14 +7,14 @@
 | `game/rcon.py` | berichten sturen en ontvangen |
 | `game/server.py`, `server.sh` | servers starten en stoppen in Ubuntu |
 | `game/world.py`, `game/lua/` | bouwen, tijd laten lopen, toestand lezen |
-| `game/chains.py` | ketens als script, zonder AI: ore, coal, stone, platen of staal, met of zonder belt en bocht |
+| `game/chains.py` | ketens als script, zonder AI: ore, coal, stone, platen, staal of bricks, met of zonder belt en bocht |
 | `game/watch.py` | server waarop Koen meekijkt |
 | `game/benchmark.py` | snelheid meten |
 
 ## Gebruik
 
 ```powershell
-.\.venv-x64\Scripts\python.exe -m game.watch start        # server + twaalf ketens
+.\.venv-x64\Scripts\python.exe -m game.watch start        # server + veertien ketens
 .\.venv-x64\Scripts\python.exe -m game.watch spectate      # vrije camera
 .\.venv-x64\Scripts\python.exe -m game.watch build         # opnieuw bouwen
 .\.venv-x64\Scripts\python.exe -m game.watch maps          # tien echte kaarten
@@ -22,6 +22,7 @@
 .\.venv-x64\Scripts\python.exe -m game.watch tour         # alle kaarten na elkaar
 .\.venv-x64\Scripts\python.exe -m game.watch stop
 .\.venv-x64\Scripts\python.exe -m tasks.repair measure    # leertaak 1: script en willekeurig
+.\.venv-x64\Scripts\python.exe -m tasks.repair measure --product steel-plate   # telkens staal vragen
 .\.venv-x64\Scripts\python.exe -m tasks.repair show       # elke fout op de kijkserver
 .\.venv-x64\Scripts\python.exe -m pytest                  # alle tests
 ```

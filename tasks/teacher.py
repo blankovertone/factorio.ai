@@ -17,7 +17,7 @@ from collections.abc import Iterator
 from itertools import count
 from typing import NamedTuple
 
-from game.chains import ORE_LETTERS, PRODUCTS, Tile
+from game.chains import ORES, SMELTED, Tile
 from game.world import EAST, NORTH, SOUTH, WEST
 from tasks.episode import ACTION_COST, Action
 from tasks.flow import is_full
@@ -25,9 +25,10 @@ from tasks.parts import BURNS, DRILL_DROP, STEP, UNDERGROUND_REACH
 
 DIRECTIONS = (NORTH, EAST, SOUTH, WEST)
 ENOUGH_ORE = 50  # under a drill; less is gone within minutes
-# What the product is on its way: still ore, ready to be delivered, or taken out
-# of the full chest again.
-ORE, READY, OUT = "ore", "ready", "out"
+ENOUGH_ORE_FOR = {"steel-plate": 100}  # its test takes twice as long
+# What the product is on its way: how many furnaces it still has to go through.
+# After those it is ready to be delivered, or taken out of the full chest again.
+READY, OUT = 0, -1
 CLOSE = 1e-9  # two costs that differ less are equal
 
 
@@ -65,14 +66,15 @@ class View:
     def __init__(self, observation: dict):
         self.product = observation["assignment"]["product"]
         self.chest: Tile = tuple(observation["assignment"]["chest"])
-        self.is_plate = self.product not in ORE_LETTERS
+        self.furnaces = SMELTED.get(self.product, 0)
+        self.enough_ore = ENOUGH_ORE_FOR.get(self.product, ENOUGH_ORE)
         self.ground, self.blocked = observation["ground"], observation["blocked"]
         self.prices = observation["prices"]
         self.at_start = {tuple(e) for e in observation["at_start"]}
         self.size = len(self.ground)
         self.entities = observation["state"]
         self.at = {(e["x"] + i, e["y"] + j): e for e in self.entities for j in range(e["h"]) for i in range(e["w"])}
-        self.ore = {(o["x"], o["y"]): o["amount"] for o in observation["ores"] if o["name"] == PRODUCTS[self.product]}
+        self.ore = {(o["x"], o["y"]): o["amount"] for o in observation["ores"] if o["name"] == ORES[self.product]}
         self.chest_is_full = is_full(self.at.get(self.chest), self.product)
         self._work: dict[Need, Work | None] = {}
 
@@ -136,10 +138,10 @@ class View:
 
 
 # A place on the way, and what the product is there.
-Stop = tuple[Need, str]
+Stop = tuple[Need, int]
 
 
-def _after(view: View, need: Need, form: str) -> Iterator[Stop]:
+def _after(view: View, need: Need, form: int) -> Iterator[Stop]:
     """Everything that could take the product over from here."""
     x, y, d = need.x, need.y, need.direction
     if need.name == "burner-mining-drill":
@@ -169,7 +171,7 @@ def _after(view: View, need: Need, form: str) -> Iterator[Stop]:
         yield Need("underground-belt", x + dx, y + dy, d, "entrance"), form
 
 
-def _dropped(view: View, x: int, y: int, form: str) -> Iterator[Stop]:
+def _dropped(view: View, x: int, y: int, form: int) -> Iterator[Stop]:
     """What can catch the product that a drill or inserter drops on this tile."""
     if (x, y) == view.chest:
         if form == READY:
@@ -177,10 +179,10 @@ def _dropped(view: View, x: int, y: int, form: str) -> Iterator[Stop]:
         return
     if form == OUT:
         yield Need("wooden-chest", x, y), form
-    if form == ORE and view.is_plate:
+    if form > READY:
         for i in (0, 1):
             for j in (0, 1):
-                yield Need("stone-furnace", x - i, y - j), READY
+                yield Need("stone-furnace", x - i, y - j), form - 1
     for d in DIRECTIONS:
         yield Need("transport-belt", x, y, d), form
         yield Need("underground-belt", x, y, d, "entrance"), form
@@ -251,8 +253,8 @@ def _best_way(view: View, limit: int) -> Way | None:
         rest = 0.0
         if form != OUT:
             rest = min(least.get(t, float("inf")) for t in tiles)
-            if form == ORE and view.is_plate:
-                rest = max(0.0, rest - furnace)
+            if form > READY:
+                rest = max(0.0, rest - form * furnace)
         if rest == float("inf"):
             return
         cheapest[stop] = cost
@@ -261,9 +263,9 @@ def _best_way(view: View, limit: int) -> Way | None:
         heapq.heappush(queue, (round(extra + rest, 9), next(order), extra, Way(cost, actions, stop, taken, before)))
 
     for spot in sorted({(x - i, y - j) for x, y in view.ore for i in (0, 1) for j in (0, 1)}):
-        if view.ore_under(*spot) >= ENOUGH_ORE:
+        if view.ore_under(*spot) >= view.enough_ore:
             for d in DIRECTIONS:
-                add((Need("burner-mining-drill", *spot, d), ORE if view.is_plate else READY), None, 0.0)
+                add((Need("burner-mining-drill", *spot, d), view.furnaces), None, 0.0)
     # What a way costs in the end is its cost plus cleaning up everything; what
     # it costs at least is `extra` plus the cleaning that nothing can save.
     unavoidable = sum(min(0.0, view.cleaning(e)) for e in view.entities)

@@ -30,9 +30,9 @@ class Outcome:
     gained: dict[str, int]
 
 
-def play(env: Repair, player: str, fault: str, seed: int) -> Outcome:
+def play(env: Repair, player: str, fault: str, seed: int, product: str | None = None) -> Outcome:
     choose = make(player, seed)
-    observation, finished, total = env.reset(seed, fault), False, 0.0
+    observation, finished, total = env.reset(seed, fault, product=product), False, 0.0
     while not finished:
         observation, reward, finished, info = env.step(choose(observation))
         total += reward
@@ -57,7 +57,7 @@ def worlds(n: int) -> Iterator[list[World]]:
             server.stop()
 
 
-def play_all(ready: list[World], jobs: list[tuple[str, str, int]]) -> list[Outcome]:
+def play_all(ready: list[World], jobs: list[tuple[str, str, int, str | None]]) -> list[Outcome]:
     todo: SimpleQueue = SimpleQueue()
     for job in jobs:
         todo.put(job)
@@ -107,8 +107,9 @@ def report(outcomes: list[Outcome], players: list[str]) -> None:
         print(f"script failed: {o.fault}, seed {o.seed}, {o.actions} actions, {o.gained}")
 
 
-def measure(seeds: int, servers: int, first: int, players: list[str], faults: list[str]) -> list[Outcome]:
-    jobs = [(p, f, s) for s in range(first, first + seeds) for f in faults for p in players]
+def measure(seeds: int, servers: int, first: int, players: list[str], faults: list[str],
+            product: str | None = None) -> list[Outcome]:
+    jobs = [(p, f, s, product) for s in range(first, first + seeds) for f in faults for p in players]
     with worlds(servers) as ready:
         start = time.perf_counter()
         outcomes = play_all(ready, jobs)

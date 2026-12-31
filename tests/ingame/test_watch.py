@@ -15,11 +15,11 @@ def field(w):
 
 def test_every_chain_in_the_field_delivers_its_product(field):
     built = watch.build_chains(field)
-    assert len(built) == 12
-    steel = [chain for chain in built if chain[1] == "steel-plate"]
-    assert len(steel) == 2
-    # One steel takes five plates, so those chains get five minutes in all.
-    for group, minutes in (([c for c in built if c not in steel], 1), (steel, 4)):
+    assert len(built) == 14
+    # One steel takes five plates and one brick two stone, so those get longer.
+    slow = [chain for chain in built if chain[1] in ("steel-plate", "stone-brick")]
+    assert len(slow) == 4
+    for group, minutes in (([c for c in built if c not in slow], 1), (slow, 4)):
         field.run(minutes * 3600)
         for label, product, chest in group:
             contents = field.at(*chest)["contents"]
