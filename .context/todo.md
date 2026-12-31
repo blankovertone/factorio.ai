@@ -92,6 +92,9 @@ Volgorde is een voorstel. Elke regel: eerst script, dan netwerk.
 - [x] Inserters vielen stil door te weinig coal (2026-12-31). Alle machines
       hebben nu genoeg voor ruim 20 minuten, met een test van 20 minuten
 
+- [ ] Op kaart 6 en 7 stopte de drill omdat de ore op was (2026-12-31). Het
+      script koos de arme rand van het ertsveld. Het moet de rijkste plek kiezen
+
 ## Later / losse ideeën
 
 - Coal automatisch aanvoeren met een eigen coal-drill en belt, zodat een keten
