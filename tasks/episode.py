@@ -75,7 +75,8 @@ class Repair:
     def __init__(self, world: World):
         if (world.area["w"], world.area["h"]) != (SIZE, SIZE):
             raise ValueError(f"the task needs an area of {SIZE}x{SIZE}")
-        self.w = world
+        self.w = self._grass = world
+        self._land = world.on_land()
         raw = world.raw_material(BUILDINGS)
         self.prices = {name: MATERIAL_COST * raw[name] for name in BUILDINGS}
         self.situation: Situation | None = None
@@ -86,6 +87,11 @@ class Repair:
 
     def start(self, situation: Situation) -> dict:
         self.situation = situation
+        field = self._land if situation.cut else self._grass
+        if field is not self.w:
+            # What still works on the other one would count as made.
+            self.w.clear()
+            self.w = field
         stage(self.w, situation)
         self.actions, self.changed, self.finished = 0, False, False
         self.spent = 0.0  # on material, minus what came back

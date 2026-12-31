@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import operator
 import time
@@ -17,6 +18,7 @@ NORTH, EAST, SOUTH, WEST = 0, 2, 4, 6
 # in its hand on the way out and nothing on the way back. Looking this often
 # misses neither. Faster inserters would need a shorter time.
 HAND_TICKS = 20
+LAY_MARGIN = 5  # MARGIN in common.lua
 EXPECTED_VERSION = "1.1.110"
 
 
@@ -106,6 +108,48 @@ class World:
         if not as_is:
             w.clear()
         return w
+
+    def generated(self, number: int, size: int = 448) -> dict:
+        """What the game generates on map `number` in a square around its start,
+        and nothing stays open: many open maps slow a server down (F66). Has the
+        "ground", "ore" and "blocked" of tiles(), "water" by kind, and "ores"
+        (name, x, y, amount) and "things": trees, rocks and cliffs (name, x, y,
+        orientation), with exact positions. The same number gives the map of
+        World.map(); rarely a single tree or the end of a cliff differs."""
+        w = copy.copy(self)
+        w.surface = f"generated-{number}"
+        w.x0 = w.y0 = -size // 2
+        w.area = {"x": w.x0, "y": w.y0, "w": size, "h": size}
+        try:
+            found = w._lua("land", area=w.area, seed=number * 1000)
+            return w.tiles() | {k: list(found[k] or []) for k in ("water", "ores", "things")}
+        finally:
+            w._lua("forget")
+            self.run(1)  # a surface disappears at the end of the tick
+
+    def on_land(self) -> World:
+        """The same server, but a field of the same size on which lay() puts real
+        terrain. The grass field stays as it is."""
+        w = copy.copy(self)
+        w.surface = "land"
+        w.x0, w.y0 = -(self.area["w"] // 2), -(self.area["h"] // 2)
+        w.area = self.area | {"x": w.x0, "y": w.y0}
+        return w
+
+    def lay(self, x: int, y: int, water: list[str], ores: list, things: list) -> None:
+        """Makes the field a piece of a real map, cut out of generated() at (x, y),
+        with LAY_MARGIN tiles around it in `water`. Positions count from the
+        field."""
+        if self.surface != "land":
+            raise GameError("only the field of on_land() can be laid")
+        self._lua("run_ticks", ticks=0, speed=1000)
+        # The game moves a cliff to its own grid of 4x4 tiles, so the field must
+        # lie on that grid the way it did on the map.
+        self.x0, self.y0 = -(self.area["w"] // 8) * 4 + x % 4, -(self.area["h"] // 8) * 4 + y % 4
+        self.area |= {"x": self.x0, "y": self.y0}
+        r = self._lua("lay", area=self.area, water=water, ores=ores, things=things)
+        if not r["ok"]:
+            raise GameError(r["reason"])
 
     def terrain(self) -> tuple[list[str], list[str]]:
         """Two small maps of the area, one character per tile.

@@ -123,3 +123,27 @@ def test_underground_belt_crosses_an_obstacle(w, kind):
     assert w.place("underground-belt", far, y, EAST, underground="exit").ok
     w.run(1200)
     assert w.at(far, y)["contents"].get("iron-ore", 0) > 0
+
+
+@pytest.mark.parametrize("tree_first", [True, False])
+def test_a_tree_on_a_cliff_does_not_hide_it(w, lua, tree_first):
+    """On real maps they share tiles. Without the tree it is still a cliff."""
+    def tree(x, y):
+        lua(w, f"s.create_entity{{name = 'tree-01', position = {{{w.x0 + x + 0.5}, {w.y0 + y + 0.5}}}}}")
+    w.add_obstacle("cliff", 10, 10)
+    covered = [(x, y) for y in range(32) for x in range(32) if w.terrain()[0][y][x] == "C"]
+    if tree_first:
+        w.reset()
+    for t in covered:
+        tree(*t)
+    if tree_first:
+        # The game itself would not put it there any more.
+        lua(w, f"s.create_entity{{name = 'cliff', position = {{{w.x0 + 10}, {w.y0 + 10.5}}}, cliff_orientation = 'west-to-east'}}")
+    tiles = w.tiles()
+    cliffs = [(x, y) for y in range(32) for x in range(32) if tiles["ground"][y][x] == "C"]
+    assert cliffs and all(tiles["blocked"][y][x] == "1" for x, y in cliffs)
+    for x, y in covered:
+        while w.remove(x, y).ok:
+            pass
+        fits = w.place("wooden-chest", x, y).ok
+        assert fits == (tiles["blocked"][y][x] == "0"), (x, y)
