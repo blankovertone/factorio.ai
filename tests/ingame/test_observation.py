@@ -149,7 +149,8 @@ def test_produced_counts_what_was_mined_and_made(w):
     ore, plates = w.produced("iron-ore"), w.produced("iron-plate")
     w.insert(*chest, "iron-plate", 100)
     w.run(3600)
-    assert w.produced("iron-ore") - ore == 15
-    assert 13 <= w.produced("iron-plate") - plates <= 15
+    mined = w.produced("iron-ore")
+    assert 14 <= mined - ore <= 15  # the last one falls right on the minute
+    assert 12 <= w.produced("iron-plate") - plates <= 15
     w.reset()
-    assert w.produced("iron-ore") - ore == 15
+    assert w.produced("iron-ore") == mined

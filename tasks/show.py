@@ -47,7 +47,8 @@ def show_one(w: World, frame: World, fault: str, seed: int, pause: float) -> boo
         if not finished:
             w.resume()
             time.sleep(pause)
-    result = "repaired" if info["success"] else "NOT repaired"
+    good = "rightly left alone" if fault == "no_fault" else "repaired"
+    result = good if info["success"] else "NOT repaired"
     w.label(f"{result}: {info['gained']['chest']} {product} in the last minute", SIZE + 1, next(line))
     w.say(f"[AI] {result}")
     w.resume()
@@ -63,7 +64,7 @@ def show(name: str, game_port: int, rcon_port: int, faults: list[str], seed: int
     frame = World(rcon, X0 - FRAME, Y0 - FRAME, FRAME_W, FRAME_H, as_is=True)
     try:
         w.spectate()
-        for fault in faults:
-            show_one(w, frame, fault, seed, pause)
+        for i, fault in enumerate(faults):  # another seed each time: other products and shapes
+            show_one(w, frame, fault, seed + i, pause)
     finally:
         w.resume()  # also after Ctrl+C
