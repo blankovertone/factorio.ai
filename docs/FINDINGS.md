@@ -327,6 +327,9 @@ De ontwerpen zijn zelf getekend, niet opgezocht. **Niet getest:** rode en blauwe
 - **Niet door ons plaatsen:** gebouwd door construction robots geeft hetzelfde, 52 van
   54 keer exact gelijk aan het script. De andere 2 keer was de verdeling 50/50; bij
   een herhaling was dat links omgekeerd aan rechts: elke lane blijft één soort
+- **Hoe vol de belt ligt beslist het** (Koens idee), niet waar de items vandaan komen.
+  Met burner inserters uit chests: 16 en 16 (5,1 items per tegel) mengt gelijk, 24 en 24
+  (7,7) en meer mengt niet. Vol is 8 per tegel, bij loaders en inserters evenveel
 - **Ook met de hand:** Koen zette zelf splitters tussen volle belts: elke lane blijft
   één soort, soms links gekruist en rechts rechtdoor
 - **De research `logistics` maakt niets uit:** 72 proeven zonder en 72 met geven exact
