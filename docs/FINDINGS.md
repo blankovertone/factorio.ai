@@ -324,6 +324,10 @@ De ontwerpen zijn zelf getekend, niet opgezocht. **Niet getest:** rode en blauwe
 - **Verklaring** (past bij de metingen, niet in de spelcode nagekeken): de splitter
   legt items om de beurt links en rechts. Komen ze exact om en om binnen, dan gaat
   alles van één belt telkens naar dezelfde kant. Welke kant hangt af van het moment
+- **Niet door ons plaatsen:** gebouwd door construction robots geeft hetzelfde, 52 van
+  54 keer exact gelijk aan het script. De andere 2 keer was de verdeling 50/50; bij
+  een herhaling was dat links omgekeerd aan rechts: elke lane blijft één soort
+- **Nog niet nagekeken:** met de hand gebouwd door een speler (Koen twijfelt)
 - **Een balancer verdeelt hoeveelheid, geen soorten**
 - **Vier volle belts bewijzen niets** over een 4 naar 4: er valt niets te verdelen.
   Toon en beoordeel balancers met ongelijke aanvoer
