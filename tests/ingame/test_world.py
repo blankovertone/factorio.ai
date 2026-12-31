@@ -72,7 +72,7 @@ def test_insert(w):
     w.place("stone-furnace", 5, 5)
     assert w.insert(5, 5, "coal", 5).count == 5
     assert w.at(5, 5)["contents"] == {"coal": 5}
-    assert w.insert(5, 5, "wooden-chest", 1).reason == "does not fit"
+    assert w.insert(5, 5, "wooden-chest", 1).reason == "not accepted"
     assert w.insert(5, 5, "does-not-exist", 1).reason == "unknown"
     assert w.insert(20, 20, "coal", 1).reason == "empty"
 

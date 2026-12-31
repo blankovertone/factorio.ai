@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import operator
 import time
 from dataclasses import dataclass
 from functools import lru_cache
@@ -31,11 +32,22 @@ class Ore:
 
 @dataclass(frozen=True)
 class Result:
+    """`reason` says why an action failed. With insert, `count` is how many
+    really went in; fewer than asked is still ok, with reason "full"."""
     ok: bool
     reason: str | None = None
     output: tuple[int, int] | None = None
     input: tuple[int, int] | None = None
     count: int | None = None
+
+
+def _whole(value: object) -> int | None:
+    """The value as an int, also when it is a NumPy integer. None if it is not
+    a whole number: 2.0 would silently hide a mistake in the caller."""
+    try:
+        return operator.index(value)
+    except TypeError:
+        return None
 
 
 @lru_cache
@@ -109,13 +121,22 @@ class World:
         if not r["ok"]:
             raise GameError(r["reason"])
 
-    def place(self, name: str, x: int, y: int, direction: int = NORTH) -> Result:
-        return self._action("place", name=name, x=x, y=y, direction=direction, area=self.area)
+    def place(self, name: str, x: int, y: int, direction: int = NORTH,
+              underground: str | None = None) -> Result:
+        """`underground` is "entrance" (default) or "exit", only for an
+        underground belt. Both ends get the direction in which items travel."""
+        direction = _whole(direction)
+        if direction not in (NORTH, EAST, SOUTH, WEST):
+            return Result(False, "invalid direction")
+        return self._action("place", name=name, x=x, y=y, direction=direction, underground=underground)
 
     def remove(self, x: int, y: int) -> Result:
         return self._action("remove", x=x, y=y)
 
     def insert(self, x: int, y: int, item: str, count: int) -> Result:
+        count = _whole(count)
+        if count is None or not 1 <= count < 2**31:
+            return Result(False, "invalid count")
         return self._action("insert", x=x, y=y, item=item, count=count)
 
     def state(self) -> list[dict]:
@@ -157,8 +178,11 @@ class World:
         y = self.area["h"] // 2 if y is None else y
         return self._lua("spectate", x=x + self.x0, y=y + self.y0)["count"]
 
-    def _action(self, script: str, **args) -> Result:
-        r = self._lua(script, **{**args, "x": args["x"] + self.x0, "y": args["y"] + self.y0})
+    def _action(self, script: str, x: int, y: int, **args) -> Result:
+        x, y = _whole(x), _whole(y)
+        if x is None or y is None:
+            return Result(False, "invalid position")
+        r = self._lua(script, area=self.area, x=x + self.x0, y=y + self.y0, **args)
 
         def spot(key: str) -> tuple[int, int] | None:
             return (r[key]["x"] - self.x0, r[key]["y"] - self.y0) if key in r else None

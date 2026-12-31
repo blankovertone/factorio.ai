@@ -20,15 +20,21 @@ def _require(r: Result, what: str) -> Result:
     return r
 
 
+def _fill(w: World, x: int, y: int, item: str, count: int, what: str) -> None:
+    r = _require(w.insert(x, y, item, count), what)
+    if r.count != count:
+        raise GameError(f"{what}: only {r.count} of {count} went in")
+
+
 def _drill(w: World, x: int, y: int) -> tuple[int, int]:
     r = _require(w.place("burner-mining-drill", x, y, EAST), "drill")
-    _require(w.insert(x, y, "coal", COAL), "coal in drill")
+    _fill(w, x, y, "coal", COAL, "coal in drill")
     return r.output
 
 
 def _inserter_to_chest(w: World, x: int, y: int) -> tuple[int, int]:
     r = _require(w.place("burner-inserter", x, y, EAST), "inserter")
-    _require(w.insert(x, y, "coal", COAL_INSERTER), "coal in inserter")
+    _fill(w, x, y, "coal", COAL_INSERTER, "coal in inserter")
     _require(w.place("wooden-chest", *r.output), "chest")
     return r.output
 
@@ -50,7 +56,7 @@ def drill_belt_chest(w: World, x: int, y: int, length: int = 4) -> tuple[int, in
 def drill_furnace_chest(w: World, x: int, y: int) -> tuple[int, int]:
     fx, fy = _drill(w, x, y)
     _require(w.place("stone-furnace", fx, fy), "furnace")
-    _require(w.insert(fx, fy, "coal", COAL), "coal in furnace")
+    _fill(w, fx, fy, "coal", COAL, "coal in furnace")
     return _inserter_to_chest(w, fx + 2, fy)
 
 

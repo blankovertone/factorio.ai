@@ -8,6 +8,9 @@ for _, e in pairs(surface.find_entities_filtered{area = {{r.x, r.y}, {r.x + r.w,
     local x, y, w, h = top_left(e)
     local item = {name = e.name, x = x, y = y, w = w, h = h, direction = e.direction, contents = {}}
     if e.type == 'inserter' then item.direction = (e.direction + 4) % 8 end
+    if e.type == 'underground-belt' then
+      item.underground = e.belt_to_ground_type == 'input' and 'entrance' or 'exit'
+    end
     if e.status then item.status = status_names[e.status] end
     local function add(contents)
       for name, n in pairs(contents) do item.contents[name] = (item.contents[name] or 0) + n end

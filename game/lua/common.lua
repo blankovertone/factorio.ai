@@ -21,6 +21,11 @@ local function fail(reason) return {ok = false, reason = reason} end
 local function inside(area, x, y, w, h)
   return x >= area.x and y >= area.y and x + w <= area.x + area.w and y + h <= area.y + area.h
 end
+-- Machines that turn ingredients into a product.
+local CRAFTS = {['assembling-machine'] = true, furnace = true, ['rocket-silo'] = true}
+local function output_inventory(e)
+  return CRAFTS[e.type] and e.get_output_inventory() or nil
+end
 local function box(area, margin)
   margin = margin or 0
   return {{area.x - margin, area.y - margin}, {area.x + area.w + margin, area.y + area.h + margin}}
