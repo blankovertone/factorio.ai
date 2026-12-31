@@ -13,6 +13,7 @@
 | `game/ore_field.py` | een ore-veld volzetten en meten |
 | `game/balancers.py` | belt balancers bouwen, en elke balancer n naar m beoordelen |
 | `game/rig.py`, `measuring.py` | gratis volle belt, afvoer en stroom, enkel om te meten |
+| `game/showcase.py` | ore-velden en balancers tonen op de kijkserver, met gemeten resultaat |
 
 ## Gebruik
 
@@ -28,6 +29,7 @@
 .\.venv-x64\Scripts\python.exe -m tasks.repair show       # elke fout op de kijkserver
 .\.venv-x64\Scripts\python.exe -m game.ore_field layouts  # ore-veld; ook sizes, chests, coal, complete, random
 .\.venv-x64\Scripts\python.exe -m game.balancers         # balancers; ook every, jams, random, colours
+.\.venv-x64\Scripts\python.exe -m game.showcase build     # ore-veld en balancers op de kijkserver; ook list, go 3, refuel, keep, speed, remove
 .\.venv-x64\Scripts\python.exe -m pytest                  # alle tests
 ```
 

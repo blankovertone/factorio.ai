@@ -166,17 +166,18 @@ def _leave(p: Plan, columns: list[int], lines_per_belt: int) -> None:
         p.ends.append((trunk, bottom - 1))
 
 
-def add_chests(p: Plan, per_belt: int) -> None:
-    """Ends every belt between two rows of burner inserters, each with a chest."""
+def add_chests(p: Plan, per_belt: int, sides: int = 2) -> None:
+    """Ends every belt between two rows of burner inserters, each with a chest.
+    With one side only, on the east, belts may be 3 tiles apart."""
     columns = sorted(x for x, _ in p.ends)
-    if any(b - a < 5 for a, b in zip(columns, columns[1:])):
-        raise ValueError("the belts leave too close together for chests on both sides")
+    if any(b - a < 2 * sides + 1 for a, b in zip(columns, columns[1:])):
+        raise ValueError("the belts leave too close together for these chests")
     ends = []
     for x, y in p.ends:
-        rows = math.ceil(per_belt / 2)
+        rows = math.ceil(per_belt / sides)
         for i in range(per_belt):
-            side, direction = (1, EAST) if i % 2 else (-1, WEST)
-            row = y + 1 + i // 2
+            side, direction = (1, EAST) if i % sides or sides == 1 else (-1, WEST)
+            row = y + 1 + i // sides
             p.parts.append(Part("burner-inserter", x + side, row, direction=direction, coal=COAL_INSERTER))
             p.parts.append(Part("wooden-chest", x + 2 * side, row))
         for row in range(y + 1, y + 1 + rows):
@@ -185,30 +186,41 @@ def add_chests(p: Plan, per_belt: int) -> None:
     p.ends = ends
 
 
+def room_for(p: Plan) -> tuple[int, int]:
+    """Width and height of the area for this plan, with 3 rows for the drains."""
+    return p.width + 2 * MARGIN, p.bottom() + MARGIN + 4
+
+
 def world_for(rcon, plans: list[Plan]) -> World:
-    """A World with room for each of these plans, and 3 rows for the drains."""
-    width = max(p.width for p in plans) + 2 * MARGIN
-    height = max(p.bottom() for p in plans) + MARGIN + 4
+    """A World with room for each of these plans."""
+    width, height = (max(sizes) for sizes in zip(*map(room_for, plans)))
     return World(rcon, width=width, height=height)
 
 
-def build(w: World, p: Plan, amount: int = 1000, ore: str = "iron-ore", drained: bool = True) -> None:
+def build(w: World, p: Plan, amount: int = 1000, ore: str = "iron-ore", drained: bool = True,
+          endless: bool = False) -> None:
     """Empties `w`, lays down the field and builds the plan in it. The top-left ore
     tile is at (MARGIN, MARGIN). `drained`: free machines empty every belt, so
-    that no chest holds up the field."""
+    that no chest holds up the field. `endless`: the chests never fill up, and the
+    drills get nuclear fuel instead of coal."""
     w.reset([Ore(ore, MARGIN, MARGIN, p.width, p.height, amount)])
     belts = {(q.x, q.y) for q in p.parts if q.name == "transport-belt"}
     for part in p.parts:
         spot = part.x + MARGIN, part.y + MARGIN
+        if endless and part.name == "wooden-chest":
+            rig.endless_chest(w, *spot)
+            continue
         r = w.place(part.name, *spot, part.direction)
         if not r.ok:
             raise GameError(f"{part.name} at {part.x}, {part.y}: {r.reason}")
         if part.name in RATE and (r.output[0] - MARGIN, r.output[1] - MARGIN) not in belts:
             raise GameError(f"the drill at {part.x}, {part.y} does not drop on a belt")
-        if part.coal:
+        if part.coal and not endless:
             r = w.insert(*spot, "coal", part.coal)
             if r.count != part.coal:
                 raise GameError(f"coal in {part.name} at {part.x}, {part.y}: {r.reason}")
+    if endless:
+        rig.refuel(w)
     if p.power:
         rig.power(w, p.power[0] + MARGIN, p.power[1] + MARGIN)
     if drained:

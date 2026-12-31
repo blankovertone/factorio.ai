@@ -17,6 +17,25 @@ if a.kind == 'power' then
   return {ok = true}
 end
 
+if a.kind == 'void' then
+  put{name = 'infinity-chest', position = {a.x + 0.5, a.y + 0.5}}.remove_unfiltered_items = true
+  return {ok = true}
+end
+if a.kind == 'fuel' then
+  -- A piece in the fire and one in the slot: more does not fit.
+  local count, joules = 0, game.item_prototypes[a.item].fuel_value
+  for _, e in pairs(surface.find_entities_filtered{area = box(a.area), force = force}) do
+    if e.burner then
+      e.burner.inventory.clear()
+      e.burner.inventory.insert{name = a.item, count = 1}
+      e.burner.currently_burning = a.item
+      e.burner.remaining_burning_fuel = joules
+      count = count + 1
+    end
+  end
+  return {ok = true, count = count}
+end
+
 local step = STEP[a.direction]
 -- Against the current for a supply, along with it for a drain.
 local away = a.kind == 'supply' and -1 or 1
