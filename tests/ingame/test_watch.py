@@ -15,12 +15,16 @@ def field(w):
 
 def test_every_chain_in_the_field_delivers_its_product(field):
     built = watch.build_chains(field)
-    assert len(built) == 10
-    field.run(3600)
-    for label, product, chest in built:
-        contents = field.at(*chest)["contents"]
-        assert set(contents) == {product}, label
-        assert contents[product] >= 11, label
+    assert len(built) == 12
+    steel = [chain for chain in built if chain[1] == "steel-plate"]
+    assert len(steel) == 2
+    # One steel takes five plates, so those chains get five minutes in all.
+    for group, minutes in (([c for c in built if c not in steel], 1), (steel, 4)):
+        field.run(minutes * 3600)
+        for label, product, chest in group:
+            contents = field.at(*chest)["contents"]
+            assert set(contents) == {product}, label
+            assert contents[product] >= 11, label
 
 
 def test_labels_disappear_when_built_again(field, lua):

@@ -1,4 +1,4 @@
-"""The first production chains as a script, without AI (todo 2.3 to 2.6, 4.1a).
+"""The first production chains as a script, without AI (todo 2.3 to 2.6, 4.1a, 4.2c).
 
 A chain is first drawn as a list of parts, with the top-left tile of the drill
 at (0, 0). Building it and finding a spot for it both use that same list.
@@ -18,6 +18,11 @@ COAL_INSERTER = 10
 # What a chain can deliver, and the ore it takes.
 PRODUCTS = {"iron-ore": "iron-ore", "copper-ore": "copper-ore", "coal": "coal", "stone": "stone",
             "iron-plate": "iron-ore", "copper-plate": "copper-ore"}
+# Steel is not in PRODUCTS: learning task 1 draws from that list, so one more
+# would change every situation it ever made.
+ORES = PRODUCTS | {"steel-plate": "iron-ore"}
+# How many furnaces the ore goes through, one after the other.
+SMELTED = {"iron-plate": 1, "copper-plate": 1, "steel-plate": 2}
 # How World.terrain() draws each ore.
 ORE_LETTERS = {"iron-ore": "i", "copper-ore": "c", "coal": "k", "stone": "s"}
 
@@ -37,11 +42,12 @@ class Part:
         return [(self.x + dx, self.y + dy) for dy in range(self.size) for dx in range(self.size)]
 
 
-def layout(belt: int = 0, corner: bool = False, furnace: bool = False) -> list[Part]:
+def layout(belt: int = 0, corner: bool = False, furnace: int = 0) -> list[Part]:
     """drill -> [belt -> inserter] -> [furnace -> inserter] -> chest.
 
     `belt` is the number of belt tiles. It runs east; with a corner it turns
-    south halfway, and everything after it continues south."""
+    south halfway, and everything after it continues south.
+    `furnace` is how many furnaces follow each other: 1 for plates, 2 for steel."""
     if corner and belt < 2:
         raise ValueError("a corner takes at least 2 belts")
     parts = [Part("burner-mining-drill", 0, 0, size=2, coal=COAL)]
@@ -61,7 +67,7 @@ def layout(belt: int = 0, corner: bool = False, furnace: bool = False) -> list[P
         add("transport-belt")
     if belt:  # a belt cannot fill anything by itself
         add("burner-inserter", coal=COAL_INSERTER)
-    if furnace:
+    for _ in range(furnace):
         add("stone-furnace", size=2, coal=COAL)
         add("burner-inserter", coal=COAL_INSERTER)
     add("wooden-chest")
@@ -95,11 +101,11 @@ def drill_belt_chest(w: World, x: int, y: int, length: int = 4, corner: bool = F
 
 
 def drill_furnace_chest(w: World, x: int, y: int) -> Tile:
-    return build(w, x, y, layout(furnace=True))
+    return build(w, x, y, layout(furnace=1))
 
 
 def drill_belt_furnace_chest(w: World, x: int, y: int, length: int = 4, corner: bool = False) -> Tile:
-    return build(w, x, y, layout(length, corner, furnace=True))
+    return build(w, x, y, layout(length, corner, furnace=1))
 
 
 def find_spot(ground: list[str], ore: list[str], amounts: dict[Tile, int], parts: list[Part],
@@ -134,8 +140,8 @@ def build_on_map(w: World, product: str = "iron-plate", belt: int = 0, corner: b
     """Finds a spot on a real map by itself and builds a chain there that
     delivers `product`. The map must be centred on the ore it takes, see
     World.map: other ores are often outside the area."""
-    ore = PRODUCTS[product]
-    parts = layout(belt, corner, furnace=product.endswith("-plate"))
+    ore = ORES[product]
+    parts = layout(belt, corner, SMELTED.get(product, 0))
     spot = spot_on_map(w, parts, ore)
     if spot is None:
         raise GameError(f"no spot for the chain on the {ore}")
