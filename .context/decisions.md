@@ -7,6 +7,16 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-32 · 2026-12-31 · De AI kent de recepten
+
+**Beslissing (Koen):** de AI mag de recepten kennen: wat waarvoor nodig is, in
+welke machine, en hoeveel tijd het kost. Dat laatste is vooral handig voor het
+optimaliseren later.
+
+**Uitwerking:** recepten, snelheden en bouwkost komen uit het spel zelf en zijn
+invoer, geen vaste regels in het netwerk. Zo kan een nieuw product werken zonder
+alles opnieuw te leren. De volgorde van bouwen geven we niet cadeau.
+
 ### DEC-31 · 2026-12-31 · Leertaak 1: verspilling kost punten, en het plan voor het netwerk
 
 **Beslissing (Koen):**

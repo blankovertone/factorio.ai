@@ -77,6 +77,8 @@ en hebben we een bovengrens.
 - [ ] 4.2c Staal als opdracht (Koen): ijzer gaat twee keer door een furnace. Eerst
       de keten als script, dan in de leertaak. Vraagt een langere telling, want
       er komen maar ongeveer 3 staal per minuut uit, en staal moet onderzocht zijn
+- [ ] 4.2d Recepten, snelheden en bouwkost uit het spel lezen en aan de AI tonen
+      (DEC-32). Dezelfde gegevens dienen voor 4B.1
 - [ ] 4.3 Netwerk eerst het script laten nadoen
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds
 - [ ] 4.5 Begrip toetsen op situaties die het nooit zag: al genoeg ijzer,
