@@ -7,6 +7,15 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-35 · 2026-12-31 · Staal is eerst een examen, bricks ook
+
+**Beslissing (Koen):** we trainen nog niet op staal, maar toetsen er eerst op. Koen
+stelde ook stone bricks voor.
+
+**Uitwerking:** twee treden. Bricks zijn een nieuw product met een bekende keten (één
+furnace, 2 stone per brick). Staal is een nieuw product met een nieuwe keten (twee
+furnaces). We rapporteren het resultaat, zonder grens om te slagen.
+
 ### DEC-34 · 2026-12-31 · Omweg met gewone belts
 
 **Beslissing (Koen):** op vrije grond legt de AI gewone belts om het water of de

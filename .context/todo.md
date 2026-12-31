@@ -78,12 +78,13 @@ en hebben we een bovengrens.
       onderdoor te gaan. Opnieuw gemeten (F72); Koen kijkt nog na
 - [x] 4.2c Staal als keten met een script (Koen): ijzer twee keer door een furnace,
       3 per minuut (F73)
-- [ ] 4.2c2 Staal in de oefening: script, fouten en een langere toets. Nodig voor een
-      examen én voor training; Koen kiest wat het wordt
+- [ ] 4.2c2 Staal en stone bricks in de oefening, als examen (DEC-35): script, fouten
+      en een passende toets
 - [ ] 4.2d Recepten, snelheden en bouwkost uit het spel lezen en aan de AI tonen
       (DEC-32). De AI ziet al hoeveel stappen iets van het product af is; machine,
       aantallen en tijd nog niet. Dezelfde gegevens dienen voor 4B.1
 - [ ] 4.3 Netwerk eerst het script laten nadoen
+- [ ] 4.3b Examen op bricks en staal, zonder erop te trainen (DEC-35)
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds
 - [ ] 4.5 Begrip toetsen op situaties die het nooit zag: al genoeg ijzer,
       brandstof weg, ander doel
