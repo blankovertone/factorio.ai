@@ -4,8 +4,10 @@ Two worktrees can test side by side when one of them sets another name and
 other ports, for example FACTORIO_TEST_NAME=fix, FACTORIO_TEST_GAME_PORT=34330
 and FACTORIO_TEST_RCON_PORT=27230. The restart test uses the next port of each.
 
-FACTORIO_TEST_CORE=4 tests the way training runs: the server on that one
-processor core and game speed 10000.
+The server runs the way it does in training: on one processor core, with game
+speed 10000. That is several times faster. FACTORIO_TEST_CORE=4 picks the core,
+otherwise it follows from the port; FACTORIO_TEST_CORE=none runs it like the
+server Koen watches. The restart test always does that.
 """
 
 import os
@@ -18,7 +20,8 @@ from game.world import World
 NAME = os.environ.get("FACTORIO_TEST_NAME", "test")
 GAME_PORT = int(os.environ.get("FACTORIO_TEST_GAME_PORT", 34297))
 RCON_PORT = int(os.environ.get("FACTORIO_TEST_RCON_PORT", 27115))
-CORE = int(os.environ["FACTORIO_TEST_CORE"]) if "FACTORIO_TEST_CORE" in os.environ else None
+_core = os.environ.get("FACTORIO_TEST_CORE", GAME_PORT // 2 % os.cpu_count())
+CORE = None if _core == "none" else int(_core)
 if CORE is not None:
     World.speed = 10_000
 
@@ -34,7 +37,7 @@ def server():
 
 @pytest.fixture
 def restart_server():
-    server = Server(f"{NAME}-restart", GAME_PORT + 1, RCON_PORT + 1, CORE)
+    server = Server(f"{NAME}-restart", GAME_PORT + 1, RCON_PORT + 1)
     server.stop()
     yield server
     server.stop()

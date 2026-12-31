@@ -137,3 +137,26 @@ stil. **Niet getest:** 6 of 8 drills, en of ze vanzelf hervatten als je coal weg
 - Een keten die werkt levert 15 stuks per minuut; 13 is genoeg om te slagen
 
 **Niet gemeten:** echte kaarten en twee fouten tegelijk.
+
+## F70 — Leertaak 1 met verspilling en brede hindernissen
+
+**2026-12-31** · 300 nieuwe seeds per fout, 6 servers · vervangt F69 voor de
+huidige regels ·
+`python -m tasks.repair measure --first 20000 --seeds 300`
+
+| Speler | 15 fouten (4500 pogingen) | Geen fout (300) |
+|---|---|---|
+| Script | 4500 | 300 |
+| Willekeurig | 0 | 165 |
+| Willekeurig, enkel dicht bij de fabriek | 19 | 143 |
+
+- Het script laat nooit iets nutteloos staan. Brede hindernissen vragen gemiddeld
+  7 tot 8 acties, hoogstens 13 van de 20
+- **Wat nutteloos is, klopt in het spel:** in 359 herstelde fabrieken kostte het
+  weghalen van alles wat nutteloos heet (663 gebouwen) hoogstens één item. Eén
+  nuttig gebouw weghalen deed de levering 1077 van 1077 keer mislukken
+- Na 5 willekeurige acties loste het script nog 600 van 600 situaties op
+
+**Beperkingen:** enkel het grasveld, één fout tegelijk. Een inserter die alleen
+coal naar een machine brengt, telt nu als nutteloos. Dat moet anders zodra de AI
+zelf coal aanvoert (stap 5.2).

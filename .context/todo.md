@@ -72,8 +72,15 @@ en hebben we een bovengrens.
 - [x] 4.1d Spelregels van de taak: fouten maken, opdracht, acties, beloning, met
       het script dat elke fout oplost
 - [x] 4.2 Willekeurige keuzes en het script meten (vloer en plafond)
-- [ ] 4.2b Verspilling kost punten, en brede hindernissen (DEC-31); script en meting
-      aanpassen
+- [x] 4.2b Verspilling kost punten, en brede hindernissen (DEC-31); script en meting
+      aangepast (F70). Koen kijkt nog na op de kijkserver
+- [ ] 4.2b2 Omweg met gewone belts (Koen, DEC-34); underground enkel om ergens
+      onderdoor te gaan. Daarna opnieuw meten en tonen
+- [ ] 4.2c Staal als opdracht (Koen): ijzer gaat twee keer door een furnace. Eerst
+      de keten als script, dan in de leertaak. Vraagt een langere telling, want
+      er komen maar ongeveer 3 staal per minuut uit, en staal moet onderzocht zijn
+- [ ] 4.2d Recepten, snelheden en bouwkost uit het spel lezen en aan de AI tonen
+      (DEC-32). Dezelfde gegevens dienen voor 4B.1
 - [ ] 4.3 Netwerk eerst het script laten nadoen
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds
 - [ ] 4.5 Begrip toetsen op situaties die het nooit zag: al genoeg ijzer,
@@ -81,6 +88,19 @@ en hebben we een bovengrens.
 
 **Klaar als:** het netwerk op nieuwe kaarten dicht bij het script komt en 4.5
 haalt. De grens leggen we vast in 4.1, vóór het trainen.
+
+## Stap 4A — Tussenstap: "bouw de keten vanaf nul" (DEC-33)
+
+Start pas als het herstellen in stap 4 goed lukt. Telkens moeilijker:
+
+- [ ] 4A.1 Taak uitschrijven, met de grens om te slagen — **Koen keurt goed**
+- [ ] 4A.2 Script lost elke trede op; willekeurig als vloer
+- [ ] 4A.3 Er ontbreken twee of drie onderdelen
+- [ ] 4A.4 Alleen de miner en de chest staan er nog
+- [ ] 4A.5 Alleen de ore en de chest zijn er
+
+**Klaar als:** het netwerk op nieuwe velden dicht bij het script komt, ook bij
+4A.5, met 3 seeds.
 
 ## Stap 4B — Tweede leertaak: "bouw de beste opzet" (Koen, 2026-12-31)
 
@@ -106,6 +126,8 @@ eindresultaat. Anders gaat de AI volle belts maken in plaats van science.
       naar een rij furnaces, eerst 5 drills op 4 furnaces. Drills aan beide
       kanten, zodat beide lanes gevuld zijn. De lengte van de belt volgt uit het
       aantal machines. Meten: bezetting per furnace en vulling per lane
+- [ ] 4B.2c Script met kruisende lijnen (Koen): daar zijn undergrounds vooral voor.
+      Een paar kost altijd evenveel, dus één tegel overbruggen is duur, maar soms nodig
 - [ ] 4B.3 Taak uitschrijven, eerst voor platen — **Koen keurt goed**
 - [ ] 4B.4 Script als plafond, willekeurig als vloer
 - [ ] 4B.5 Netwerk: script nadoen, dan verbeteren met RL, 3 seeds
@@ -121,7 +143,8 @@ regel: eerst script, dan netwerk.
 - [ ] 5.1 Beperkte voorraad in plaats van onbeperkt
 - [ ] 5.2 Zelf coal en erts zoeken en delven, in plaats van uit het niets
       Tip van Koen: burner drills op coal die elkaar voeden, als eerste bron van
-      coal (F68). Vraagt een actie om coal uit een machine te nemen
+      coal (F68). Vraagt een actie om coal uit een machine te nemen. Een inserter
+      die coal aanvoert moet dan als nuttig tellen (F70)
 - [ ] 5.3 Zelf machines craften
 - [ ] 5.4 Zelf lopen en binnen bereik bouwen
 - [ ] 5.5 Stroom, als aparte leertaak: een stoomcentrale bouwen en optimaal

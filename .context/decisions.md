@@ -7,6 +7,35 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-34 · 2026-12-31 · Omweg met gewone belts
+
+**Beslissing (Koen):** op vrije grond legt de AI gewone belts om het water of de
+klif heen. Een underground belt dient om ergens onderdoor te gaan, vooral als
+lijnen elkaar kruisen. Eén tegel overbruggen is duur, maar soms nodig.
+
+**Uitwerking:** het script koos undergrounds omdat een actie veel zwaarder telde
+dan materiaal. We verlagen de prijs van een actie, zodat het uit de beloning
+volgt en geen aparte regel is.
+
+### DEC-33 · 2026-12-31 · Tussenstap: een keten bouwen vanaf nul
+
+**Beslissing (Koen):** tussen herstellen (stap 4) en de beste opzet ontwerpen
+(stap 4B) komt een leertaak waarin er telkens minder al staat, tot alleen de ore
+en de chest er zijn.
+
+**Waarom:** herstellen leert niet vanzelf een hele keten bouwen. Op een leeg veld
+kan de AI niet afkijken van wat er al staat.
+
+### DEC-32 · 2026-12-31 · De AI kent de recepten
+
+**Beslissing (Koen):** de AI mag de recepten kennen: wat waarvoor nodig is, in
+welke machine, en hoeveel tijd het kost. Dat laatste is vooral handig voor het
+optimaliseren later.
+
+**Uitwerking:** recepten, snelheden en bouwkost komen uit het spel zelf en zijn
+invoer, geen vaste regels in het netwerk. Zo kan een nieuw product werken zonder
+alles opnieuw te leren. De volgorde van bouwen geven we niet cadeau.
+
 ### DEC-31 · 2026-12-31 · Leertaak 1: verspilling kost punten, en het plan voor het netwerk
 
 **Beslissing (Koen):**
@@ -16,6 +45,9 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
   iets zetten in de hoop dat het lukt. Een nutteloze drill mag blijven staan, maar
   dat kost punten
 - **Er komen brede hindernissen bij** waar de AI omheen moet, water en kliffen
+- **Een volle chest krijgt een afvoer:** een inserter die de items eruit haalt en
+  in een andere chest of op een belt legt. Zomaar leegmaken bestaat niet in het
+  spel; dit vervangt "leeggemaakt" in DEC-28
 - **Plan voor het netwerk:** het script speelt voor, het netwerk doet na op een
   kaart van 32×32 tegels, speelt daarna zelf terwijl het script verbetert, en pas
   dan RL. Toetsen op nieuwe situaties, per fout, 3 seeds
@@ -48,7 +80,7 @@ Koen gaf de meeste fouten, met hindernissen erbij (boom, water, klif). Volledige
 taak: `docs/leertaken/L1-wat-ontbreekt-er.md`.
 
 - **De AI mag de status van het spel zien** ("no fuel"), net als een speler
-- **Een volle chest wordt leeggemaakt**
+- **Een volle chest wordt leeggemaakt** (vervangen door DEC-31)
 - **Zowel erts als plaat kan een succes zijn.** Uitwerking door Claude: het telt
   als het bij de opdracht past, anders loont het om de furnace over te slaan
 
