@@ -1,11 +1,12 @@
 """The layout and the waiting rule of the benchmark, without a server."""
 
 from game.benchmark import CELL_H, CELL_W, COLUMNS, MAX_CHAINS, paced_wait, spots
-from game.chains import DRILL_TILES, OTHER_TILES
+from game.chains import layout
 
 
 def test_chains_do_not_touch_each_other():
-    tiles = [(x + dx, y + dy) for x, y in spots(MAX_CHAINS) for dx, dy in DRILL_TILES + OTHER_TILES]
+    tiles = [(x + dx, y + dy) for x, y in spots(MAX_CHAINS)
+             for part in layout(furnace=True) for dx, dy in part.tiles()]
     assert len(set(tiles)) == len(tiles)
 
 

@@ -1,17 +1,71 @@
-"""The first production chains as a script, without AI (todo 2.3 to 2.6).
+"""The first production chains as a script, without AI (todo 2.3 to 2.6, 4.1a).
 
-Each function builds one chain on iron ore, with the top-left tile of the drill
-at (x, y), and returns the position of the final chest.
+A chain is first drawn as a list of parts, with the top-left tile of the drill
+at (0, 0). Building it and finding a spot for it both use that same list.
 """
 
 from __future__ import annotations
 
-from game.world import EAST, GameError, Result, World
+from dataclasses import dataclass
+
+from game.world import EAST, SOUTH, GameError, Result, World
 
 # Enough for over 20 minutes. A drill burns 1 coal per 27 seconds, an inserter
 # in these chains 1 per 4 minutes or so (measured 2026-12-31).
 COAL = 50
 COAL_INSERTER = 10
+
+# What a chain can deliver, and the ore it takes.
+PRODUCTS = {"iron-ore": "iron-ore", "copper-ore": "copper-ore", "coal": "coal", "stone": "stone",
+            "iron-plate": "iron-ore", "copper-plate": "copper-ore"}
+# How World.terrain() draws each ore.
+ORE_LETTERS = {"iron-ore": "i", "copper-ore": "c", "coal": "k", "stone": "s"}
+
+Tile = tuple[int, int]
+
+
+@dataclass(frozen=True)
+class Part:
+    name: str
+    x: int
+    y: int
+    size: int = 1
+    direction: int = EAST
+    coal: int = 0
+
+    def tiles(self) -> list[Tile]:
+        return [(self.x + dx, self.y + dy) for dy in range(self.size) for dx in range(self.size)]
+
+
+def layout(belt: int = 0, corner: bool = False, furnace: bool = False) -> list[Part]:
+    """drill -> [belt -> inserter] -> [furnace -> inserter] -> chest.
+
+    `belt` is the number of belt tiles. It runs east; with a corner it turns
+    south halfway, and everything after it continues south."""
+    if corner and belt < 2:
+        raise ValueError("a corner takes at least 2 belts")
+    parts = [Part("burner-mining-drill", 0, 0, size=2, coal=COAL)]
+    x, y, direction = 2, 0, EAST  # where the drill drops its ore
+
+    def add(name: str, size: int = 1, coal: int = 0) -> None:
+        nonlocal x, y
+        parts.append(Part(name, x, y, size, direction, coal))
+        if direction == EAST:
+            x += size
+        else:
+            y += size
+
+    for i in range(belt):
+        if corner and i == belt // 2:
+            direction = SOUTH
+        add("transport-belt")
+    if belt:  # a belt cannot fill anything by itself
+        add("burner-inserter", coal=COAL_INSERTER)
+    if furnace:
+        add("stone-furnace", size=2, coal=COAL)
+        add("burner-inserter", coal=COAL_INSERTER)
+    add("wooden-chest")
+    return parts
 
 
 def _require(r: Result, what: str) -> Result:
@@ -20,79 +74,69 @@ def _require(r: Result, what: str) -> Result:
     return r
 
 
-def _fill(w: World, x: int, y: int, item: str, count: int, what: str) -> None:
-    r = _require(w.insert(x, y, item, count), what)
-    if r.count != count:
-        raise GameError(f"{what}: only {r.count} of {count} went in")
+def build(w: World, x: int, y: int, parts: list[Part]) -> Tile:
+    """Builds the chain with its drill at (x, y); returns the final chest."""
+    for part in parts:
+        spot = x + part.x, y + part.y
+        _require(w.place(part.name, *spot, part.direction), part.name)
+        if part.coal:
+            r = _require(w.insert(*spot, "coal", part.coal), f"coal in {part.name}")
+            if r.count != part.coal:
+                raise GameError(f"coal in {part.name}: only {r.count} of {part.coal} went in")
+    return spot
 
 
-def _drill(w: World, x: int, y: int) -> tuple[int, int]:
-    r = _require(w.place("burner-mining-drill", x, y, EAST), "drill")
-    _fill(w, x, y, "coal", COAL, "coal in drill")
-    return r.output
+def drill_chest(w: World, x: int, y: int) -> Tile:
+    return build(w, x, y, layout())
 
 
-def _inserter_to_chest(w: World, x: int, y: int) -> tuple[int, int]:
-    r = _require(w.place("burner-inserter", x, y, EAST), "inserter")
-    _fill(w, x, y, "coal", COAL_INSERTER, "coal in inserter")
-    _require(w.place("wooden-chest", *r.output), "chest")
-    return r.output
+def drill_belt_chest(w: World, x: int, y: int, length: int = 4, corner: bool = False) -> Tile:
+    return build(w, x, y, layout(length, corner))
 
 
-def drill_chest(w: World, x: int, y: int) -> tuple[int, int]:
-    chest = _drill(w, x, y)
-    _require(w.place("wooden-chest", *chest), "chest")
-    return chest
+def drill_furnace_chest(w: World, x: int, y: int) -> Tile:
+    return build(w, x, y, layout(furnace=True))
 
 
-def drill_belt_chest(w: World, x: int, y: int, length: int = 4) -> tuple[int, int]:
-    """A belt cannot fill a chest by itself: that takes an inserter."""
-    bx, by = _drill(w, x, y)
-    for i in range(length):
-        _require(w.place("transport-belt", bx + i, by, EAST), "belt")
-    return _inserter_to_chest(w, bx + length, by)
+def drill_belt_furnace_chest(w: World, x: int, y: int, length: int = 4, corner: bool = False) -> Tile:
+    return build(w, x, y, layout(length, corner, furnace=True))
 
 
-def drill_furnace_chest(w: World, x: int, y: int) -> tuple[int, int]:
-    fx, fy = _drill(w, x, y)
-    _require(w.place("stone-furnace", fx, fy), "furnace")
-    _fill(w, fx, fy, "coal", COAL, "coal in furnace")
-    return _inserter_to_chest(w, fx + 2, fy)
-
-
-# Tiles of drill_furnace_chest relative to the drill: 6 wide, 2 high.
-DRILL_TILES = [(dx, dy) for dx in (0, 1) for dy in (0, 1)]
-OTHER_TILES = [(dx, dy) for dx in (2, 3) for dy in (0, 1)] + [(4, 0), (5, 0)]
-
-
-def find_spot(ground: list[str], ore: list[str], amounts: dict[tuple[int, int], int],
-              kind: str = "i") -> tuple[int, int] | None:
-    """Spot for drill_furnace_chest: the drill entirely on ore, and all tiles
-    free. `amounts` is the ore per tile. The richest spot wins, because the
-    nearest one is often at the poor edge and runs out; at a tie the one closest
-    to the centre of the area."""
+def find_spot(ground: list[str], ore: list[str], amounts: dict[Tile, int], parts: list[Part],
+              kind: str = "i") -> Tile | None:
+    """Spot for the drill of this chain: the drill entirely on ore of one kind,
+    and all tiles of the chain free. `amounts` is the ore per tile. The richest
+    spot wins, because the nearest one is often at the poor edge and runs out; at
+    a tie the one closest to the centre of the area."""
     h, w = len(ground), len(ground[0])
+    drill = parts[0].tiles()
+    tiles = [tile for part in parts for tile in part.tiles()]
+    width, height = (max(tile[axis] for tile in tiles) + 1 for axis in (0, 1))
     spots = [
         (x, y)
-        for y in range(h - 1) for x in range(w - 5)
-        if all(ore[y + dy][x + dx] == kind for dx, dy in DRILL_TILES)
-        and all(ground[y + dy][x + dx] == "." for dx, dy in DRILL_TILES + OTHER_TILES)
+        for y in range(h - height + 1) for x in range(w - width + 1)
+        if all(ore[y + dy][x + dx] == kind for dx, dy in drill)
+        and all(ground[y + dy][x + dx] == "." for dx, dy in tiles)
     ]
 
-    def preference(spot: tuple[int, int]) -> tuple[int, int]:
+    def preference(spot: Tile) -> tuple[int, int]:
         x, y = spot
-        under_drill = sum(amounts[x + dx, y + dy] for dx, dy in DRILL_TILES)
+        under_drill = sum(amounts[x + dx, y + dy] for dx, dy in drill)
         return -under_drill, (x - w // 2) ** 2 + (y - h // 2) ** 2
     return min(spots, key=preference, default=None)
 
 
-def spot_on_map(w: World) -> tuple[int, int] | None:
-    return find_spot(*w.terrain(), {(o["x"], o["y"]): o["amount"] for o in w.ores()})
+def spot_on_map(w: World, parts: list[Part], ore: str = "iron-ore") -> Tile | None:
+    return find_spot(*w.terrain(), {(o["x"], o["y"]): o["amount"] for o in w.ores()}, parts, ORE_LETTERS[ore])
 
 
-def build_on_map(w: World) -> tuple[int, int]:
-    """Finds a spot on a real map by itself and builds the plate chain there."""
-    spot = spot_on_map(w)
+def build_on_map(w: World, product: str = "iron-plate", belt: int = 0, corner: bool = False) -> Tile:
+    """Finds a spot on a real map by itself and builds a chain there that
+    delivers `product`. The map must be centred on the ore it takes, see
+    World.map: other ores are often outside the area."""
+    ore = PRODUCTS[product]
+    parts = layout(belt, corner, furnace=product.endswith("-plate"))
+    spot = spot_on_map(w, parts, ore)
     if spot is None:
-        raise GameError("no spot for the chain on the iron ore")
-    return drill_furnace_chest(w, *spot)
+        raise GameError(f"no spot for the chain on the {ore}")
+    return build(w, *spot, parts)

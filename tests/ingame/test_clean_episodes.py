@@ -76,7 +76,7 @@ def test_viewer_moves_between_maps_without_stopping_or_wiping_them(w):
 
 def play(m):
     """Leaves mined ore, an item on the ground, pollution and a chain behind."""
-    x, y = chains.spot_on_map(m)
+    x, y = chains.spot_on_map(m, chains.layout())
     drill = m.place("burner-mining-drill", x, y, EAST)
     m.insert(x, y, "coal", 5)
     m.run(600)
@@ -163,9 +163,20 @@ def test_map_in_another_size_is_fresh_too(w, snapshot):
     assert snapshot(World.map(w.rcon, 5, size=48)) == fresh
 
 
+def test_every_resource_is_fresh_after_building_on_the_others(w, snapshot):
+    """The areas around iron and coal overlap on map 4: they are 6 tiles apart."""
+    kinds = ["iron-ore", "copper-ore", "coal", "stone"]
+    fresh = [snapshot(World.map(w.rcon, 4, resource=kind)) for kind in kinds]
+    for kind in kinds:
+        m = World.map(w.rcon, 4, resource=kind)
+        chains.build_on_map(m, kind)
+        m.run(600)
+    assert [snapshot(World.map(w.rcon, 4, resource=kind)) for kind in kinds] == fresh
+
+
 def test_clear_leaves_a_player_alone(w, lua):
     m = World.map(w.rcon, 3)
-    x, y = chains.spot_on_map(m)
+    x, y = chains.spot_on_map(m, chains.layout())
     lua(m, f"s.create_entity{{name = 'character', position = {{{m.x0 + x}, {m.y0 + y}}}, force = 'player'}}")
     m.clear()
     count = lua(m, "local c = s.find_entities_filtered{name = 'character'} rcon.print(#c) for _, e in pairs(c) do e.destroy() end")
@@ -175,7 +186,7 @@ def test_clear_leaves_a_player_alone(w, lua):
 def test_same_actions_same_result_on_a_real_map(w):
     outcomes = set()
     m = World.map(w.rcon, 5)
-    spot = chains.spot_on_map(m)
+    spot = chains.spot_on_map(m, chains.layout(belt=4))
     for _ in range(4):
         m.clear()
         chains.drill_belt_chest(m, *spot)
