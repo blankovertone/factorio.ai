@@ -35,6 +35,12 @@ def test_labels_disappear_when_built_again(field, lua):
     assert labels() == [""]
 
 
+def test_reset_leaves_labels_outside_the_area(field, lua):
+    built = watch.build_chains(field)
+    World(field.rcon, 200, -16).reset()
+    assert lua(field, "rcon.print(#rendering.get_all_ids())") == str(len(built))
+
+
 def test_there_is_room_to_walk_between_the_chains(field):
     watch.build_chains(field)
     ground = field.terrain()[0]

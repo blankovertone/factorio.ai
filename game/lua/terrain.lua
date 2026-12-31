@@ -19,7 +19,7 @@ for _, e in pairs(surface.find_entities_filtered{area = {{r.x, r.y}, {r.x + r.w,
     for y = math.floor(b.left_top.y) - 1, math.ceil(b.right_bottom.y) do
       for x = math.floor(b.left_top.x) - 1, math.ceil(b.right_bottom.x) do
         local row = ground[y - r.y + 1]
-        if row and row[x - r.x + 1] == '.' and #on_tile(x, y, 'cliff') > 0 then row[x - r.x + 1] = 'T' end
+        if row and row[x - r.x + 1] == '.' and #on_tile(x, y, 'cliff') > 0 then row[x - r.x + 1] = 'C' end
       end
     end
   elseif e.type ~= 'character' and e.prototype.collision_mask['object-layer'] then

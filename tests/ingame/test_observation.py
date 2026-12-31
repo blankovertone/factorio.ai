@@ -130,7 +130,7 @@ def test_every_free_tile_accepts_a_chest(w, lua, number):
         end end
         rcon.print(table.concat(out))""")
     free = [(x, y) for y in range(64) for x in range(64) if ground[y][x] == "."]
-    assert len(free) > 1000 and "T" in "".join(ground)
+    assert len(free) > 1000 and "C" in "".join(ground)
     assert [(x, y) for x, y in free if accepted[y * 64 + x] == "0"] == []
 
 
@@ -140,3 +140,16 @@ def test_terrain_shows_ore_and_building(w):
     ground, ore = w.terrain()
     assert ore[3][:8] == "..i.k..."
     assert ground[3][:8] == "......#."
+
+
+def test_produced_counts_what_was_mined_and_made(w):
+    """Unlike the contents of a chest it cannot be changed by hand."""
+    w.reset([Ore("iron-ore", 2, 3, 6, 4)])
+    chest = chains.drill_furnace_chest(w, 4, 4)
+    ore, plates = w.produced("iron-ore"), w.produced("iron-plate")
+    w.insert(*chest, "iron-plate", 100)
+    w.run(3600)
+    assert w.produced("iron-ore") - ore == 15
+    assert 13 <= w.produced("iron-plate") - plates <= 15
+    w.reset()
+    assert w.produced("iron-ore") - ore == 15

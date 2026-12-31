@@ -105,8 +105,8 @@ class World:
 
     def terrain(self) -> tuple[list[str], list[str]]:
         """Two small maps of the area, one character per tile.
-        Ground: . free, ~ water, T tree/rock/cliff, # building. A building
-        always fits on free tiles; next to a T there may be a bit more room.
+        Ground: . free, ~ water, T tree or rock, C cliff, # building. A building
+        always fits on free tiles; next to a T or C there may be a bit more room.
         Ore:    . none, i iron, c copper, k coal, s stone, u uranium, o oil."""
         r = self._lua("terrain", area=self.area)
         return r["ground"], r["ore"]
@@ -226,6 +226,10 @@ class World:
 
     def tick(self) -> int:
         return self._lua("ticks_left")["tick"]
+
+    def produced(self, item: str) -> int:
+        """How many of this item drills and machines ever made on this server."""
+        return self._lua("produced", item=item)["count"]
 
     def resume(self) -> None:
         self._lua("resume")

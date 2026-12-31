@@ -60,7 +60,7 @@ def test_every_tile_of_a_map_does_what_the_terrain_shows(w, number):
         # Two trees can share a tile; a second time takes the other one.
         while after[y][x] == "T" and m.remove(x, y).ok:
             after = m.terrain()[0]
-        assert after[y][x] != "T" or m.remove(x, y).reason == "cliff", (x, y)
+        assert after[y][x] != "T", (x, y)
 
 
 # --- put in the way on purpose ----------------------------------------------------
@@ -76,6 +76,8 @@ def test_obstacle_covers_these_tiles_and_reset_removes_it(w, lua, kind, directio
     assert w.add_obstacle(kind, 10, 10, direction).ok
     ground = w.terrain()[0]
     assert {(x, y) for y in range(32) for x in range(32) if ground[y][x] != "."} == covered
+    # A player sees whether it can be taken away; so must whoever reads this.
+    assert {ground[y][x] for x, y in covered} == {{"tree": "T", "water": "~", "cliff": "C"}[kind]}
     assert w.place("transport-belt", 10, 10).reason == kind
     w.reset()
     assert w.terrain() == empty
@@ -88,12 +90,12 @@ def test_obstacle_only_where_there_is_room(w, kind):
     assert w.add_obstacle(kind, 10, 10).reason == "occupied"
     assert w.add_obstacle(kind, 32, 0).reason == "outside the area"
     assert [e["name"] for e in w.state()] == ["wooden-chest"]
-    assert "T" not in "".join(w.terrain()[0])
+    assert set("".join(w.terrain()[0])) == {".", "#"}
 
 
 def test_cliff_beside_its_grid_is_refused(w):
     assert w.add_obstacle("cliff", 11, 10).reason == "off the cliff grid"
-    assert "T" not in "".join(w.terrain()[0])
+    assert "C" not in "".join(w.terrain()[0])
 
 
 def test_wrong_obstacle(w):

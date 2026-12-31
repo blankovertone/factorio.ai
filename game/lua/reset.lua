@@ -1,4 +1,4 @@
--- Clears the building area and lays down the ore patches. Labels
+-- Clears the building area and lays down the ore patches. Labels in the area
 -- disappear too.
 local r = a.area
 -- Check everything first: a half-finished reset would be a broken episode.
@@ -23,7 +23,11 @@ end
 remove_ground_items(r)
 surface.destroy_decoratives{area = box(r)}
 surface.clear_pollution()
-rendering.clear()
+-- Only the labels in here: another area on the same server keeps its own.
+for _, id in pairs(rendering.get_all_ids()) do
+  local at = rendering.get_target(id).position
+  if rendering.get_surface(id) == surface and at and inside(r, at.x, at.y, 0, 0) then rendering.destroy(id) end
+end
 for _, p in pairs(a.ore) do
   for x = p.x, p.x + p.w - 1 do for y = p.y, p.y + p.h - 1 do
     put_ore(p.name, {x + 0.5, y + 0.5}, p.amount)
