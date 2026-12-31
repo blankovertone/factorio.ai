@@ -1,6 +1,6 @@
 """Watching: builds on a server that Koen can join.
 
-    python -m game.watch start      start the server and build the basic chains
+    python -m game.watch start      start the server and build all chains side by side
     python -m game.watch build      clear the grass field and build again
     python -m game.watch spectate   players become free-moving spectators
     python -m game.watch maps       build the plate chain on ten real maps
@@ -23,22 +23,45 @@ from game.world import Ore, World
 
 SERVER = Server("watch", 34197, 27015)
 MAPS = range(1, 11)
-ROWS = [
-    (4, "1. drill -> chest", chains.drill_chest),
-    (12, "2. drill -> belt -> chest", chains.drill_belt_chest),
-    (20, "3. drill -> furnace -> chest", chains.drill_furnace_chest),
+# The chains on the grass field, two next to each other: label, ore, product, shape.
+CHAINS = [
+    ("drill -> chest: iron ore", "iron-ore", "iron-ore", chains.layout()),
+    ("drill -> furnace -> chest: iron plates", "iron-ore", "iron-plate", chains.layout(furnace=True)),
+    *((f"drill -> belt -> chest: {name}", ore, ore, chains.layout(belt=4))
+      for name, ore in [("iron ore", "iron-ore"), ("copper ore", "copper-ore"), ("coal", "coal"), ("stone", "stone")]),
+    *((f"drill -> {belt} -> furnace -> chest: {metal} plates", f"{metal}-ore", f"{metal}-plate",
+       chains.layout(belt=4, corner=belt != "belt", furnace=True))
+      for belt in ("belt", "corner belt") for metal in ("iron", "copper")),
 ]
+COLUMNS = 2
+ROWS = -(-len(CHAINS) // COLUMNS)
+# Room for the biggest chain (11 wide, or 7 high), its label and a path.
+CELL_W, CELL_H = 28, 11
+
+
+def field(rcon: Rcon, as_is: bool = False) -> World:
+    return World(rcon, width=COLUMNS * CELL_W, height=ROWS * CELL_H, as_is=as_is)
+
+
+def build_chains(w: World) -> list[tuple[str, str, tuple[int, int]]]:
+    """Clears the field and builds everything: (label, product, chest) per chain."""
+    drills = [(3 + CELL_W * (i % COLUMNS), 3 + CELL_H * (i // COLUMNS)) for i in range(len(CHAINS))]
+    w.reset([Ore(ore, x - 1, y - 1, 3, 4) for (x, y), (_, ore, _, _) in zip(drills, CHAINS)])
+    built = []
+    for (x, y), (label, _, product, parts) in zip(drills, CHAINS):
+        w.label(label, x - 1, y - 3)
+        built.append((label, product, chains.build(w, x, y, parts)))
+    return built
 
 
 def build_field(rcon: Rcon) -> None:
-    w = World(rcon)
-    w.reset([Ore("iron-ore", 2, y - 1, 6, 4) for y, _, _ in ROWS])
-    chests = [(name, chain(w, 4, y)) for y, name, chain in ROWS]
+    w = field(rcon)
+    built = build_chains(w)
     w.resume()
-    w.say("[AI] Three chains built, to the right of the starting point")
+    w.say(f"[AI] {len(built)} chains built, to the right of the starting point")
     time.sleep(20)
-    for name, chest in chests:
-        print(f"{name:<30} chest after 20 s: {w.at(*chest)['contents']}")
+    for label, _, chest in built:
+        print(f"{label:<56} chest after 20 s: {w.at(*chest)['contents']}")
 
 
 def build_maps(rcon: Rcon) -> None:
@@ -53,7 +76,7 @@ def build_maps(rcon: Rcon) -> None:
 
 
 def go(rcon: Rcon, n: int) -> None:
-    w = World.map(rcon, n, as_is=True) if n else World(rcon, as_is=True)
+    w = World.map(rcon, n, as_is=True) if n else field(rcon, as_is=True)
     chest = next((e for e in w.state() if e["name"] == "wooden-chest"), None)
     w.spectate(*((chest["x"], chest["y"]) if chest else ()))
     w.say(f"[AI] Map {n}" if n else "[AI] Grass field")
@@ -73,7 +96,7 @@ def main(args: list[str]) -> None:
         case ["build"]:
             build_field(SERVER.connect())
         case ["spectate"]:
-            print("spectators:", World(SERVER.connect(), as_is=True).spectate())
+            print("spectators:", field(SERVER.connect(), as_is=True).spectate())
         case ["maps"]:
             build_maps(SERVER.connect())
         case ["go", n] if n.isdecimal() and int(n) <= len(MAPS):

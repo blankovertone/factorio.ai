@@ -220,6 +220,10 @@ class World:
     def say(self, text: str) -> None:
         self._lua("say", text=text)
 
+    def label(self, text: str, x: int, y: int) -> None:
+        """Readable text in the game with its top-left at (x, y), until reset()."""
+        self._lua("label", text=text, x=x + self.x0, y=y + self.y0)
+
     def spectate(self, x: int | None = None, y: int | None = None) -> int:
         """Moves everyone connected to (x, y), or the centre, as a spectator."""
         x = self.area["w"] // 2 if x is None else x
