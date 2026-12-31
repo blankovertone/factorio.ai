@@ -16,6 +16,9 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
   iets zetten in de hoop dat het lukt. Een nutteloze drill mag blijven staan, maar
   dat kost punten
 - **Er komen brede hindernissen bij** waar de AI omheen moet, water en kliffen
+- **Een volle chest krijgt een afvoer:** een inserter die de items eruit haalt en
+  in een andere chest of op een belt legt. Zomaar leegmaken bestaat niet in het
+  spel; dit vervangt "leeggemaakt" in DEC-28
 - **Plan voor het netwerk:** het script speelt voor, het netwerk doet na op een
   kaart van 32×32 tegels, speelt daarna zelf terwijl het script verbetert, en pas
   dan RL. Toetsen op nieuwe situaties, per fout, 3 seeds
@@ -48,7 +51,7 @@ Koen gaf de meeste fouten, met hindernissen erbij (boom, water, klif). Volledige
 taak: `docs/leertaken/L1-wat-ontbreekt-er.md`.
 
 - **De AI mag de status van het spel zien** ("no fuel"), net als een speler
-- **Een volle chest wordt leeggemaakt**
+- **Een volle chest wordt leeggemaakt** (vervangen door DEC-31)
 - **Zowel erts als plaat kan een succes zijn.** Uitwerking door Claude: het telt
   als het bij de opdracht past, anders loont het om de furnace over te slaan
 

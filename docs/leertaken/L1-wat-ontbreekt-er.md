@@ -20,7 +20,7 @@ waar elk onderdeel voor dient.
 | | inserter staat omgekeerd | inserter draaien | Koen |
 | **Voorraad** | coal is op (drill, furnace of inserter) | coal bijvullen | Koen |
 | | erts onder de drill is op | drill verplaatsen naar erts | Koen |
-| | chest is vol | chest leegmaken | Claude, oplossing van Koen |
+| | chest is vol | inserter die eruit haalt, naar een andere chest of belt | Claude, oplossing van Koen |
 | **Verbinding** | belt stopt te vroeg voor de inserter | belt verlengen | Koen |
 | | belt loopt tegen de chest, zonder inserter | inserter ertussen | Koen |
 | | inserter staat op de verkeerde plaats | inserter verplaatsen | Koen |
@@ -49,7 +49,7 @@ als een speler.
 
 ## Wat ze kan doen
 
-Plaatsen (met richting), weghalen (ook bomen), vullen, een chest leegmaken, of "klaar" zeggen. Draaien is
+Plaatsen (met richting), weghalen (ook bomen), vullen, of "klaar" zeggen. Draaien is
 weghalen en opnieuw plaatsen. Na "klaar", of na 20 acties, loopt de tijd.
 
 ## Beloning
