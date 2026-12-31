@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2026-12-31 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** 4.1d — de taak en het script bouwen; Koen kijkt de tien ketens na
+**Volgende actie:** 4.1d — de taak en het script bouwen
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
@@ -65,6 +65,7 @@ en hebben we een bovengrens.
       Opdracht wordt: lever ore, coal, stone of platen van dit soort
 - [x] 4.1a2 Keten met belt en furnace, ook op de tien kaarten (Koen: daar lagen nog
       geen belts)
+      Tien ketens naast elkaar op de kijkserver, nagekeken door Koen (2026-12-31)
 - [x] 4.1b Acties erbij: boom weghalen, chest leegmaken
 - [x] 4.1c Sneller: minder vaak vragen of de server klaar is, en elke server een
       eigen core. Eerst alle speltests ermee draaien
@@ -117,6 +118,8 @@ regel: eerst script, dan netwerk.
 
 - [ ] 5.1 Beperkte voorraad in plaats van onbeperkt
 - [ ] 5.2 Zelf coal en erts zoeken en delven, in plaats van uit het niets
+      Tip van Koen: burner drills op coal die elkaar voeden, als eerste bron van
+      coal (F68). Vraagt een actie om coal uit een machine te nemen
 - [ ] 5.3 Zelf machines craften
 - [ ] 5.4 Zelf lopen en binnen bereik bouwen
 - [ ] 5.5 Stroom, als aparte leertaak: een stoomcentrale bouwen en optimaal
