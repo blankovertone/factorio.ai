@@ -20,7 +20,7 @@ from pathlib import Path
 
 from learn import seeds
 from learn.collect import say
-from learn.play import Job, Lanes, Played, is_model, lanes
+from learn.play import MAX_SERVERS, Job, Lanes, Played, is_model, lanes
 from tasks.faults import NAMES, WITH_OBSTACLE
 
 FAILURES = 5  # examples to show
@@ -118,7 +118,7 @@ def main() -> None:
     parser.add_argument("--without", nargs="*", choices=NAMES, default=[])
     parser.add_argument("--disturb", type=int, default=0,
                         help="random actions first, except for no_fault")
-    parser.add_argument("--servers", type=int, default=8)
+    parser.add_argument("--servers", type=int, default=MAX_SERVERS)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     faults = faults_of(args.step, args.without)

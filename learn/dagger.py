@@ -24,7 +24,7 @@ from learn.choose import DISTURB, choose
 from learn.collect import paths, say
 from learn.evaluate import faults_of
 from learn.pace import GPU_SHARE
-from learn.play import Job, Lanes, lanes
+from learn.play import MAX_SERVERS, Job, Lanes, lanes
 from learn.train import train
 from tasks.faults import NAMES, generate
 
@@ -103,7 +103,7 @@ def main() -> None:
     parser.add_argument("--round-rate", type=float, default=5e-4, help="lower: it goes on from what it knows")
     parser.add_argument("--check", type=int, default=40, help="validation seeds per fault to choose a model with")
     parser.add_argument("--without", nargs="*", choices=NAMES, default=[])
-    parser.add_argument("--servers", type=int, default=8)
+    parser.add_argument("--servers", type=int, default=MAX_SERVERS)
     parser.add_argument("--gpu-share", type=float, default=GPU_SHARE, help="of the time; 1 is without a limit")
     args = vars(parser.parse_args())
     chosen = args.pop("seeds")

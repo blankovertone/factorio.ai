@@ -27,7 +27,7 @@ from tasks.episode import Action, Repair
 from tasks.players import PLAYERS, Player, make
 from tasks.teacher import script
 
-MAX_SERVERS = 8
+MAX_SERVERS = 5  # more keep the whole pc busy (Koen)
 FIRST_CORE = 8  # the lower ones are for the other work on this pc
 NOISE = "noise"  # the script, with random actions in between
 CLEAN = 0.4  # part of the noise episodes where the script plays undisturbed

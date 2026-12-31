@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from learn import data, seeds
-from learn.play import NOISE, Job, lanes
+from learn.play import MAX_SERVERS, NOISE, Job, lanes
 from tasks.faults import NAMES, generate
 
 
@@ -52,7 +52,7 @@ def main() -> None:
     parser.add_argument("--step", type=int, default=2, help="of learning task L1")
     parser.add_argument("--train", type=int, default=30_000, help="episodes")
     parser.add_argument("--validation", type=int, default=2_000, help="episodes")
-    parser.add_argument("--servers", type=int, default=8)
+    parser.add_argument("--servers", type=int, default=MAX_SERVERS)
     parser.add_argument("--without", nargs="*", choices=NAMES, default=[], help="skip seeds with these faults")
     parser.add_argument("--relabel", action="store_true")
     args = parser.parse_args()
