@@ -5,6 +5,8 @@
   size      ticks per second as the factory grows
   observe   what reading the state every so many ticks costs
   parallel  episodes per second with several servers side by side
+
+--pin gives every server one processor core of its own; --speed sets game.speed.
 """
 
 from __future__ import annotations
@@ -18,9 +20,11 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from functools import partial
 
 from game import chains
+from game.rcon import Rcon
 from game.server import Server
 from game.world import Ore, World
 
@@ -35,6 +39,15 @@ WARM_UP = 3600  # after a minute everything in the chain is moving
 COAL_LASTS = 60_000
 MIN_FREE_MB = 4096
 
+
+@dataclass
+class Options:
+    pin: bool = False
+    speed: float = 1000  # at most 60 x this many ticks per second
+
+
+options = Options()
+
 Run = Callable[[World, int], object]
 
 
@@ -42,7 +55,7 @@ Run = Callable[[World, int], object]
 
 def tight_run(w: World, ticks: int) -> None:
     """World.run as it is: asks again as soon as the answer is in."""
-    w.run(ticks)
+    w.run(ticks, options.speed)
 
 
 def paced_wait(left: int, speed: float) -> float:
@@ -51,18 +64,18 @@ def paced_wait(left: int, speed: float) -> float:
     return max(0.001, left / (60 * speed))
 
 
-def paced_run(w: World, ticks: int, speed: float = 1000) -> int:
+def paced_run(w: World, ticks: int) -> int:
     """Proposal for World.run: sleep while the server cannot be done anyway.
     Returns the number of polls."""
-    return _run_until_done(w, ticks, lambda left: paced_wait(left, speed), speed)
+    return _run_until_done(w, ticks, lambda left: paced_wait(left, options.speed))
 
 
 def fixed_run(w: World, ticks: int, gap: float) -> int:
     return _run_until_done(w, ticks, lambda left: gap)
 
 
-def _run_until_done(w: World, ticks: int, wait: Callable[[int], float], speed: float = 1000) -> int:
-    w._lua("run_ticks", ticks=ticks, speed=speed)
+def _run_until_done(w: World, ticks: int, wait: Callable[[int], float]) -> int:
+    w._lua("run_ticks", ticks=ticks, speed=options.speed)
     left, polls = ticks, 0
     while left > 0:
         pause = wait(left)
@@ -77,7 +90,7 @@ def unpolled_rate(w: World, seconds: float) -> float:
     """Ticks per second while nobody asks the server anything."""
     before = w.tick()
     start = time.perf_counter()
-    w._lua("run_ticks", ticks=10_000_000, speed=1000)
+    w._lua("run_ticks", ticks=10_000_000, speed=options.speed)
     time.sleep(seconds)
     ticks = w.tick() - before
     elapsed = time.perf_counter() - start
@@ -92,7 +105,7 @@ def spots(n: int) -> list[tuple[int, int]]:
     return [(1 + CELL_W * (i % COLUMNS), 1 + CELL_H * (i // COLUMNS)) for i in range(n)]
 
 
-def big_world(rcon) -> World:
+def big_world(rcon: Rcon) -> World:
     """Room for MAX_CHAINS. The same area for every size, so that only the
     number of machines differs between measurements."""
     return World(rcon, width=CELL_W * COLUMNS, height=CELL_H * math.ceil(MAX_CHAINS / COLUMNS) + 1)
@@ -124,11 +137,28 @@ def spread(values: list[float], digits: int = 0) -> str:
     return f"{statistics.median(values):.{digits}f} ({min(values):.{digits}f}-{max(values):.{digits}f})"
 
 
-@contextmanager
-def one_server() -> Iterator:
-    server = Server("scale-1", 34310, 27210)
+def start(number: int) -> tuple[Server, Rcon]:
+    server = Server(f"scale-{number}", 34309 + number, 27209 + number)
     try:
         rcon = server.start()
+        if options.pin:
+            # Factorio's threads wait for each other every tick; on one core that
+            # costs far less than waking up another core. A thread may end while
+            # taskset walks the list, so its exit code says nothing.
+            pid = f"$(cat ~/factorio-ai/{server.name}/pid)"
+            _ubuntu(f"taskset -acp {number} {pid} > /dev/null 2>&1 || true")
+            if _ubuntu(f"taskset -cp {pid}").split()[-1] != str(number):
+                raise RuntimeError(f"{server.name} is not pinned to core {number}")
+    except BaseException:
+        server.stop()
+        raise
+    return server, rcon
+
+
+@contextmanager
+def one_server() -> Iterator[Rcon]:
+    server, rcon = start(1)
+    try:
         yield rcon
         rcon.close()
     finally:
@@ -178,7 +208,7 @@ def polling(repeats: int) -> None:
                 rates[name].append(ticks / (time.perf_counter() - start))
                 require_working(w, 1)
             build(w, 1)
-            rates["no polling at all"].append(unpolled_rate(w, 1.5))
+            rates["no polling at all"].append(unpolled_rate(w, 0.4))  # short: the coal must last
             require_working(w, 1)
     print(f"{'way of waiting':<26}{'polls':>7}  ticks/s: median (min-max)")
     for name, values in rates.items():
@@ -255,20 +285,30 @@ def memory_mb(servers: list[Server]) -> list[int]:
 
 
 def episodes_per_second(worlds: list[World], run: Run, seconds: float) -> float:
-    """Every world plays episodes in its own thread until the time is up."""
+    """Every world plays episodes in its own thread until the time is up. Only
+    counts when every tick was really played and every episode made plates."""
+    ticks = 3600
     ready = threading.Barrier(len(worlds))
     speeds = [0.0] * len(worlds)
 
     def play(i: int) -> None:
         w = worlds[i]
+        w._lua("run_ticks", ticks=0, speed=1000)  # freeze, or it ticks on until the first reset
+        first_tick = w.tick()
         ready.wait()
         start, n = time.perf_counter(), 0
         while time.perf_counter() - start < seconds:
             w.reset(IRON)
-            chains.drill_furnace_chest(w, 4, 4)
-            run(w, 3600)
+            chest = chains.drill_furnace_chest(w, 4, 4)
+            run(w, ticks)
             n += 1
-        speeds[i] = n / (time.perf_counter() - start)
+        elapsed = time.perf_counter() - start
+        played = w.tick() - first_tick
+        plates = w.at(*chest)["contents"].get("iron-plate", 0)
+        if played == n * ticks and plates > 0:
+            speeds[i] = n / elapsed
+        else:
+            print(f"server {i + 1}: {n} episodes, {played} ticks, {plates} plates in the last one")
 
     threads = [threading.Thread(target=play, args=(i,)) for i in range(len(worlds))]
     for t in threads:
@@ -276,7 +316,7 @@ def episodes_per_second(worlds: list[World], run: Run, seconds: float) -> float:
     for t in threads:
         t.join()
     if not all(speeds):
-        raise RuntimeError("a server failed during the measurement")
+        raise RuntimeError("a server failed or skipped ticks during the measurement")
     return sum(speeds)
 
 
@@ -293,9 +333,9 @@ def parallel(repeats: int, counts: list[int], seconds: float = 3) -> None:
                 if free_mb() - used < MIN_FREE_MB:
                     print(f"stopped at {len(servers)} servers: too little memory left")
                     return
-                i = len(servers) + 1
-                servers.append(Server(f"scale-{i}", 34309 + i, 27209 + i))
-                worlds.append(World(servers[-1].start()))
+                server, rcon = start(len(servers) + 1)
+                servers.append(server)
+                worlds.append(World(rcon))
             results = {run: [episodes_per_second(worlds, run, seconds) for _ in range(repeats)]
                        for run in (paced_run, tight_run)}
             rss = memory_mb(servers)
@@ -312,7 +352,10 @@ def main() -> None:
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--sizes", type=int, nargs="+", help=f"numbers of chains, at most {MAX_CHAINS}")
     parser.add_argument("--servers", type=int, nargs="+", default=[1, 2, 4, 8, 12])
+    parser.add_argument("--pin", action="store_true", help="one processor core per server")
+    parser.add_argument("--speed", type=float, default=1000)
     args = parser.parse_args()
+    options.pin, options.speed = args.pin, args.speed
     if args.what == "basics":
         basics()
     elif args.what == "polling":
