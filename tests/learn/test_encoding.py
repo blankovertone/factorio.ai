@@ -47,6 +47,30 @@ def test_the_encoding_keeps_what_the_script_does_not_use_yet(situations):
                 assert e.get(key) == was.get(key), key
 
 
+def test_exam_products_come_through_as_well(exam_situations):
+    """The encoding is as it was when the networks were trained; the script still
+    gets everything it needs out of it."""
+    product, situations = exam_situations
+    assert len(situations) > 100
+    steps = {"steel-plate": {"steel-plate": 0, "iron-plate": 1, "iron-ore": 2}, "stone-brick": {"stone-brick": 0, "stone": 1}}
+    seen = set()
+    for observation, t in situations:
+        assert observation["assignment"]["product"] == product
+        assert observation["steps"] == steps[product]
+        back = decode(encode(observation))
+        assert script(back) == Action(**t["script"])
+        assert sorted(back["steps"].values()) == sorted(observation["steps"].values())
+        for e in observation["state"]:
+            for item in e["contents"]:
+                role = "holds:" + ("product" if item == product else "input" if item in steps[product] else "fuel")
+                value = _values(observation, e["x"], e["y"])
+                assert value[role] > 0, (e["name"], item)
+                if role == "holds:input":
+                    assert value["steps:least"] <= steps[product][item] / FAR <= value["steps:most"]
+                seen.add(item)
+    assert steps[product].keys() <= seen
+
+
 def test_ground_with_an_unknown_name_is_still_blocked():
     lava = copy.deepcopy(BLANK) | {"ground": ["L" + "." * 31] + ["." * 32] * 31,
                                    "blocked": ["1" + "0" * 31] + ["0" * 32] * 31}
@@ -87,8 +111,9 @@ def test_steel_needs_no_other_input():
 
 def test_the_recipes_come_from_the_game(w):
     recipes = Recipes.read(w)
-    for product, ore in PRODUCTS.items():
+    for product, ore in PRODUCTS.items():  # without steel
         assert recipes.steps(product) == {product: 0} | ({ore: 1} if ore != product else {})
+    assert recipes.steps("stone-brick") == {"stone-brick": 0, "stone": 1}
     assert recipes.steps("steel-plate") == {"steel-plate": 0, "iron-plate": 1, "iron-ore": 2}
     assert recipes.steps("automation-science-pack")["copper-ore"] == 2
     assert {"coal", "wood"} <= set(recipes.fuels) and "iron-ore" not in recipes.fuels

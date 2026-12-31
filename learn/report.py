@@ -93,19 +93,25 @@ class Result:
         if len({tuple(c) for c in played.values()}) != 1:
             raise ValueError("not every player played the same situations")
 
-    def table(self) -> str:
-        """useless: buildings left without a use, on average per success. After a
+    def table(self, total: bool = True) -> str:
+        return self.rows({f: [e for p in self.players for e in self.of[p, f]]
+                          for f in (*self.faults, *(["all"] if total else []))})
+
+    def rows(self, groups: dict[str, list[dict]]) -> str:
+        """One row per group of episodes, one column per player.
+        useless: buildings left without a use, on average per success. After a
         failure everything was useless, so there it says nothing."""
-        lines = [f"{'':<16}" + "".join(f" | {_name(p):^24}" for p in self.players),
-                 f"{'fault':<16}" + f" | {'success':>9}{'reward':>7}{'useless':>8}" * len(self.players)]
-        for fault in (*self.faults, "all"):
+        width = max(16, *map(len, groups))
+        lines = [f"{'':<{width}}" + "".join(f" | {_name(p):^24}" for p in self.players),
+                 f"{'':<{width}}" + f" | {'success':>9}{'reward':>7}{'useless':>8}" * len(self.players)]
+        for group, episodes in groups.items():
             cells = []
             for p in self.players:
-                played = self.of[p, fault]
+                played = [e for e in episodes if e["player"] == p]
                 useless = _mean([e["useless"] for e in played if e["success"]])
                 cells.append(f" | {f'{sum(e['success'] for e in played)}/{len(played)}':>9}"
                              f"{_mean([e['reward'] for e in played]):>7.3f}{useless:>8.2f}")
-            lines.append(f"{fault:<16}" + "".join(cells))
+            lines.append(f"{group:<{width}}" + "".join(cells))
         return "\n".join(lines).replace("nan", "  -")
 
     def verdict(self) -> list[tuple[str, str, float, float, bool]]:
@@ -127,6 +133,8 @@ class Result:
 
 
 def report(episodes: list[dict], trained_on: set[Case]) -> str:
+    if any(e.get("product") for e in episodes):
+        raise ValueError("these episodes are from the exam; see learn.exam")
     result = Result(episodes)
     lines = [result.table(), ""]
     for name, what, value, limit, met in result.verdict():

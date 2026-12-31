@@ -46,6 +46,7 @@ class Job:
     fault: str | None = None
     test: bool = True  # False: only collect, skip the minutes after "done"
     keep: bool = False  # give the observations back too
+    product: str | None = None  # None: the seed picks one of those that are trained on
     disturb: int = 0  # random actions before the player gets its turn, the same for every player
 
 
@@ -97,7 +98,7 @@ class Players:
 
 
 def play(env: Repair, player: Player, job: Job) -> Played:
-    observation = env.reset(job.seed, job.fault, job.step)
+    observation = env.reset(job.seed, job.fault, job.step, job.product)
     played = Played(job, env.situation.fault)
     finished, near = False, make("near", job.seed)
     while not finished:

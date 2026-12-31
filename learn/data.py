@@ -45,6 +45,8 @@ def write(path: Path, episodes: Iterable[Played]) -> int:
     lines = 0
     with gzip.open(unfinished, "wt", encoding="utf-8", compresslevel=3) as f:
         for e in episodes:
+            if e.job.product:  # steel and bricks are an exam (Koen)
+                raise ValueError(f"{e.job.product} was asked for: that is never trained on")
             for observation, t in zip(e.observations, e.trace, strict=True):
                 # What a network did: where the script disagrees there is most to learn.
                 did = t["did"] if is_model(e.job.player) and not t["disturbed"] else None

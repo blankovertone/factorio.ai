@@ -3,6 +3,8 @@ player and the script.
 
     python -m learn.evaluate --step 1 --seeds 100 --players random script runs/step1/seed0/best.pt
 
+    python -m learn.evaluate --product steel-plate --players random near script <models> --out runs/l1/steel.jsonl
+
 Every player gets the same situations. Episodes are written to --out, one line
 each, with every action and what the script would have done.
 """
@@ -29,11 +31,12 @@ def faults_of(step: int, without: Iterable[str] = ()) -> list[str]:
 
 
 def evaluate(playing: Lanes, players: list[str], step: int, which: range, count: int,
-             faults: list[str], disturb: int = 0, first: int = 0) -> list[Played]:
+             faults: list[str], disturb: int = 0, first: int = 0,
+             product: str | None = None) -> list[Played]:
     """`count` seeds per fault, and different ones for every fault. After random
     actions "no fault" cannot succeed any more, so there it is played as it is."""
     chosen = seeds.take(which, first, count * len(faults))
-    jobs = [Job(p, seed, step, fault, disturb=0 if fault == "no_fault" else disturb)
+    jobs = [Job(p, seed, step, fault, product=product, disturb=0 if fault == "no_fault" else disturb)
             for fault, seed in zip(cycle(faults), chosen) for p in players]
     return sorted(playing.play(jobs, say), key=lambda e: (e.job.player, e.fault, e.job.seed))
 
@@ -88,7 +91,7 @@ def write(path: Path, episodes: list[Played]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         for e in episodes:
-            f.write(json.dumps({"player": e.job.player, "fault": e.fault, "seed": e.job.seed, "step": e.job.step,
+            f.write(json.dumps({"player": e.job.player, "fault": e.fault, "product": e.job.product, "seed": e.job.seed, "step": e.job.step,
                                 "success": e.success, "reward": e.reward, "actions": e.actions,
                                 "useless": e.useless, "trace": e.trace}) + "\n")
 
@@ -109,6 +112,8 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, default=100, help="per fault")
     parser.add_argument("--on", choices=["validation", "test"], default="validation",
                         help="test only for a final result")
+    parser.add_argument("--product", choices=seeds.EXAM,
+                        help="the exam: a product nobody trained on, on all of its own seeds; use it once")
     parser.add_argument("--first", type=int, default=0, help="skip this many seeds, used by an earlier result")
     parser.add_argument("--without", nargs="*", choices=NAMES, default=[])
     parser.add_argument("--disturb", type=int, default=0,
@@ -116,10 +121,16 @@ def main() -> None:
     parser.add_argument("--servers", type=int, default=8)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    which = seeds.TEST if args.on == "test" else seeds.VALIDATION
+    faults = faults_of(args.step, args.without)
+    which, count = seeds.TEST if args.on == "test" else seeds.VALIDATION, args.seeds
+    if args.product:
+        if args.first or args.without or args.step != 2:
+            parser.error("the exam is always the whole of step 2")
+        which = seeds.EXAM[args.product]
+        count = len(which) // len(faults)
     with lanes(args.servers) as playing:
-        episodes = evaluate(playing, args.players, args.step, which, args.seeds, faults_of(args.step, args.without),
-                            args.disturb, args.first)
+        episodes = evaluate(playing, args.players, args.step, which, count, faults, args.disturb, args.first,
+                            args.product)
     show(episodes, args.players)
     if args.out:
         write(args.out, episodes)

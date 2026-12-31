@@ -9,6 +9,11 @@ VALIDATION = range(3_000_000, 3_100_000)  # to choose the best model
 # 2026-12-31; a next result starts behind them.
 TEST = range(4_000_000, 4_100_000)
 
+# Products no network was trained on. Fixed on 2026-12-31, before any network saw
+# one: 200 seeds for each of the 16 cases of step 2. Played once, by networks that
+# were chosen already; the result is never used to choose or change one.
+EXAM = {"steel-plate": range(5_000_000, 5_003_200), "stone-brick": range(5_100_000, 5_103_200)}
+
 
 def take(which: range, first: int, count: int) -> range:
     chosen = which[first:first + count]
