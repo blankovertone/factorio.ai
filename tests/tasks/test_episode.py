@@ -30,7 +30,7 @@ def test_observation_does_not_name_the_fault(env):
     for fault in NAMES:
         observation = env.reset(5, fault)
         assert set(observation) == {"assignment", "ground", "blocked", "ores", "state", "ground_items",
-                                    "failed", "actions_left", "prices"}
+                                    "failed", "failed_at", "actions_left", "prices", "at_start"}
         assert not [n for n in NAMES if n in json.dumps(observation)]
         observation, _, _, info = env.step(Action("remove", 0, 0))
         assert info == {"fault": fault}
@@ -53,11 +53,14 @@ def test_observation_does_not_name_the_fault(env):
 ])
 def test_failed_action_costs_a_step_and_says_why(env, action, reason):
     before = env.start(situation("iron-ore", chains.layout(4)))
+    assert before["failed"] is None and before["failed_at"] is None
     after, reward, finished, _ = env.step(action)
+    assert after["failed_at"] == [action.x, action.y]
     assert (after["failed"], reward, finished) == (reason, -ACTION_COST, False)
     assert after["actions_left"] == before["actions_left"] - 1 == MAX_ACTIONS - 1
     assert after["state"] == before["state"]
-    assert env.step(Action("remove", 10, 10))[0]["failed"] is None
+    after, *_ = env.step(Action("remove", 10, 10))
+    assert after["failed"] is None and after["failed_at"] is None
 
 
 def test_reward_only_comes_at_the_end(env):

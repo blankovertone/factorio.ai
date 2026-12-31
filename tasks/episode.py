@@ -15,9 +15,14 @@ from tasks.flow import Flow, Look, is_full
 
 # The reward: 1 for a success, minus these. Whatever a player does, a success is
 # worth more than no success: 20 times the dearest useless building (a drill)
-# costs 0.88. See test_any_success_beats_any_failure.
-ACTION_COST = 0.01
-# Per ore, stone or wood in what is built; taking it away gives that back.
+# costs 0.72. See test_any_success_beats_any_failure.
+# Two underground ends must cost more than the six belts they can replace, or
+# they would be the best way over open ground too: 2 x (0.002 + 0.00875) against
+# 6 x (0.002 + 0.0015). That holds below 0.0021.
+ACTION_COST = 0.002
+# Per ore, stone or wood in what the player adds to the factory. Taking that away
+# again gives it back. What stood there at the start costs nothing to turn or put
+# back, and brings nothing in: tearing down never pays.
 MATERIAL_COST = 0.001
 # For each building that took no part in the delivery. More than removing it.
 WASTE_COST = 0.02
@@ -68,9 +73,8 @@ class Repair:
         stage(self.w, situation)
         self.actions, self.changed, self.finished = 0, False, False
         self.spent = 0.0  # on material, minus what came back
-        observation = self._observe()
-        self.built_at_start = len(self.state)
-        return observation
+        self.at_start = {(e["name"], e["x"], e["y"]) for e in self.w.state()}
+        return self._observe()
 
     def step(self, action: Action) -> tuple[dict, float, bool, dict]:
         if self.finished:
@@ -89,21 +93,15 @@ class Repair:
         if action.kind == "done" or self.actions == MAX_ACTIONS:
             self.finished = True
             info |= self._test() | {"actions": self.actions, "changed": self.changed, "material": self.spent}
-            reward += self._final_reward(info)
-        return self._observe(failed), reward, self.finished, info
-
-    def _final_reward(self, info: dict) -> float:
-        reward = info["success"] - WASTE_COST * info["waste"]
-        # Without a success nothing is given back for the factory itself, or
-        # tearing it down would be better than leaving it.
-        return reward if info["success"] else reward + min(0.0, self.spent)
+            reward += info["success"] - WASTE_COST * info["waste"]
+        return self._observe(failed, action), reward, self.finished, info
 
     def _price(self, a: Action) -> float:
         """What it costs in material if this action succeeds."""
         if a.kind == "place":
-            return self.prices.get(a.name, 0.0)
-        target = entity_at(self.state, a.x, a.y) if a.kind == "remove" else None
-        return -self.prices[target["name"]] if target else 0.0
+            return 0.0 if (a.name, a.x, a.y) in self.at_start else self.prices.get(a.name, 0.0)
+        e = entity_at(self.state, a.x, a.y) if a.kind == "remove" else None
+        return -self.prices[e["name"]] if e and (e["name"], e["x"], e["y"]) not in self.at_start else 0.0
 
     def _do(self, a: Action) -> Result:
         if a.kind == "place":
@@ -124,7 +122,7 @@ class Repair:
             return self.w.insert(a.x, a.y, "coal", FILL)
         return Result(False, "unknown action")
 
-    def _observe(self, failed: str | None = None) -> dict:
+    def _observe(self, failed: str | None = None, action: Action | None = None) -> dict:
         """Everything a player could see. The name of the fault is not in here."""
         s = self.situation
         tiles = self.w.tiles()
@@ -136,9 +134,13 @@ class Repair:
             "ores": self.w.ores(),
             "state": self.state,
             "ground_items": self.w.ground_items(),
-            "failed": failed,
+            "failed": failed,  # why the last action did not work, and where
+            "failed_at": [action.x, action.y] if failed else None,
             "actions_left": MAX_ACTIONS - self.actions,
-            "prices": dict(self.prices),  # reward it costs to place one, and what removing it gives back
+            # The reward it costs to add one, and what removing that one gives back.
+            "prices": dict(self.prices),
+            # What stood here at the start: free to turn or put back.
+            "at_start": [list(e) for e in sorted(self.at_start)],
         }
 
     def _test(self) -> dict:
@@ -168,7 +170,7 @@ class Repair:
         useless = [(entity_at(after.state, *t)["name"], *t) for t in flow.useless(is_full(start, product))]
         # Without a success everything was for nothing. Also what is no longer
         # there: tearing down the factory does not make a failure any better.
-        waste = len(useless) if success else max(self.built_at_start, len(after.state))
+        waste = len(useless) if success else max(len(self.at_start), len(after.state))
         return {"success": success, "gained": gained, "useless": useless, "waste": waste}
 
 

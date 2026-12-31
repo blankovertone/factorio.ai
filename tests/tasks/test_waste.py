@@ -8,6 +8,7 @@ from game.world import EAST, NORTH, SOUTH
 from tasks import teacher
 from tasks.episode import ACTION_COST, BUILDINGS, MATERIAL_COST, MAX_ACTIONS, WASTE_COST, Action
 from tasks.faults import Changes
+from tasks.parts import UNDERGROUND_REACH
 
 GAP = Changes(remove=((8, 10),))
 REPAIR = Action("place", 8, 10, "transport-belt", EAST)
@@ -29,6 +30,24 @@ def test_placing_costs_material_and_removing_gives_it_back(env, name):
     assert env.step(Action("place", x, y, name))[1] == pytest.approx(-ACTION_COST - env.prices[name])
     assert env.step(Action("place", x, y, name))[1] == -ACTION_COST  # occupied: nothing was used
     assert env.step(Action("remove", x, y))[1] == pytest.approx(-ACTION_COST + env.prices[name])
+
+
+def test_turning_and_putting_back_costs_no_material(env):
+    """And taking away what was there already brings nothing in."""
+    env.start(situation("iron-ore", chains.layout(4)))
+    for action in (Action("remove", 4, 10), Action("place", 4, 10, "burner-mining-drill", SOUTH),
+                   Action("remove", 7, 10), Action("place", 7, 10, "transport-belt", EAST)):
+        assert env.step(action)[1] == -ACTION_COST
+    env.step(Action("remove", 4, 10))
+    # The same thing one tile further, or something else in its place, is an addition.
+    for name, x, y in (("burner-mining-drill", 4, 11), ("wooden-chest", 4, 10)):
+        assert env.step(Action("place", x, y, name))[1] == pytest.approx(-ACTION_COST - env.prices[name])
+
+
+def test_belts_beat_an_underground_pair_on_open_ground(env):
+    """Up to the longest stretch that a pair can span, ends included."""
+    belt, end = (ACTION_COST + env.prices[n] for n in ("transport-belt", "underground-belt"))
+    assert (UNDERGROUND_REACH + 1) * belt < 2 * end
 
 
 @pytest.mark.parametrize("name", BUILDINGS)
