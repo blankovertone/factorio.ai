@@ -342,6 +342,8 @@ De ontwerpen zijn zelf getekend, niet opgezocht. **Niet getest:** rode en blauwe
   hetzelfde. Hij stond wel uit op onze servers, wat in een echt spel niet kan
 - **Niet verklaard:** een handgebouwde opstelling van Koen mengde eerst half om half en
   daarna niet meer; nabouwen met één lane gaf dat mengen niet
+- **Bekend, en volgens de makers geen bug:** al gemeld in 0.12, 0.18 en 1.1.80, telkens
+  afgesloten als "not a bug" (https://forums.factorio.com/viewtopic.php?p=585390)
 - **Een balancer verdeelt hoeveelheid, geen soorten**
 - **Vier volle belts bewijzen niets** over een 4 naar 4: er valt niets te verdelen.
   Toon en beoordeel balancers met ongelijke aanvoer
