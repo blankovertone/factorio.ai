@@ -62,6 +62,10 @@ class World:
     Connecting freezes time. With `as_is` everything stays as it is, time
     included: for looking at a server where somebody is watching."""
 
+    # game.speed during run(): at most 60 x this many ticks per second. A server
+    # on a core of its own can go faster: training sets World.speed = 10_000.
+    speed: float = 1000
+
     def __init__(self, rcon: Rcon, x0: int = 8, y0: int = -16, width: int = 32, height: int = 32,
                  surface: str = "nauvis", as_is: bool = False):
         self.rcon = rcon
@@ -201,15 +205,24 @@ class World:
                 return e
         return None
 
-    def run(self, ticks: int, speed: float = 1000) -> None:
+    def run(self, ticks: int, speed: float | None = None) -> None:
         """Lets exactly `ticks` ticks pass; after that time is frozen again."""
         if ticks <= 0:
             return
+        speed = speed or self.speed
         self._lua("run_ticks", ticks=ticks, speed=speed)
         deadline = time.monotonic() + 30 + ticks / 60
-        while self._lua("ticks_left")["left"] > 0:
+        left = ticks
+        while left > 0:
             if time.monotonic() > deadline:
                 raise GameError(f"{ticks} ticks take too long")
+            # Every question slows the server down (F63), so do not ask while it
+            # cannot be done yet. A sleep under a millisecond takes longer than
+            # asked and would make short runs slower.
+            soonest = left / (60 * speed)
+            if soonest > 0.001:
+                time.sleep(soonest)
+            left = self._lua("ticks_left")["left"]
 
     def tick(self) -> int:
         return self._lua("ticks_left")["tick"]

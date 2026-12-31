@@ -1,6 +1,9 @@
 import subprocess
+import time
 
 import pytest
+
+from game import watch
 
 from game.server import Server, ServerError
 from game.world import GameError, Ore, World
@@ -12,6 +15,24 @@ def test_run_lets_exactly_enough_ticks_pass(w):
     after = w.tick()
     assert after - before == 500
     assert w.tick() == after  # after that time is frozen
+
+
+@pytest.mark.parametrize("ticks", [1, 7, 60, 3600, 36_000])
+def test_waiting_changes_nothing_about_the_ticks_and_rarely_asks(w, monkeypatch, ticks):
+    """Every question slows the server down (F63)."""
+    asked, slept, sleep = [], [], time.sleep
+    command = w.rcon.command
+    monkeypatch.setattr(w.rcon, "command", lambda text: asked.append(text) or command(text))
+    monkeypatch.setattr(time, "sleep", lambda s: slept.append(s) or sleep(s))
+    before = w.tick()
+    asked.clear()
+    w.run(ticks)
+    questions = len(asked) - 1  # the first one starts the run
+    assert w.tick() - before == ticks
+    if ticks <= 60:
+        assert slept == []  # sleeping costs more than such a short run
+    else:
+        assert slept and questions < 60
 
 
 def test_lua_error_is_reported(w):
@@ -62,6 +83,31 @@ def test_stale_pid_file_never_stops_another_server(w, server):
         assert ubuntu(f"ls {folder}") == ""
     finally:
         ubuntu(f"rm -r {folder}")
+
+
+def cores(server):
+    # The threads too, not only the process.
+    out = ubuntu(f"taskset -acp $(cat $HOME/factorio-ai/{server.name}/pid)")
+    return {line.split(": ")[1] for line in out.splitlines()}
+
+
+def test_server_stays_on_its_core(restart_server):
+    restart_server.core = 3
+    restart_server.start().close()
+    assert cores(restart_server) == {"3"}
+
+
+def test_no_core_means_all_cores(restart_server):
+    restart_server.core = None
+    restart_server.start().close()
+    assert cores(restart_server) == {f"0-{int(ubuntu('nproc')) - 1}"}
+    assert watch.SERVER.core is None  # Koen's server is never pinned
+
+
+def test_core_that_does_not_exist(restart_server):
+    restart_server.core = 999
+    with pytest.raises(ServerError, match="affinity"):
+        restart_server.start()
 
 
 def test_every_start_has_a_new_password_and_a_clean_world(restart_server):

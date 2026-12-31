@@ -21,16 +21,20 @@ def _wsl_path(path: Path) -> str:
 
 
 class Server:
-    """One server. `name` sets its directory in Ubuntu: ~/factorio-ai/<name>."""
+    """One server. `name` sets its directory in Ubuntu: ~/factorio-ai/<name>.
 
-    def __init__(self, name: str, game_port: int, rcon_port: int):
-        self.name, self.game_port, self.rcon_port = name, game_port, rcon_port
+    With `core` it only uses that processor core. For training: Factorio's
+    threads wait for each other every tick, and with a small factory waking up
+    another core costs far more than the work itself (F63)."""
+
+    def __init__(self, name: str, game_port: int, rcon_port: int, core: int | None = None):
+        self.name, self.game_port, self.rcon_port, self.core = name, game_port, rcon_port, core
 
     def start(self) -> Rcon:
         # A new password on every start, so there is never one in the code.
         password = secrets.token_hex(16)
         self._script("start", str(self.game_port), str(self.rcon_port), password,
-                     _wsl_path(HERE / "config"))
+                     _wsl_path(HERE / "config"), "" if self.core is None else str(self.core))
         deadline = time.monotonic() + 30
         while True:
             try:

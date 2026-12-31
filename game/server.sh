@@ -1,6 +1,6 @@
 #!/bin/bash
 # Manages Factorio servers in Ubuntu. Called by game/server.py.
-#   server.sh start  <name> <game port> <rcon port> <password> <config dir>
+#   server.sh start  <name> <game port> <rcon port> <password> <config dir> [core]
 #   server.sh status|stop|log|password <name>
 # Every server has its own directory, so several can run side by side.
 set -eu
@@ -35,7 +35,7 @@ case "$action" in
     # Readable by this user only, so a later command can connect.
     (umask 077; echo "$5" > "$dir/password")
     cd "$dir"
-    setsid nohup "$factorio/bin/x64/factorio" --config "$dir/config.ini" --start-server "$dir/saves/current.zip" \
+    setsid nohup ${7:+taskset -c "$7"} "$factorio/bin/x64/factorio" --config "$dir/config.ini" --start-server "$dir/saves/current.zip" \
       --server-settings "$6/server-settings.json" --bind "127.0.0.1:$3" \
       --rcon-bind "127.0.0.1:$4" --rcon-password "$5" > "$dir/server.log" 2>&1 < /dev/null &
     echo $! > "$dir/pid"

@@ -53,34 +53,22 @@ Run = Callable[[World, int], object]
 
 # --- letting time pass -------------------------------------------------------
 
-def tight_run(w: World, ticks: int) -> None:
-    """World.run as it is: asks again as soon as the answer is in."""
+def world_run(w: World, ticks: int) -> None:
     w.run(ticks, options.speed)
 
 
-def paced_wait(left: int, speed: float) -> float:
-    """Seconds until the server can be done at the very earliest. Speed 1 is 60
-    ticks per second, so waiting this long never overshoots."""
-    return max(0.001, left / (60 * speed))
-
-
-def paced_run(w: World, ticks: int) -> int:
-    """Proposal for World.run: sleep while the server cannot be done anyway.
-    Returns the number of polls."""
-    return _run_until_done(w, ticks, lambda left: paced_wait(left, options.speed))
+def tight_run(w: World, ticks: int) -> int:
+    """World.run before 2026-12-31, to compare with: asks again as soon as the
+    answer is in. Returns the number of polls."""
+    return fixed_run(w, ticks, gap=0)
 
 
 def fixed_run(w: World, ticks: int, gap: float) -> int:
-    return _run_until_done(w, ticks, lambda left: gap)
-
-
-def _run_until_done(w: World, ticks: int, wait: Callable[[int], float]) -> int:
     w._lua("run_ticks", ticks=ticks, speed=options.speed)
     left, polls = ticks, 0
     while left > 0:
-        pause = wait(left)
-        if pause:
-            time.sleep(pause)
+        if gap:
+            time.sleep(gap)
         left = w._lua("ticks_left")["left"]
         polls += 1
     return polls
@@ -138,17 +126,9 @@ def spread(values: list[float], digits: int = 0) -> str:
 
 
 def start(number: int) -> tuple[Server, Rcon]:
-    server = Server(f"scale-{number}", 34309 + number, 27209 + number)
+    server = Server(f"scale-{number}", 34309 + number, 27209 + number, number if options.pin else None)
     try:
         rcon = server.start()
-        if options.pin:
-            # Factorio's threads wait for each other every tick; on one core that
-            # costs far less than waking up another core. A thread may end while
-            # taskset walks the list, so its exit code says nothing.
-            pid = f"$(cat ~/factorio-ai/{server.name}/pid)"
-            _ubuntu(f"taskset -acp {number} {pid} > /dev/null 2>&1 || true")
-            if _ubuntu(f"taskset -cp {pid}").split()[-1] != str(number):
-                raise RuntimeError(f"{server.name} is not pinned to core {number}")
     except BaseException:
         server.stop()
         raise
@@ -189,17 +169,17 @@ def basics() -> None:
 def polling(repeats: int) -> None:
     """One chain, 36000 ticks. Only the way of waiting differs."""
     ticks = 36_000
-    ways: dict[str, Callable[[World, int], int]] = {
-        "no pause (as World.run)": partial(fixed_run, gap=0),
+    ways: dict[str, Run] = {
+        "no pause (old World.run)": tight_run,
         "pause 1 ms": partial(fixed_run, gap=0.001),
         "pause 5 ms": partial(fixed_run, gap=0.005),
         "pause 20 ms": partial(fixed_run, gap=0.020),
-        "paced (proposal)": paced_run,
+        "World.run": world_run,
     }
     with one_server() as rcon:
         w = big_world(rcon)
         rates: dict[str, list[float]] = {name: [] for name in [*ways, "no polling at all"]}
-        polls: dict[str, int] = {}
+        polls: dict[str, object] = {}
         for _ in range(repeats):
             for name, way in ways.items():
                 build(w, 1)
@@ -212,13 +192,13 @@ def polling(repeats: int) -> None:
             require_working(w, 1)
     print(f"{'way of waiting':<26}{'polls':>7}  ticks/s: median (min-max)")
     for name, values in rates.items():
-        print(f"{name:<26}{polls.get(name, 0):>7}  {spread(values)}")
+        print(f"{name:<26}{polls.get(name) or '-':>7}  {spread(values)}")
 
 
 def size(repeats: int, sizes: list[int]) -> None:
     ticks = 18_000
     rates: dict[tuple[int, str], list[float]] = {}
-    ways: dict[str, Run] = {"paced": paced_run, "World.run": tight_run}
+    ways: dict[str, Run] = {"World.run": world_run, "no pause": tight_run}
     with one_server() as rcon:
         w = big_world(rcon)
         for _ in range(repeats):
@@ -228,17 +208,17 @@ def size(repeats: int, sizes: list[int]) -> None:
                     elapsed = timed(lambda: way(w, ticks))
                     rates.setdefault((n, name), []).append(ticks / elapsed)
                     require_working(w, n)
-    print(f"{'chains':>6}{'machines':>10}  {'paced: ticks/s':<26}{'us/tick':>8}  {'World.run: ticks/s':<26}")
+    print(f"{'chains':>6}{'machines':>10}  {'World.run: ticks/s':<26}{'us/tick':>8}  {'no pause: ticks/s':<26}")
     for n in sizes:
-        paced = rates[n, "paced"]
-        print(f"{n:>6}{4 * n:>10}  {spread(paced):<26}{1e6 / statistics.median(paced):>8.0f}  "
-              f"{spread(rates[n, 'World.run']):<26}")
+        ours = rates[n, "World.run"]
+        print(f"{n:>6}{4 * n:>10}  {spread(ours):<26}{1e6 / statistics.median(ours):>8.0f}  "
+              f"{spread(rates[n, 'no pause']):<26}")
 
 
 def observe(repeats: int, sizes: list[int]) -> None:
     ticks = 18_000
     intervals = [ticks, 3600, 300, 60]
-    ways: dict[str, Run] = {"paced": paced_run, "World.run": tight_run}
+    ways: dict[str, Run] = {"World.run": world_run, "no pause": tight_run}
     assert WARM_UP + ticks < COAL_LASTS
     with one_server() as rcon:
         w = big_world(rcon)
@@ -262,10 +242,10 @@ def observe(repeats: int, sizes: list[int]) -> None:
                         elapsed = timed(play)
                         rates.setdefault((interval, name), []).append(ticks / elapsed)
                         require_working(w, n)
-            print(f"{'state() every':<16}{'paced: ticks/s':<26}{'World.run: ticks/s':<26}")
+            print(f"{'state() every':<16}{'World.run: ticks/s':<26}{'no pause: ticks/s':<26}")
             for interval in intervals:
                 label = f"{interval} ticks" if interval < ticks else "never"
-                print(f"{label:<16}{spread(rates[interval, 'paced']):<26}{spread(rates[interval, 'World.run']):<26}")
+                print(f"{label:<16}{spread(rates[interval, 'World.run']):<26}{spread(rates[interval, 'no pause']):<26}")
 
 
 def _ubuntu(command: str) -> str:
@@ -325,7 +305,7 @@ def parallel(repeats: int, counts: list[int], seconds: float = 3) -> None:
     worlds: list[World] = []
     before = free_mb()
     print(f"free memory before: {before} MB")
-    print(f"{'servers':>7}  {'paced: episodes/s':<22}{'World.run: episodes/s':<24}{'MB per server':<16}{'free MB':>8}")
+    print(f"{'servers':>7}  {'World.run: episodes/s':<24}{'no pause: episodes/s':<22}{'MB per server':<16}{'free MB':>8}")
     try:
         for count in counts:
             while len(servers) < count:
@@ -337,9 +317,9 @@ def parallel(repeats: int, counts: list[int], seconds: float = 3) -> None:
                 servers.append(server)
                 worlds.append(World(rcon))
             results = {run: [episodes_per_second(worlds, run, seconds) for _ in range(repeats)]
-                       for run in (paced_run, tight_run)}
+                       for run in (world_run, tight_run)}
             rss = memory_mb(servers)
-            print(f"{count:>7}  {spread(results[paced_run], 1):<22}{spread(results[tight_run], 1):<24}"
+            print(f"{count:>7}  {spread(results[world_run], 1):<24}{spread(results[tight_run], 1):<22}"
                   f"{f'{min(rss)}-{max(rss)}':<16}{free_mb():>8}", flush=True)
     finally:
         for server in servers:
