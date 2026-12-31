@@ -6,3 +6,5 @@
 - Eerst het script, dan het netwerk
 - Documenten: hoogstens 2 pagina's
 - Meet eerst, bouw daarna
+- Geef de GPU ademruimte: training mag niet aanhoudend op 80% of meer draaien.
+  Mik op gemiddeld 60% (Koen, 2026-12-31)
