@@ -71,6 +71,20 @@ en hebben we een bovengrens.
 **Klaar als:** het netwerk op nieuwe kaarten dicht bij het script komt en 4.5
 haalt. De grens leggen we vast in 4.1, vóór het trainen.
 
+## Stap 4B — Tweede leertaak: "bouw de beste opzet" (Koen, 2026-12-31)
+
+Eerst juist bouwen (stap 4), dan optimaal: de juiste verhouding van drills,
+belts, inserters en furnaces volgens hun snelheid.
+
+- [ ] 4B.1 Specs uit het spel zelf lezen (snelheid van drill, belt, inserter,
+      furnace), en nameten of de theorie klopt
+- [ ] 4B.2 Taak uitschrijven — **Koen keurt goed**
+- [ ] 4B.3 Rekenscript als plafond, willekeurig als vloer
+- [ ] 4B.4 Netwerk: script nadoen, dan verbeteren met RL, 3 seeds
+
+**Klaar als:** het netwerk ook met machines of aantallen die het nooit zag dicht
+bij de berekende bovengrens komt.
+
 ## Stap 5 — Telkens zwaarder
 
 Volgorde is een voorstel. Elke regel: eerst script, dan netwerk.
