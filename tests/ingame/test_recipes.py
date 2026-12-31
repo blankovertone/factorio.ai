@@ -1,5 +1,7 @@
 """What everything is made of and what burns, as the game says it."""
 
+from game.world import World
+
 
 def test_recipes(w):
     made_from, _ = w.recipes()
@@ -18,3 +20,17 @@ def test_fuels_are_what_a_burner_machine_takes(w):
         w.place("stone-furnace", x, 4)
         w.insert(x, 4, item, 1)
         assert (item in w.at(x, 4)["fuel"]) == (item in fuels), item
+
+
+def test_every_world_can_make_steel_and_nothing_else_is_researched(w, lua):
+    def researched():
+        return lua(w, "for name, t in pairs(game.forces.player.technologies) do if t.researched then rcon.print(name) end end")
+    assert researched() == "steel-processing"
+    # Looking along with as_is changes nothing, a normal connection researches it.
+    try:
+        lua(w, "game.forces.player.technologies['steel-processing'].researched = false")
+        World(w.rcon, as_is=True)
+        assert researched() == ""
+    finally:
+        World(w.rcon)
+    assert researched() == "steel-processing"

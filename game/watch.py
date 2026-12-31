@@ -32,10 +32,12 @@ CHAINS = [
     *((f"drill -> {belt} -> furnace -> chest: {metal} plates", f"{metal}-ore", f"{metal}-plate",
        chains.layout(belt=4, corner=belt != "belt", furnace=True))
       for belt in ("belt", "corner belt") for metal in ("iron", "copper")),
+    ("drill -> furnace -> furnace -> chest: steel", "iron-ore", "steel-plate", chains.layout(furnace=2)),
+    ("drill -> belt -> furnace -> furnace -> chest: steel", "iron-ore", "steel-plate", chains.layout(belt=4, furnace=2)),
 ]
 COLUMNS = 2
 ROWS = -(-len(CHAINS) // COLUMNS)
-# Room for the biggest chain (11 wide, or 7 high), its label and a path.
+# Room for the biggest chain (14 wide, or 7 high), its label and a path.
 CELL_W, CELL_H = 28, 11
 
 

@@ -31,6 +31,17 @@ def test_chain_on_a_real_map(w, number, product, belt, corner):
     assert under >= 2 * 312
 
 
+@pytest.mark.parametrize("number", range(1, 11))
+def test_steel_on_a_real_map(w, number):
+    m = World.map(w.rcon, number)
+    chest = chains.build_on_map(m, "steel-plate", belt=4)
+    m.run(5 * 3600)
+    contents = m.at(*chest)["contents"]
+    m.clear()
+    assert set(contents) == {"steel-plate"}
+    assert 11 <= contents["steel-plate"] <= 15
+
+
 @pytest.mark.parametrize("resource", ["copper-ore", "coal", "stone"])
 def test_same_number_is_the_same_map_for_every_resource(w, resource):
     iron, other = World.map(w.rcon, 4), World.map(w.rcon, 4, resource=resource)
