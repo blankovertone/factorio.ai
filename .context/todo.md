@@ -97,6 +97,10 @@ eindresultaat. Anders gaat de AI volle belts maken in plaats van science.
 - [ ] 4B.1 Specs, recepten en bouwkost uit het spel zelf lezen, en nameten of de
       theorie klopt
 - [ ] 4B.2 Rekenscript: "ik wil X per seconde, hoeveel heb ik van alles nodig?"
+- [ ] 4B.2b Script met een gedeelde belt (Koen): meerdere drills langs één belt
+      naar een rij furnaces, eerst 5 drills op 4 furnaces. Drills aan beide
+      kanten, zodat beide lanes gevuld zijn. De lengte van de belt volgt uit het
+      aantal machines. Meten: bezetting per furnace en vulling per lane
 - [ ] 4B.3 Taak uitschrijven, eerst voor platen — **Koen keurt goed**
 - [ ] 4B.4 Script als plafond, willekeurig als vloer
 - [ ] 4B.5 Netwerk: script nadoen, dan verbeteren met RL, 3 seeds
