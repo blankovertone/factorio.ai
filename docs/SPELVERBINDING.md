@@ -72,8 +72,8 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
   grondstof iets kost, **`belt_specs()`** snelheid en reikwijdte van een belt, **`recipes()`** wat waarvoor nodig is en wat brandt, en **`run_and_count()`** telt wat inserters ergens uithalen
 - **`empty_chest`** maakt een chest leeg zonder ze af te breken
 - **Elke start begint met een schone wereld**
-- **Staal is overal al onderzocht.** Zonder `steel-processing` weigert een furnace
-  zelfs de iron plates. Elke gewone verbinding zet het aan, `as_is` niet
+- **Staal en splitters (`logistics`) zijn overal al onderzocht.** Zonder `steel-processing` weigert een furnace
+  zelfs de iron plates. Elke gewone verbinding zet ze aan, `as_is` niet
 - **Servers** hebben elk een eigen map in `~/factorio-ai/<name>`, een eigen
   poort en elke start een nieuw wachtwoord. Ze luisteren alleen op deze pc
 - **WSL sluit Ubuntu af als er geen venster mee verbonden is.** Daarom houdt elke

@@ -22,15 +22,19 @@ def test_fuels_are_what_a_burner_machine_takes(w):
         assert (item in w.at(x, 4)["fuel"]) == (item in fuels), item
 
 
-def test_every_world_can_make_steel_and_nothing_else_is_researched(w, lua):
+def test_every_world_can_make_steel_and_splitters_and_nothing_else_is_researched(w, lua):
     def researched():
-        return lua(w, "for name, t in pairs(game.forces.player.technologies) do if t.researched then rcon.print(name) end end")
-    assert researched() == "steel-processing"
+        return set(lua(w, "for name, t in pairs(game.forces.player.technologies) do if t.researched then rcon.print(name) end end").split())
+    both = {"steel-processing", "logistics"}
+    assert researched() == both
+    for recipe in ("steel-plate", "splitter", "underground-belt"):
+        assert lua(w, f"rcon.print(tostring(game.forces.player.recipes['{recipe}'].enabled))") == "true", recipe
     # Looking along with as_is changes nothing, a normal connection researches it.
     try:
-        lua(w, "game.forces.player.technologies['steel-processing'].researched = false")
+        for name in both:
+            lua(w, f"game.forces.player.technologies['{name}'].researched = false")
         World(w.rcon, as_is=True)
-        assert researched() == ""
+        assert researched() == set()
     finally:
         World(w.rcon)
-    assert researched() == "steel-processing"
+    assert researched() == both

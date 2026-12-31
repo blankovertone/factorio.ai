@@ -21,7 +21,7 @@ def scores(r):
 @pytest.mark.parametrize("name", [n for n in DESIGNS if n not in ("plain belt", "3 to 1 simple")])
 def test_all_belts_open_share_evenly(field, name):
     design = DESIGNS[name]
-    r = measure(field, design, ["full"] * len(design.inputs), lanes=False)
+    r = measure(field, design, ["full"] * len(design.inputs), warm_up=balancers.settling(name), lanes=False)
     assert min(scores(r)) > 0.98
 
 
@@ -41,6 +41,41 @@ def test_all_belts_open_share_evenly(field, name):
 def test_blocked_and_empty_belts(field, name, supplies, kinds, expected):
     r = measure(field, DESIGNS[name], supplies.split(), kinds.split(), lanes=False)
     assert scores(r) == pytest.approx(expected, abs=0.02)
+
+
+# One output shut, one input empty, and both; every_case() has the rest.
+@pytest.mark.parametrize("name", balancers.EVEN)
+def test_even_designs_stay_even_with_belts_shut_or_empty(field, name):
+    design = DESIGNS[name]
+    n, m = len(design.inputs), len(design.outputs)
+    one_empty, one_shut = ["empty"] + ["full"] * (n - 1), ["open"] * (m - 1) + ["blocked"]
+    cases = [(["full"] * n, one_shut)] if m > 1 else []
+    cases += [(one_empty, ["open"] * m)] if n > 1 else []
+    cases += [(one_empty, one_shut)] if n > 1 and m > 1 else []
+    for supplies, kinds in cases:
+        r = measure(field, design, supplies, kinds, warm_up=balancers.settling(name), lanes=False)
+        assert min(scores(r)) > 0.98, (supplies, kinds, r.taken, r.given)
+
+
+@pytest.mark.parametrize("supply", [s for s in balancers.SUPPLIES if "inserters" in s])
+def test_inserters_bring_what_the_table_says(field, supply):
+    [lanes] = measure(field, DESIGNS["plain belt"], [supply]).lanes
+    assert [lanes["left"], lanes["right"]] == pytest.approx(balancers.SUPPLIES[supply], rel=0.03, abs=1)
+
+
+# Full belts prove little (F77): these differ and none is full. With an output
+# shut they also come in another order. `uneven` in game.balancers tries them all.
+@pytest.mark.parametrize("name", [n for n in balancers.EVEN if len(DESIGNS[n].inputs) > 1])
+@pytest.mark.parametrize("shut", [False, True])
+def test_even_designs_stay_even_with_uneven_input(field, name, shut):
+    design = DESIGNS[name]
+    n, m = len(design.inputs), len(design.outputs)
+    kinds = ["open"] * m
+    if shut and m > 1:
+        kinds[0] = "blocked"
+    supplies = [balancers.UNEVEN[(i + shut) % n] for i in range(n)]
+    r = measure(field, design, supplies, kinds, warm_up=balancers.settling(name), lanes=False)
+    assert min(scores(r)) > 0.97, (supplies, kinds, r.taken, r.given)
 
 
 @pytest.mark.parametrize("supply", ["left", "right"])
@@ -64,12 +99,13 @@ def test_the_rig_can_block_one_lane(field):
 @pytest.mark.parametrize("name", balancers.LOOPS)
 def test_a_loop_starts_again_after_a_blockade(field, name):
     design = DESIGNS[name]
-    r = measure(field, design, ["full"] * len(design.inputs), jam=5 * rig.MINUTE, warm_up=5 * rig.MINUTE, lanes=False)
+    r = measure(field, design, ["full"] * len(design.inputs), jam=5 * rig.MINUTE,
+                warm_up=balancers.settling(name), lanes=False)
     assert min(scores(r)) > 0.98
 
 
 def test_nothing_between_input_and_output_gives_nothing(field):
     """The judge itself: a gap in the belts must score zero."""
     field.reset()
-    r = balancers.measure_built(field, [(22, 11)], [(22, 14)], ["full"])
+    r = balancers.measure_built(field, [(22, 23)], [(22, 26)], ["full"])
     assert scores(r) == (0, 0, 0)

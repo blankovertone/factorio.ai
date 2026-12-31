@@ -2,13 +2,16 @@
 
     python -m game.balancers            # every design in a few telling cases
     python -m game.balancers every      # every way to open and close the belts
+    python -m game.balancers every "2 to 3 even"    # the same for some designs only
+    python -m game.balancers uneven     # inputs that differ, from burner inserters
     python -m game.balancers jams       # do the loops start again after a blockade
     python -m game.balancers random     # what 200 random piles of parts do
     python -m game.balancers colours    # reach, speed and cost of all belts
 
-Everything flows south. In a drawing:
+Items come in at the top and leave at the bottom. In a drawing:
     v ^ < >   belt            S s   left and right half of a splitter
-    U         underground entrance       u   underground exit
+    U u       underground entrance and exit, going south
+    N n, E e, W w   the same, going north, east and west
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ from game.chains import Part, Tile
 from game.world import EAST, NORTH, SOUTH, WEST, GameError, World
 
 ARROWS = {"v": SOUTH, "^": NORTH, "<": WEST, ">": EAST}
+UNDERGROUNDS = {"U": SOUTH, "N": NORTH, "E": EAST, "W": WEST}
 
 
 @dataclass(frozen=True)
@@ -48,8 +52,9 @@ class Design:
                     if row[x + 1:x + 2] != "s":
                         raise ValueError(f"half a splitter at {x}, {y}")
                     found.append((Part("splitter", x, y, direction=SOUTH), None))
-                elif c in "Uu":
-                    found.append((Part("underground-belt", x, y, direction=SOUTH), "entrance" if c == "U" else "exit"))
+                elif c.upper() in UNDERGROUNDS:
+                    found.append((Part("underground-belt", x, y, direction=UNDERGROUNDS[c.upper()]),
+                                  "entrance" if c.isupper() else "exit"))
                 elif c not in ".s":
                     raise ValueError(f"unknown part {c!r}")
         return found
@@ -118,24 +123,206 @@ ONE_FOUR = Design(TWO_FOUR.rows, (1,), (0, 1, 2, 3))
 # Through the whole 4 to 4: two neighbours can then fill any two outputs.
 FOUR_TWO_FULL = Design(FOUR.rows, (0, 1, 2, 3), (0, 2))
 TWO_FOUR_FULL = Design(FOUR.rows, (0, 2), (0, 1, 2, 3))
+# These also share evenly with outputs shut or inputs empty. Behind every output is
+# a splitter that serves the output first; what a shut one refuses goes back to
+# the start and is shared out again. For inputs the other way round: a splitter
+# takes the real input first, and an empty one is filled up from the loop.
+# The drawings come from a program that placed the splitters and laid the belts.
+EVEN = {
+    "1 to 3 even": Design((
+        ".vv<.",
+        ".Ssn.",
+        "v<Ss.",
+        "vSsSs",
+        "vUSsv",
+        "Ssv.v",
+        "vSsNv",
+        "vv.^v",
+        "v>>^v",
+        "vu..v"),
+        (1,), (0, 1, 4), {
+            (1, 1): {"input_priority": "right"},
+            (1, 3): {"output_priority": "right"},
+            (3, 3): {"output_priority": "left"},
+        }),
+    "3 to 1 even": Design((
+        "vUv<v",
+        "vSs^v",
+        "Ssv^v",
+        "v.vnv",
+        "vuSsv",
+        "vSsSs",
+        "v.Ss.",
+        "vv<..",
+        "Ss.N.",
+        "v>>^."),
+        (0, 1, 4), (0,), {
+            (1, 5): {"input_priority": "right"},
+            (3, 5): {"input_priority": "left"},
+            (0, 8): {"output_priority": "right"},
+        }),
+    "2 to 3 even": Design((
+        "...vv.",
+        "...Ss.",
+        ".v<<>v",
+        ".vv<<v",
+        ".vSsnv",
+        ".Ss>vv",
+        "SsSsSs",
+        "vSsUvv",
+        "v.vv<v",
+        "v.SsNv",
+        "v..>^v",
+        "v..u.v"),
+        (3, 4), (0, 3, 5), {
+            (1, 5): {"input_priority": "right"},
+            (0, 6): {"output_priority": "right"},
+            (2, 6): {"output_priority": "left"},
+            (4, 6): {"input_priority": "left"},
+        }),
+    "3 to 2 even": Design((
+        "v.U..v",
+        "v..v<v",
+        "v.Ss^v",
+        "vv<vnv",
+        "SsuSsv",
+        "vvSsSs",
+        "vv.Ss.",
+        "vvv<>v",
+        "vSs.Nv",
+        "v.>>^v",
+        "vv<<<<",
+        "Ss...."),
+        (0, 2, 5), (0, 1), {
+            (0, 4): {"output_priority": "right"},
+            (2, 5): {"input_priority": "right"},
+            (4, 5): {"input_priority": "left"},
+            (3, 6): {"output_priority": "left"},
+        }),
+    "1 to 4 even": Design((
+        ".....v.",
+        ".....v.",
+        ".>>>vv.",
+        ".^..Ss.",
+        ".nv<<Ss",
+        ".Ss.Ssv",
+        "SsSsvUv",
+        "vSsUvSs",
+        "v.>vSsv",
+        "vN.Ss.v",
+        "v^<<..v",
+        "v..u.uv"),
+        (5,), (0, 3, 5, 6), {
+            (4, 3): {"input_priority": "left"},
+            (4, 5): {"output_priority": "left"},
+            (0, 6): {"output_priority": "right"},
+            (2, 6): {"output_priority": "left"},
+            (5, 7): {"output_priority": "left"},
+        }),
+    "2 to 4 even": Design((
+        "....Ss..",
+        "....vU..",
+        "..v<<...",
+        "..v.v<<.",
+        "..vSsu^.",
+        "..SsSsn.",
+        ".v<vv>v.",
+        "SsSsSsSs",
+        "vSsUUSsv",
+        "v.vv<<.v",
+        "v.Ss..Nv",
+        "v..>>>^v",
+        "v......v",
+        "v..uu..v"),
+        (4, 5), (0, 3, 4, 7), {
+            (2, 5): {"input_priority": "right"},
+            (4, 5): {"input_priority": "left"},
+            (0, 7): {"output_priority": "right"},
+            (2, 7): {"output_priority": "left"},
+            (4, 7): {"output_priority": "right"},
+            (6, 7): {"output_priority": "left"},
+        }),
+    "4 to 2 even": Design((
+        "v..UU..v",
+        "v......v",
+        "v...v<<v",
+        "v..Ss.^v",
+        "v.v<>vnv",
+        "vSsuuSsv",
+        "SsSsSsSs",
+        ".Ss..Ss.",
+        ".v>>vv>v",
+        ".v..SsNv",
+        ".v...>^v",
+        ".v.....v",
+        ".>>>vv<<",
+        "....Ss.."),
+        (0, 3, 4, 7), (4, 5), {
+            (0, 6): {"input_priority": "right"},
+            (2, 6): {"input_priority": "left"},
+            (4, 6): {"input_priority": "right"},
+            (6, 6): {"input_priority": "left"},
+            (1, 7): {"output_priority": "right"},
+            (5, 7): {"output_priority": "left"},
+        }),
+    "4 to 4 even": Design((
+        ">EUevvv..U...",
+        "^>>vvvvv<<<<<",
+        "^^uSsvvvv<<<^",
+        "^^SsSsvSsu.^^",
+        "^^.v.vSsSs.^^",
+        "^^.v.Ss.v..^^",
+        "^^.vv<>vv..^^",
+        "^^.vU..Uv..^^",
+        "^^.>>vv<<..^^",
+        "^^...Ss....^^",
+        "^^..uvvu...^^",
+        "^n..SsSs...^^",
+        "^.>EUvvvev.^^",
+        "^.^<<<vSsSs^^",
+        "^...u.vUSsU^^",
+        "^<wSsSsW<>>^^",
+        ".N.USsU.....^",
+        ".^<<<>>>>>>>^",
+        ".............",
+        "...u..uu..u.."),
+        (2, 5, 6, 9), (3, 6, 7, 10), {
+            (2, 3): {"input_priority": "right"},
+            (4, 3): {"input_priority": "left"},
+            (6, 4): {"input_priority": "right"},
+            (8, 4): {"input_priority": "left"},
+            (7, 13): {"output_priority": "right"},
+            (9, 13): {"output_priority": "left"},
+            (3, 15): {"output_priority": "right"},
+            (5, 15): {"output_priority": "left"},
+        }),
+}
 DESIGNS = {"plain belt": PLAIN, "lanes": LANES, "2 to 2": TWO, "4 to 4": FOUR, "4 to 4 full": FOUR_FULL,
            "2 to 1": TWO_ONE, "1 to 2": ONE_TWO, "4 to 2": FOUR_TWO, "2 to 4": TWO_FOUR,
            "3 to 1 simple": THREE_ONE_SIMPLE, "3 to 1 loop": THREE_ONE_LOOP, "3 to 1": THREE_ONE,
            "1 to 3 loop": ONE_THREE_LOOP, "1 to 3": ONE_THREE,
            "1 to 4": ONE_FOUR, "2 to 3 loop": TWO_THREE_LOOP, "2 to 3": TWO_THREE, "2 to 3 small": TWO_THREE_SMALL,
            "3 to 2 loop": THREE_TWO_LOOP, "3 to 2": THREE_TWO,
-           "4 to 2 full": FOUR_TWO_FULL, "2 to 4 full": TWO_FOUR_FULL}
-LOOPS = ("3 to 1", "1 to 3", "2 to 3", "3 to 2")
+           "4 to 2 full": FOUR_TWO_FULL, "2 to 4 full": TWO_FOUR_FULL, **EVEN}
+LOOPS = ("3 to 1", "1 to 3", "2 to 3", "3 to 2", *EVEN)
 
 # What can come in, and what is known about it: items per minute per lane.
-SUPPLIES = {"full": (450, 450), "half": (225, 225), "left": (450, 0), "right": (0, 450), "empty": (0, 0)}
+SUPPLIES = {"full": (450, 450), "half": (225, 225), "left": (450, 0), "right": (0, 450), "empty": (0, 0),
+            # Burner inserters on both sides of a belt, measured on a plain belt.
+            "32 inserters": (450, 450), "20 inserters": (360, 360), "12 inserters": (216, 216),
+            "6 inserters": (108, 108), "10 inserters, one lane": (360, 0)}
+# What the inputs get when they must differ. Two full belts say nothing: a
+# splitter then sends each of them on as it came (F77).
+UNEVEN = ("20 inserters", "12 inserters", "6 inserters", "empty")
 OUTPUTS = ("open", "blocked", "left lane blocked", "right lane blocked")
 # Every input gets an item of its own, so the outputs show where it came from.
 _ITEMS = ("copper-cable", "electronic-circuit", "advanced-circuit", "iron-gear-wheel")
 _APART = 10      # columns between two supplies, which are up to 5 wide to either side
-_TOP = 8         # row where every supply has become one ordinary belt
+_CLOSE = 6       # the same for supplies by inserters, which are 5 wide
+_TOP = 20        # row where every supply has become one ordinary belt
+_TURNS = 4       # rows in which they come together
 OUTLET = 4       # belts behind an output, before its drain
-RIG_SIZE = 48, 48
+RIG_SIZE = 48, 60
 
 
 def build(w: World, design: Design, x: int, y: int) -> None:
@@ -171,18 +358,51 @@ def _supply(w: World, kind: str, x: int, item: str) -> None:
         side, direction = (1, WEST) if kind == "left" else (-1, EAST)
         _belt(w, x + side, top + 1, direction)
         rig.supply(w, x + side, top + 1, direction, item)
+    elif "inserters" in kind:
+        _inserters(w, int(kind.split()[0]), x, top, item, 1 if kind.endswith("one lane") else 2)
     elif kind != "empty":
         raise ValueError(f"unknown supply {kind!r}")
 
 
-def install(w: World, design: Design, supplies: list[str], blocked: tuple[int, ...] = (), x: int = 1) -> list[Tile]:
-    """Builds the design with free supplies and drains that keep it running for
-    ever, straight above and below it, from the top of `w`. Returns the first
-    belt tile of every output; `blocked` ones, counted from 0, get no drain."""
-    build(w, design, x, _TOP)
-    for column, kind, item in zip(design.inputs, supplies, _ITEMS):
-        _supply(w, kind, x + column, item)
-    y = _TOP + design.size[1]
+def _inserters(w: World, number: int, x: int, top: int, item: str, sides: int = 2) -> None:
+    """Burner inserters along the belt at x, each with a chest that never runs
+    empty. They have nuclear fuel; rig.refuel() gives them more."""
+    for i in range(number):
+        side, direction = (1, WEST) if i % 2 and sides == 2 else (-1, EAST)
+        spot = x + side, top + i // sides
+        _belt(w, *spot, direction, "burner-inserter")
+        w.insert(*spot, "nuclear-fuel", 1)
+        rig.endless_supply(w, x + 2 * side, spot[1], item)
+
+
+def _feed(w: World, inputs: list[Tile], starts: list[int], supplies: list[str]) -> None:
+    """Every supply comes down in its column of `starts` and goes to its input."""
+    n = len(inputs)
+    for i, (kind, (column, y), at) in enumerate(zip(supplies, inputs, starts)):
+        # They come together without crossing: who goes the same way from
+        # further out turns lower.
+        if at < column:
+            turn = y - sum(starts[j] < inputs[j][0] for j in range(i))
+        else:
+            turn = y - sum(starts[j] > inputs[j][0] for j in range(i + 1, n))
+        _supply(w, kind, at, _ITEMS[i])
+        for row in range(_TOP, turn):
+            _belt(w, at, row, SOUTH)
+        step, direction = (1, EAST) if at < column else (-1, WEST)
+        for x in range(at, column, step):
+            _belt(w, x, turn, direction)
+        for row in range(turn, y + 1):
+            _belt(w, column, row, SOUTH)
+
+
+def install(w: World, design: Design, supplies: list[str], blocked: tuple[int, ...] = ()) -> list[Tile]:
+    """Builds the design with free supplies and drains that keep it running, from
+    the top of `w`. Returns the first belt tile of every output; `blocked` ones,
+    counted from 0, get no drain. Inserters stop when their fuel is gone."""
+    x, y = 1, _TOP + _TURNS
+    build(w, design, x, y)
+    _feed(w, [(x + c, y - 1) for c in design.inputs], [3 + _CLOSE * i for i in range(len(supplies))], supplies)
+    y += design.size[1]
     for i, column in enumerate(design.outputs):
         for row in range(y, y + OUTLET):
             _belt(w, x + column, row, SOUTH)
@@ -191,9 +411,14 @@ def install(w: World, design: Design, supplies: list[str], blocked: tuple[int, .
     return [(x + column, y) for column in design.outputs]
 
 
+def width_of(design: Design) -> int:
+    """Columns that install() takes."""
+    return max(1 + design.size[0], 1 + _CLOSE * len(design.inputs))
+
+
 def height_of(design: Design) -> int:
     """Rows that install() takes, drains included."""
-    return _TOP + design.size[1] + OUTLET + 3
+    return _TOP + _TURNS + design.size[1] + OUTLET + 3
 
 
 def flow_of(looks: list[dict], inputs: int) -> tuple[float, ...]:
@@ -261,7 +486,7 @@ class Outcome:
 def measure(w: World, design: Design, supplies: list[str], outputs: list[str] | None = None, **times) -> Outcome:
     """Builds the design on an empty field and measures it, see measure_built()."""
     w.reset()
-    x, y = RIG_SIZE[0] // 2 - 2, _TOP + 4
+    x, y = RIG_SIZE[0] // 2 - 2, _TOP + _TURNS
     build(w, design, x, y)
     return measure_built(w, [(x + c, y - 1) for c in design.inputs],
                          [(x + c, y + design.size[1]) for c in design.outputs], supplies, outputs, **times)
@@ -273,7 +498,7 @@ def measure_built(w: World, inputs: list[Tile], outputs: list[Tile], supplies: l
     """Measures whatever stands between the inputs and the outputs, n to m, with n
     and m at most 4. `w` must be a World of RIG_SIZE.
 
-    `inputs` are the last tiles before it, on one row and at least 11 tiles from
+    `inputs` are the last tiles before it, on one row and at least 23 tiles from
     the top, `outputs` the first ones behind it. This puts the belts there; items
     go south. `supplies` says what comes in (see SUPPLIES), `kinds` which outputs
     are open (see OUTPUTS).
@@ -284,19 +509,10 @@ def measure_built(w: World, inputs: list[Tile], outputs: list[Tile], supplies: l
     if len(supplies) != len(inputs) or len(kinds) != len(outputs):
         raise ValueError("one supply per input and one kind per output")
     n = len(inputs)
-    for i, (kind, (column, y)) in enumerate(zip(supplies, inputs)):
-        # The supplies stand far apart and come together without crossing: the
-        # outer ones turn inwards below the inner ones.
-        at = RIG_SIZE[0] // 2 + round((i - (n - 1) / 2) * _APART) if n > 1 else column
-        turn = y - min(i, n - 1 - i)
-        _supply(w, kind, at, _ITEMS[i])
-        for row in range(_TOP, turn):
-            _belt(w, at, row, SOUTH)
-        step, direction = (1, EAST) if at < column else (-1, WEST)
-        for x in range(at, column, step):
-            _belt(w, x, turn, direction)
-        for row in range(turn, y + 1):
-            _belt(w, column, row, SOUTH)
+    if [x for x, _ in inputs] != sorted(x for x, _ in inputs):
+        raise ValueError("inputs go from west to east")
+    starts = [RIG_SIZE[0] // 2 + round((i - (n - 1) / 2) * _APART) if n > 1 else inputs[0][0] for i in range(n)]
+    _feed(w, inputs, starts, supplies)
     chests, watched, last = {}, {}, {}
     for i, (kind, (column, y)) in enumerate(zip(kinds, outputs)):
         end = y + 4
@@ -394,6 +610,13 @@ CASES |= {
     "1 to 3 loop": _ONE_THREES, "1 to 3": _ONE_THREES,
     "2 to 3 loop": _TWO_THREES, "2 to 3": _TWO_THREES, "2 to 3 small": _TWO_THREES, "3 to 2 loop": _THREE_TWOS, "3 to 2": _THREE_TWOS}
 CASES |= {"4 to 2 full": CASES["4 to 2"], "2 to 4 full": CASES["2 to 4"]}
+CASES |= {name: CASES[name.removesuffix(" even")] for name in EVEN}
+
+
+def settling(name: str) -> int:
+    """Ticks before a design does what it keeps on doing. A big loop with an empty
+    input takes up to 15 minutes; its outputs are even long before that."""
+    return (15 if name in EVEN else 5) * rig.MINUTE
 
 
 def report(w: World) -> None:
@@ -402,7 +625,7 @@ def report(w: World) -> None:
         print(f"\n{name}: {width} x {height} tiles, {design.cost(w):.0f} raw material")
         for supplies, kinds in CASES[name]:
             kinds = kinds or ["open"] * len(design.outputs)
-            r = measure(w, design, supplies, kinds)
+            r = measure(w, design, supplies, kinds, warm_up=settling(name))
             lanes = " ".join(f"{one['left']:.0f}+{one['right']:.0f}" if one else "-" for one in r.lanes)
             print(f"  {'/'.join(supplies):26} -> {'/'.join(kinds):34} taken {_numbers(r.taken):16} "
                   f"given {_numbers(r.given):16} lanes {lanes:32} throughput {r.throughput:.2f} "
@@ -420,13 +643,14 @@ def every_case(design: Design) -> list[tuple[list[str], list[str]]]:
             for outs in itertools.product(("open", "blocked"), repeat=len(design.outputs)) if "open" in outs]
 
 
-def report_every(w: World) -> None:
+def report_every(w: World, names: list[str] = ()) -> None:
     """How often each score stays under 98%, over every_case(), and the worst one."""
-    for name, design in DESIGNS.items():
+    for name in names or DESIGNS:
+        design = DESIGNS[name]
         width, height = design.size
         cases = every_case(design)
         print(f"{name}: {width} x {height} tiles, {design.cost(w):.0f} raw material, {len(cases)} cases")
-        outcomes = [(measure(w, design, *case, warm_up=5 * rig.MINUTE, lanes=False), case) for case in cases]
+        outcomes = [(measure(w, design, *case, warm_up=settling(name), lanes=False), case) for case in cases]
         for score in ("throughput", "even_inputs", "even_outputs"):
             low = [(getattr(r, score), r, case) for r, case in outcomes if getattr(r, score) < 0.98]
             text = ""
@@ -437,9 +661,30 @@ def report_every(w: World) -> None:
             print(f"  {score:12} low in {len(low)}{text}", flush=True)
 
 
-def report_jams(w: World) -> None:
+def report_uneven(w: World, names: list[str] = ()) -> None:
+    """Inputs that all get something else, from burner inserters and never full:
+    every input gets every amount once, with all outputs open and with each one shut."""
+    for name in names or [n for n in DESIGNS if len(DESIGNS[n].inputs) > 1]:
+        design = DESIGNS[name]
+        n, m = len(design.inputs), len(design.outputs)
+        shut = [None, *range(m)] if m > 1 else [None]
+        outcomes = []
+        for turned in range(n):
+            supplies = [UNEVEN[(i + turned) % n] for i in range(n)]
+            for one in shut:
+                kinds = ["blocked" if i == one else "open" for i in range(m)]
+                outcomes.append((measure(w, design, supplies, kinds, warm_up=settling(name), lanes=False), supplies, kinds))
+        print(f"{name}: {len(outcomes)} cases")
+        for score in ("throughput", "even_inputs", "even_outputs"):
+            r, supplies, kinds = min(outcomes, key=lambda found: getattr(found[0], score))
+            low = sum(getattr(found[0], score) < 0.97 for found in outcomes)
+            print(f"  {score:12} low in {low}, worst {getattr(r, score):.2f}: {'/'.join(supplies)} -> {'/'.join(kinds)}, "
+                  f"taken {_numbers(r.taken)}, given {_numbers(r.given)}", flush=True)
+
+
+def report_jams(w: World, names: list[str] = LOOPS) -> None:
     """Shut for 10 minutes, then open for an hour: does it start again and keep going?"""
-    for name in LOOPS:
+    for name in names:
         design = DESIGNS[name]
         for supplies in (["full"] * len(design.inputs), ["left"] * len(design.inputs)):
             for blocked in range(len(design.outputs) if len(design.outputs) > 1 else 0, -1, -1):
@@ -448,7 +693,8 @@ def report_jams(w: World) -> None:
                     kinds[blocked - 1] = "blocked"
                 r = measure(w, design, supplies, kinds, jam=10 * rig.MINUTE, warm_up=60 * rig.MINUTE, lanes=False)
                 print(f"{name}: {'/'.join(supplies)} -> {'/'.join(kinds)}: taken {_numbers(r.taken)}, "
-                      f"given {_numbers(r.given)}, throughput {r.throughput:.2f}", flush=True)
+                      f"given {_numbers(r.given)}, throughput {r.throughput:.2f}, even in {r.even_inputs:.2f} out {r.even_outputs:.2f}",
+                      flush=True)
 
 
 def report_random(w: World, tries: int = 200) -> None:
@@ -458,7 +704,7 @@ def report_random(w: World, tries: int = 200) -> None:
         for seed in range(tries):
             rng = random.Random(seed)
             w.reset()
-            x, y = RIG_SIZE[0] // 2 - 2, _TOP + 4
+            x, y = RIG_SIZE[0] // 2 - 2, _TOP + _TURNS
             for _ in range(12):
                 name = rng.choice(["transport-belt", "splitter", "underground-belt"])
                 rows = 2 if name == "splitter" else 3  # standing up it is 2 tall
@@ -484,5 +730,6 @@ def report_colours(w: World) -> None:
 if __name__ == "__main__":
     from game.measuring import measuring_server
     with measuring_server() as rcon:
-        reports = {"": report, "every": report_every, "jams": report_jams, "random": report_random, "colours": report_colours}
-        reports["".join(sys.argv[1:])](World(rcon, width=RIG_SIZE[0], height=RIG_SIZE[1]))
+        reports = {"": report, "every": report_every, "uneven": report_uneven, "jams": report_jams, "random": report_random, "colours": report_colours}
+        report_name, *names = sys.argv[1:] or [""]
+        reports[report_name](World(rcon, width=RIG_SIZE[0], height=RIG_SIZE[1]), *([names] if names else []))

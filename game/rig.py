@@ -50,6 +50,11 @@ def endless_chest(w: World, x: int, y: int) -> None:
     _rig(w, "void", x, y)
 
 
+def endless_supply(w: World, x: int, y: int, item: str) -> None:
+    """A chest that is never empty, for inserters to take from."""
+    _rig(w, "stock", x, y, item=item)
+
+
 def refuel(w: World) -> int:
     """Gives every burner machine nuclear fuel, the longest there is: a drill runs
     4 hours and 28 minutes on it, just as fast as on coal. Returns how many."""

@@ -21,6 +21,11 @@ if a.kind == 'void' then
   put{name = 'infinity-chest', position = {a.x + 0.5, a.y + 0.5}}.remove_unfiltered_items = true
   return {ok = true}
 end
+if a.kind == 'stock' then
+  local e = put{name = 'infinity-chest', position = {a.x + 0.5, a.y + 0.5}}
+  e.set_infinity_container_filter(1, {name = a.item, count = 100, mode = 'exactly', index = 1})
+  return {ok = true}
+end
 if a.kind == 'fuel' then
   -- A piece in the fire and one in the slot: more does not fit.
   local count, joules = 0, game.item_prototypes[a.item].fuel_value

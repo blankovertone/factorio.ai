@@ -2,7 +2,7 @@
 
 import pytest
 
-from game import rig, showcase, watch
+from game import balancers, rig, showcase, watch
 from game.balancers import DESIGNS
 from game.showcase import BALANCERS, FIELDS, PARTS
 from game.world import World
@@ -35,10 +35,11 @@ def test_it_stands_apart_from_everything_else_on_the_watch_server():
 def test_measured_results_are_those_of_the_proposal(built):
     _, results = built
     assert results[:len(FIELDS)] == pytest.approx([2700, 2250], rel=0.02)
+    less = {"2 to 3 loop": 0.75, "4 to 2": 0.82}  # what these two can not do
     for b, r in zip(BALANCERS, results[len(FIELDS):]):
-        expected = 0.75 if b.name == "2 to 3 loop" else 1
+        expected = less.get(b.name, 1)
         assert r.throughput == pytest.approx(expected, abs=0.03), b.title
-        if not b.blocked and b.name != "3 to 1 simple":
+        if b.name.endswith("even") or not b.blocked and b.name not in ("3 to 1 simple", "4 to 2"):
             assert min(r.even_inputs, r.even_outputs) > 0.97, b.title
 
 
@@ -65,6 +66,13 @@ def test_there_is_fuel_for_four_hours_and_refuelling_fills_it_again(built):
     burners = [e for e in w.state() if "fuel" in e]
     assert rig.refuel(w) == len(burners) > 400
     assert all(e["fuel"] == {"nuclear-fuel": 1} and e["burning"]["joules"] > 1.2e9 for e in w.state() if "fuel" in e)
+
+
+def test_belts_are_only_full_where_the_label_says_so():
+    for b in BALANCERS:
+        full = [s for s in b.fed if sum(balancers.SUPPLIES[s]) == rig.FULL_BELT]
+        assert bool(full) == b.title.startswith("Full belts"), b.title
+        assert full or len(set(b.fed)) == len(b.fed), b.title
 
 
 def test_all_designs_that_are_shown_exist():
