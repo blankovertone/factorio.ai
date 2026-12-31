@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2026-12-31 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** 3.1 — snelheid meten met een grotere fabriek
+**Volgende actie:** 3.3 — Koen kiest waar we trainen
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
@@ -51,8 +51,8 @@ en hebben we een bovengrens.
 
 ## Stap 3 — Waar trainen we?
 
-- [ ] 3.1 Snelheid meten met een grotere fabriek, en als we vaak uitlezen
-- [ ] 3.2 Meten met meerdere servers tegelijk
+- [x] 3.1 Snelheid gemeten met een grotere fabriek, en als we vaak uitlezen (F63)
+- [x] 3.2 Gemeten met meerdere servers tegelijk (F63)
 - [ ] 3.3 Kiezen: echt spel, offline sim, of allebei — **Koen**, met advies
 
 **Klaar als:** er een DEC staat, gebaseerd op metingen.
@@ -61,7 +61,11 @@ en hebben we een bovengrens.
 
 - [x] 4.1 Taak uitgeschreven en goedgekeurd door Koen (DEC-28):
       `docs/leertaken/L1-wat-ontbreekt-er.md`
+- [ ] 4.1a Script ook voor copper, stone en coal (Koen), op grasveld en kaarten.
+      Opdracht wordt: lever ore, coal, stone of platen van dit soort
 - [ ] 4.1b Acties erbij: boom weghalen, chest leegmaken
+- [ ] 4.1c Sneller: minder vaak vragen of de server klaar is, en elke server een
+      eigen core. Eerst alle speltests ermee draaien
 - [ ] 4.2 Willekeurige keuzes en het script meten (vloer en plafond)
 - [ ] 4.3 Netwerk eerst het script laten nadoen
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds
@@ -134,8 +138,8 @@ regel: eerst script, dan netwerk.
 - [x] Inserters vielen stil door te weinig coal (2026-12-31). Alle machines
       hebben nu genoeg voor ruim 20 minuten, met een test van 20 minuten
 
-- [ ] Op kaart 6 en 7 stopte de drill omdat de ore op was (2026-12-31). Het
-      script koos de arme rand van het ertsveld. Het moet de rijkste plek kiezen
+- [x] Op kaart 6 en 7 stopte de drill omdat de ore op was (2026-12-31). Het
+      script koos de arme rand van het ertsveld. Het kiest nu de rijkste plek
 
 ## Later / losse ideeën
 

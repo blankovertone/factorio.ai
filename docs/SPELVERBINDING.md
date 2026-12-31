@@ -32,17 +32,26 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
 - **Posities** zijn tegels in een bouwveld van 32×32. (0, 0) is linksboven, en
   een entiteit staat op haar tegel linksboven
 - **Richting** is waar iets naartoe gaat, ook bij een inserter. Factorio zelf
-  draait dat bij inserters om
-- **Een mislukte actie geeft een reden:** `occupied`, `no ore`,
-  `outside the area`, `does not fit`, `empty`, `unknown`, `blocked`
-- **De tijd staat stil** tot je `run(ticks)` vraagt. Zo geven dezelfde acties
-  hetzelfde resultaat
+  draait dat bij inserters om. Een underground belt heeft ook
+  `underground="entrance"` of `"exit"`; beide krijgen de rijrichting
+- **Een mislukte actie geeft een reden**, zoals `occupied`, `no ore`,
+  `wrong ore`, `water`, `tree`, `cliff`, `outside the area`, `not accepted` of
+  `full`. Past maar een deel, dan is `ok` waar, met het echte aantal in `count`
+- **De tijd staat stil** vanaf het verbinden, tot je `run(ticks)` vraagt. Zo
+  geven dezelfde acties hetzelfde resultaat. Met `as_is=True` blijft alles
+  gewoon doorlopen, om mee te kijken
 - **Kaarten:** `World(rcon)` is een plat grasveld, `World.map(rcon, 3)` een
   echte Factorio-kaart van 64×64 rond het dichtste ijzererts. `terrain()` geeft
-  wat vrij is en waar erts ligt
+  wat vrij is en waar erts ligt, `ores()` hoeveel, `ground_items()` wat los ligt
+- **Een echte kaart is na `clear()` weer als nieuw**, ook het ontgonnen erts. Op
+  het grasveld gebruik je `reset()`
+- **Na een verbindingsfout** moet je opnieuw verbinden
 - **Elke start begint met een schone wereld**
 - **Servers** hebben elk een eigen map in `~/factorio-ai/<name>`, een eigen
   poort en elke start een nieuw wachtwoord. Ze luisteren alleen op deze pc
+- **Twee testreeksen naast elkaar:** geef elke reeks een eigen
+  `FACTORIO_TEST_NAME`, `FACTORIO_TEST_GAME_PORT` en `FACTORIO_TEST_RCON_PORT`.
+  De test gebruikt ook beide poorten +1
 
 ## Bewust nog vereenvoudigd
 

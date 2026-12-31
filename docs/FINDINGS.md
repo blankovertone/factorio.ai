@@ -16,8 +16,9 @@ bij. F1 t/m F58 (augustus): `archief/2026-08/docs/FINDINGS.md`.
 | 10 minuten speltijd (36 000 ticks) | 2857 ms |
 
 Dat is ongeveer 12 600 ticks per seconde, of 210× realtime. Een eerdere losse
-test op een andere manier gaf 395×; het verschil is niet onderzocht. **Niet
-gemeten:** grotere fabrieken en meerdere servers tegelijk (todo stap 3).
+test gaf 395×; F63 verklaart het grootste deel van dat verschil. **Fout in deze
+meting:** de coal was na 72 000 ticks op, dus latere herhalingen maten een
+stilstaande keten. Opnieuw gemeten zonder die fout: 2883 ms, bijna gelijk.
 
 ## F60 — Dezelfde acties geven hetzelfde resultaat
 
@@ -38,6 +39,43 @@ toetsen moeten echt nieuw zijn.
 
 **2026-12-31** · `tests/ingame/test_maps.py`
 
-10 van 10 gelukt, telkens 12 tot 14 platen in één minuut. Het script zoekt
-zelf een vrije plek op het ijzererts. **Beperking:** er is maar één drill nodig
+10 van 10 gelukt, telkens 12 tot 14 platen in één minuut. Gemeten met
+de plek het dichtst bij het midden; op kaart 6 en 7 was de ore daar na 218 en
+153 platen op (Koen). Sindsdien kiest het script de rijkste plek: 4329 tot 6561
+ore per drill. **Beperking:** er is maar één drill nodig
 en er was overal ruim plaats, dus dit zegt nog niets over krap terrein.
+
+## F63 — Het echte spel is snel genoeg om kleine ketens op te trainen
+
+**2026-12-31** · vaste pc · `python -m game.benchmark polling|size|observe|parallel`
+
+Eén poging = reset, plaatketen bouwen en 1 minuut speltijd. Pogingen per
+seconde, alle servers samen:
+
+| Servers | Huidige code | Minder vaak vragen "klaar?" | Ook elke server op een eigen core |
+|---|---|---|---|
+| 1 | 3,5 | 5,7 | 21,8 |
+| 4 | 13,4 | 19,8 | 85,4 |
+| 12 | 26,3 | 46,9 | 207 |
+
+- **`run()` vertraagt de server** door voortdurend te vragen of hij klaar is:
+  11 800 ticks per seconde, tegenover 19 700 zonder vragen
+- **Een grotere fabriek kost weinig:** 200 ketens (800 machines) halen 12 500
+  ticks per seconde, tegenover 19 200 met één keten
+- **Vaak kijken naar een grote fabriek is wel duur.** `state()` duurt 0,6 ms bij
+  één keten en 26 ms bij 200. Elke seconde speltijd kijken: 1569 ticks per
+  seconde
+- 12 servers gebruiken 4 tot 7 GB geheugen
+
+**Voorbehoud:** er draaiden andere programma's mee, dus de cijfers zijn een
+richting. De derde kolom is nog niet met de speltests gecontroleerd. Zonder eigen
+core liep het soms onverklaard dubbel zo snel. **Niet gemeten:** de rekentijd van
+het netwerk, grote fabrieken op meerdere servers, meer dan 12 servers.
+
+## F64 — Een gebruikte kaart gaf een ander resultaat dan een verse
+
+**2026-12-31** · onafhankelijke controle · `tests/ingame/test_clean_episodes.py`
+
+`clear()` liet items op de grond, ontgonnen erts en vervuiling staan. Dezelfde
+acties gaven 3 ore op een schone kaart en 4 na een eerdere poging. Hersteld: het
+erts wordt teruggezet uit een kopie, in ongeveer 4 ms.

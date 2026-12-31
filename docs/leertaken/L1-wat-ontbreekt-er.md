@@ -4,7 +4,8 @@
 
 ## Doel
 
-De AI krijgt een opdracht (ijzererts of ijzerplaten in een chest) en een kleine
+De AI krijgt een opdracht (iron, copper, stone of coal in een
+chest, of platen van iron of copper) en een kleine
 fabriek die dat niet (meer) levert. Ze moet zien
 wat er mis is en het herstellen. Wie een fout herkent en oplost, moet weten
 waar elk onderdeel voor dient.
