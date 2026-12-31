@@ -13,6 +13,6 @@ De scheiding is ook de afhankelijkheidsrichting: `architect` mag straks
 Zie docs/architect/ARCHITECT.md voor het ontwerp in drie lagen.
 """
 
-from architect import power, tree
+from architect import logistics, power, tree
 
-__all__ = ["tree", "power"]
+__all__ = ["tree", "power", "logistics"]

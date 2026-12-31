@@ -37,6 +37,7 @@ BRONNEN = {
     "resources.lua": "entity/resources.lua",
     "entities.lua": "entity/entities.lua",
     "mining-drill.lua": "entity/mining-drill.lua",  # drills en pumpjack staan apart
+    "technology.lua": "technology.lua",            # stack size bonussen
 }
 
 
@@ -177,6 +178,7 @@ class LuaParser:
 
 def _getal(ruw: str):
     """`1`, `-0.5` en `1/60` worden getallen; al het andere blijft ruw."""
+    ruw = ruw.split("--")[0].strip()      # `modifier = 1 -- result of 3`
     if re.fullmatch(r"[-+*/(). \d]+", ruw):
         try:
             return eval(ruw, {"__builtins__": {}}, {})  # alleen cijfers en operatoren
@@ -372,6 +374,52 @@ def normaliseer_machine(p: dict) -> dict | None:
     return uit
 
 
+def normaliseer_logistiek(p: dict) -> dict | None:
+    """Belts, inserters, splitters, undergrounds -- met hun snelheid.
+
+    Belt `speed` is tegels/tick; items/s = speed * 60 * 4 items per tegel * 2
+    lanes. Inserter `rotation_speed` is omwentelingen/tick; een volledige
+    heen-en-weer is een hele omwenteling, dus swings/s = rotation_speed * 60.
+    Beide getallen zijn afleidingen, geen overgetypte wiki-waarden.
+    """
+    t = p.get("type")
+    if t not in ("transport-belt", "underground-belt", "splitter", "inserter"):
+        return None
+    uit: dict = {"type": t}
+    if isinstance(p.get("speed"), (int, float)):
+        uit["speed"] = float(p["speed"])
+        uit["items_per_s"] = round(float(p["speed"]) * 480, 3)
+    for veld in ("rotation_speed", "extension_speed", "max_distance", "filter_count"):
+        if isinstance(p.get(veld), (int, float)):
+            uit[veld] = float(p[veld])
+    if "rotation_speed" in uit:
+        uit["swings_per_s"] = round(uit["rotation_speed"] * 60, 3)
+    return uit
+
+
+def stack_bonussen(protos: list[dict]) -> dict[str, int]:
+    """Wat research doet met de handgrootte van een inserter.
+
+    Twee losse reeksen: `inserter-stack-size-bonus` voor de gewone inserters
+    en `stack-inserter-capacity-bonus` voor de stack inserter. Alles
+    onderzocht is hier wel welgedefinieerd -- anders dan mining productivity
+    hebben deze een eindpunt.
+    """
+    totaal = {"inserter-stack-size-bonus": 0, "stack-inserter-capacity-bonus": 0}
+    for p in protos:
+        if p.get("type") != "technology":
+            continue
+        for e in (p.get("effects") or []):
+            if isinstance(e, dict) and e.get("type") in totaal:
+                mod = e.get("modifier")
+                if isinstance(mod, (int, float)):
+                    totaal[e["type"]] += int(mod)
+    return {
+        "inserter_hand": 1 + totaal["inserter-stack-size-bonus"],
+        "stack_inserter_hand": 1 + totaal["stack-inserter-capacity-bonus"],
+    }
+
+
 def normaliseer_resource(p: dict) -> dict | None:
     mp = p.get("minable")
     if not isinstance(mp, dict) or not isinstance(mp.get("mining_time"), (int, float)):
@@ -497,6 +545,15 @@ def main() -> None:
             if m:
                 machines[p["name"]] = m
 
+    logistiek = {}
+    for p in protos["entities.lua"]:
+        if not isinstance(p.get("name"), str):
+            continue
+        m = normaliseer_logistiek(p)
+        if m:
+            logistiek[p["name"]] = m
+    logistiek["_research"] = stack_bonussen(protos["technology.lua"])
+
     # De stoomeigenschappen bepalen het turbinevermogen; zonder deze vier
     # velden is dat een overgetypt getal in plaats van een afleiding.
     steam_extra = {}
@@ -532,6 +589,7 @@ def main() -> None:
         "resources": dict(sorted(resources.items())),
         "recipes": dict(sorted(recepten.items())),
         "machines": dict(sorted(machines.items())),
+        "logistics": dict(sorted(logistiek.items())),
     }
 
     fouten = valideer(bundel)
@@ -539,7 +597,7 @@ def main() -> None:
 
     print(f"  {len(items)} items ({len(fluids & namen)} fluids), "
           f"{len(resources)} resources, {len(recepten)} recepten, "
-          f"{len(machines)} machines")
+          f"{len(machines)} machines, {len(logistiek) - 1} logistiek")
     print(f"  {UIT.stat().st_size // 1024} kB")
     if fouten:
         print(f"\n{len(fouten)} validatiemeldingen:")

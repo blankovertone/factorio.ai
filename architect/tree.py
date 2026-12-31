@@ -64,6 +64,7 @@ class RecipeBook:
     resources: dict[str, dict]
     recipes: dict[str, Recipe]
     machines: dict[str, Machine]
+    logistics: dict[str, dict] = field(default_factory=dict)
     producers: dict[str, list[str]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -110,7 +111,8 @@ def load(pad: Path | str = STANDAARD_PAD) -> RecipeBook:
             speed=float(snelheid), size=tuple(m.get("size", (1, 1))),
             kw=_kw(m.get("energy_usage")),
         )
-    return RecipeBook(d["version"], d["items"], d["resources"], recipes, machines)
+    return RecipeBook(d["version"], d["items"], d["resources"], recipes, machines,
+                      d.get("logistics", {}))
 
 
 # ------------------------------------------------------------------- de solver
