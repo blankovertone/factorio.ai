@@ -4,7 +4,8 @@
 
 | Wie | Taak | Bestanden of map | Branch | Sinds |
 |---|---|---|---|---|
-| Agent netwerk | 4.3: script nadoen | `learn/`, `tests/learn/` | `task1-network` | 2026-12-31 |
+| Agent netwerk | 4.3: echte training, 3 seeds | `learn/`, `tests/learn/` | `task1-network` | 2026-12-31 |
+| Agent staal | 4.2c: staalketen als script | `game/`, `tests/ingame/` | `steel-chain` | 2026-12-31 |
 
 1. Vóór je iets wijzigt: lees dit bord. Bestanden van een ander? Vraag het eerst aan de coördinator.
 2. Commit bestanden bij naam, nooit `git add -A`. Geen `git stash`: alle werkmappen delen die.
