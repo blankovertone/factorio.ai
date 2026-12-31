@@ -72,8 +72,8 @@ en hebben we een bovengrens.
 - [x] 4.1d Spelregels van de taak: fouten maken, opdracht, acties, beloning, met
       het script dat elke fout oplost
 - [x] 4.2 Willekeurige keuzes en het script meten (vloer en plafond)
-- [ ] 4.2b Verspilling kost punten, en brede hindernissen (DEC-31); script en meting
-      aanpassen
+- [x] 4.2b Verspilling kost punten, en brede hindernissen (DEC-31); script en meting
+      aangepast (F70). Koen kijkt nog na op de kijkserver
 - [ ] 4.2c Staal als opdracht (Koen): ijzer gaat twee keer door een furnace. Eerst
       de keten als script, dan in de leertaak. Vraagt een langere telling, want
       er komen maar ongeveer 3 staal per minuut uit, en staal moet onderzocht zijn
@@ -139,7 +139,8 @@ regel: eerst script, dan netwerk.
 - [ ] 5.1 Beperkte voorraad in plaats van onbeperkt
 - [ ] 5.2 Zelf coal en erts zoeken en delven, in plaats van uit het niets
       Tip van Koen: burner drills op coal die elkaar voeden, als eerste bron van
-      coal (F68). Vraagt een actie om coal uit een machine te nemen
+      coal (F68). Vraagt een actie om coal uit een machine te nemen. Een inserter
+      die coal aanvoert moet dan als nuttig tellen (F70)
 - [ ] 5.3 Zelf machines craften
 - [ ] 5.4 Zelf lopen en binnen bereik bouwen
 - [ ] 5.5 Stroom, als aparte leertaak: een stoomcentrale bouwen en optimaal

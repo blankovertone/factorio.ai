@@ -53,6 +53,9 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
 - **Hindernissen:** `remove` haalt ook bomen en rotsen weg, water en kliffen
   niet. Op het grasveld zet `add_obstacle` er zelf een neer; een klif past enkel
   op het raster van 4×4 van het spel (`off the cliff grid`)
+- **`tiles()`** geeft ook `blocked`: 1 waar nooit iets kan staan, wat het ook is.
+  **`links()`** zegt welk gebouw items aan welk doorgeeft, **`raw_material()`** hoeveel
+  grondstof iets kost, en **`run_and_count()`** telt wat inserters ergens uithalen
 - **`empty_chest`** maakt een chest leeg zonder ze af te breken
 - **Elke start begint met een schone wereld**
 - **Servers** hebben elk een eigen map in `~/factorio-ai/<name>`, een eigen
@@ -60,7 +63,7 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
 - **WSL sluit Ubuntu af als er geen venster mee verbonden is.** Daarom houdt elke
   draaiende server Ubuntu zelf wakker
 - **Sneller, voor training:** `Server(..., core=4)` en `World.speed = 10_000`. Nooit
-  voor `watch`. `FACTORIO_TEST_CORE=4` draait de tests zo
+  voor `watch`. De tests draaien standaard zo; `FACTORIO_TEST_CORE=none` zet het uit
 - **Breek een testreeks niet hard af** en draai er hoogstens vijf tegelijk; WSL
   kan anders vastlopen (2026-12-31)
 - **Twee testreeksen naast elkaar:** geef elke reeks een eigen
