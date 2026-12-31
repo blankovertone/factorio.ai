@@ -7,6 +7,17 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-36 · 2026-12-31 · Uitgangspunten voor balancers en ore-veld
+
+**Beslissing (Koen):**
+
+- **Eerst de 2 naar 2 balancer, dan het ore-veld**, want dat heeft een splitter nodig
+- **Een hele rij plaatsen mag één actie zijn**, eventueel gebouwd aan één stuk per tick
+- **Een balancer verdeelt ook gelijk als er een belt dicht is:** van 3 uitgangen met
+  1 dicht krijgen de andere 2 evenveel. Onze ontwerpen halen dat nog niet altijd (F75)
+
+De leertaken zelf schrijven we nog uit; Koen keurt ze goed vóór we bouwen.
+
 ### DEC-35 · 2026-12-31 · Staal is eerst een examen, bricks ook
 
 **Beslissing (Koen):** we trainen nog niet op staal, maar toetsen er eerst op. Koen

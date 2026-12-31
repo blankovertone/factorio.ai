@@ -142,8 +142,11 @@ eindresultaat. Anders gaat de AI volle belts maken in plaats van science.
       grotere, zoals 7 naar 3, later met rood en blauw omdat die undergrounds
       verder reiken
       Beide gemeten (F74, F75)
-- [ ] 4B.2f **Koen keurt het voorstel**
-      `docs/leertaken/VOORSTEL-ore-veld-en-balancers.md`, met drie vragen
+- [ ] 4B.2f Balancers die ook gelijk verdelen als er een belt dicht is (DEC-36);
+      lukt het niet, dan samen met Koen bekijken
+- [ ] 4B.2g **Koen keurt het voorstel goed**
+      `docs/leertaken/VOORSTEL-ore-veld-en-balancers.md`; de drie vragen zijn
+      beantwoord (DEC-36)
 - [ ] 4B.3 Taak uitschrijven, eerst voor platen — **Koen keurt goed**
 - [ ] 4B.4 Script als plafond, willekeurig als vloer
 - [ ] 4B.5 Netwerk: script nadoen, dan verbeteren met RL, 3 seeds
