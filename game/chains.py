@@ -65,9 +65,12 @@ DRILL_TILES = [(dx, dy) for dx in (0, 1) for dy in (0, 1)]
 OTHER_TILES = [(dx, dy) for dx in (2, 3) for dy in (0, 1)] + [(4, 0), (5, 0)]
 
 
-def find_spot(ground: list[str], ore: list[str], kind: str = "i") -> tuple[int, int] | None:
-    """Spot for drill_furnace_chest, as close as possible to the centre of the
-    area: the drill entirely on ore, and all tiles free."""
+def find_spot(ground: list[str], ore: list[str], amounts: dict[tuple[int, int], int],
+              kind: str = "i") -> tuple[int, int] | None:
+    """Spot for drill_furnace_chest: the drill entirely on ore, and all tiles
+    free. `amounts` is the ore per tile. The richest spot wins, because the
+    nearest one is often at the poor edge and runs out; at a tie the one closest
+    to the centre of the area."""
     h, w = len(ground), len(ground[0])
     spots = [
         (x, y)
@@ -75,12 +78,21 @@ def find_spot(ground: list[str], ore: list[str], kind: str = "i") -> tuple[int, 
         if all(ore[y + dy][x + dx] == kind for dx, dy in DRILL_TILES)
         and all(ground[y + dy][x + dx] == "." for dx, dy in DRILL_TILES + OTHER_TILES)
     ]
-    return min(spots, key=lambda p: (p[0] - w // 2) ** 2 + (p[1] - h // 2) ** 2, default=None)
+
+    def preference(spot: tuple[int, int]) -> tuple[int, int]:
+        x, y = spot
+        under_drill = sum(amounts[x + dx, y + dy] for dx, dy in DRILL_TILES)
+        return -under_drill, (x - w // 2) ** 2 + (y - h // 2) ** 2
+    return min(spots, key=preference, default=None)
+
+
+def spot_on_map(w: World) -> tuple[int, int] | None:
+    return find_spot(*w.terrain(), {(o["x"], o["y"]): o["amount"] for o in w.ores()})
 
 
 def build_on_map(w: World) -> tuple[int, int]:
     """Finds a spot on a real map by itself and builds the plate chain there."""
-    spot = find_spot(*w.terrain())
+    spot = spot_on_map(w)
     if spot is None:
         raise GameError("no spot for the chain on the iron ore")
     return drill_furnace_chest(w, *spot)

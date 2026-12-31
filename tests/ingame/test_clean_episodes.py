@@ -76,7 +76,7 @@ def test_viewer_moves_between_maps_without_stopping_or_wiping_them(w):
 
 def play(m):
     """Leaves mined ore, an item on the ground, pollution and a chain behind."""
-    x, y = chains.find_spot(*m.terrain())
+    x, y = chains.spot_on_map(m)
     drill = m.place("burner-mining-drill", x, y, EAST)
     m.insert(x, y, "coal", 5)
     m.run(600)
@@ -135,7 +135,7 @@ def test_map_in_another_size_is_fresh_too(w, snapshot):
 
 def test_clear_leaves_a_player_alone(w, lua):
     m = World.map(w.rcon, 3)
-    x, y = chains.find_spot(*m.terrain())
+    x, y = chains.spot_on_map(m)
     lua(m, f"s.create_entity{{name = 'character', position = {{{m.x0 + x}, {m.y0 + y}}}, force = 'player'}}")
     m.clear()
     count = lua(m, "local c = s.find_entities_filtered{name = 'character'} rcon.print(#c) for _, e in pairs(c) do e.destroy() end")
@@ -145,7 +145,7 @@ def test_clear_leaves_a_player_alone(w, lua):
 def test_same_actions_same_result_on_a_real_map(w):
     outcomes = set()
     m = World.map(w.rcon, 5)
-    spot = chains.find_spot(*m.terrain())
+    spot = chains.spot_on_map(m)
     for _ in range(4):
         m.clear()
         chains.drill_belt_chest(m, *spot)
