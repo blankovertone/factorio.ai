@@ -76,14 +76,26 @@ haalt. De grens leggen we vast in 4.1, vóór het trainen.
 Eerst juist bouwen (stap 4), dan optimaal: de juiste verhouding van drills,
 belts, inserters en furnaces volgens hun snelheid.
 
-- [ ] 4B.1 Specs uit het spel zelf lezen (snelheid van drill, belt, inserter,
-      furnace), en nameten of de theorie klopt
-- [ ] 4B.2 Taak uitschrijven — **Koen keurt goed**
-- [ ] 4B.3 Rekenscript als plafond, willekeurig als vloer
-- [ ] 4B.4 Netwerk: script nadoen, dan verbeteren met RL, 3 seeds
+**Wat "optimaal" is (Koen):** zoveel mogelijk productie per minuut, rekening
+houdend met:
+- **bouwkost:** alles kost materiaal, en je begint met gele belts, niet blauwe
+- **plaats en organisatie:** ook belts en inserters tellen mee en nemen ruimte in
+- **doorvoer:** wat een belt aankan, en hoe items best bij het volgende station
+  geraken
+
+- [ ] 4B.1 Specs, recepten en bouwkost uit het spel zelf lezen, en nameten of de
+      theorie klopt
+- [ ] 4B.2 Rekenscript: "ik wil X per seconde, hoeveel heb ik van alles nodig?"
+- [ ] 4B.3 Taak uitschrijven, eerst voor platen — **Koen keurt goed**
+- [ ] 4B.4 Script als plafond, willekeurig als vloer
+- [ ] 4B.5 Netwerk: script nadoen, dan verbeteren met RL, 3 seeds
 
 **Klaar als:** het netwerk ook met machines of aantallen die het nooit zag dicht
 bij de berekende bovengrens komt.
+
+**Opdrachten van Koen voor later** (na stroom en assemblers, 5.5 en 5.6):
+- Maak 1 red science per seconde
+- Gebruik 100.000 ore volledig voor red science: zoveel en zo snel mogelijk
 
 ## Stap 5 — Telkens zwaarder
 
