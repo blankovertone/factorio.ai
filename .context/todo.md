@@ -60,6 +60,7 @@ en hebben we een bovengrens.
 ## Stap 4 — Eerste leertaak: "wat ontbreekt er?"
 
 - [ ] 4.1 Taak uitschrijven: doel, toestand, acties, beloning — **Koen keurt goed**
+      Voorstel met Koens foutenlijst: `docs/leertaken/L1-wat-ontbreekt-er.md`
 - [ ] 4.2 Willekeurige keuzes en het script meten (vloer en plafond)
 - [ ] 4.3 Netwerk eerst het script laten nadoen
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds

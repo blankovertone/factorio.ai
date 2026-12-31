@@ -1,0 +1,77 @@
+# L1 — Wat ontbreekt er?
+
+**Status:** voorstel van 2026-12-31, wacht op akkoord van Koen. Nog niets gebouwd.
+
+## Doel
+
+De AI krijgt een kleine fabriek die geen platen (meer) levert. Ze moet zien
+wat er mis is en het herstellen. Wie een fout herkent en oplost, moet weten
+waar elk onderdeel voor dient.
+
+## De fouten
+
+| Groep | Fout | Oplossing | Van |
+|---|---|---|---|
+| **Richting** | drill wijst de verkeerde kant uit | drill draaien | Koen |
+| | belt loopt omgekeerd | belt draaien | Koen |
+| | inserter staat omgekeerd | inserter draaien | Koen |
+| **Voorraad** | coal is op (drill, furnace of inserter) | coal bijvullen | Koen |
+| | erts onder de drill is op | drill verplaatsen naar erts | Koen |
+| | chest is vol | chest bijzetten of leegmaken | Claude |
+| **Verbinding** | belt stopt te vroeg voor de inserter | belt verlengen | Koen |
+| | belt loopt tegen de chest, zonder inserter | inserter ertussen | Koen |
+| | inserter staat op de verkeerde plaats | inserter verplaatsen | Koen |
+| | gat in de belt | belt aanvullen | Claude |
+| **Geen fout** | alles werkt al | niets doen | Claude |
+
+"Geen fout" zit erbij omdat een AI die altijd iets verandert, niet begrijpt
+waarom iets nodig is.
+
+## Wat de AI ziet
+
+Het bouwveld: machines met richting, inhoud, brandstof en toestand, belts, erts
+met hoeveelheid, items op de grond en hindernissen. De naam van de fout krijgt
+ze **niet**. De toestand die het spel zelf toont ("no fuel") ziet ze wel, net
+als een speler.
+
+## Wat ze kan doen
+
+Plaatsen (met richting), weghalen, vullen, of "klaar" zeggen. Draaien is
+weghalen en opnieuw plaatsen. Na "klaar", of na 10 acties, loopt de tijd.
+
+## Beloning
+
+- **Geslaagd:** in de minuut erna komen er platen bij in een chest
+- **Kleine aftrek per actie**, zodat alles afbreken en opnieuw bouwen niet loont
+- **Geen beloning voor tussenstappen:** daar kan ze anders op gaan mikken
+
+## Opbouw
+
+1. Eén fout, op het lege grasveld
+2. Eén fout, op echte kaarten
+3. Twee fouten tegelijk
+
+Per trede eerst willekeurig en het script meten, dan het script nadoen, dan RL.
+
+## Wanneer is het gelukt?
+
+| Toets | Voorstel |
+|---|---|
+| Nieuwe opstellingen en kaarten | minstens 95% van wat het script haalt |
+| Elke fout apart | minstens 90%, zodat een zwakke fout niet wegvalt in het gemiddelde |
+| "Geen fout" | in minstens 95% van de gevallen niets veranderen |
+| Combinatie van twee fouten die nooit samen getraind zijn | rapporteren, nog geen grens |
+
+Telkens 3 seeds, naast willekeurig en script.
+
+## Wat deze taak niet leert
+
+Zelf een fabriek ontwerpen, materiaal verzamelen of plannen. Dat komt in stap 5.
+Coal en machines komen hier nog uit het niets.
+
+## Vragen aan Koen
+
+1. **Mag de AI de status van het spel zien ("no fuel")?** Advies: ja, een speler
+   ziet die ook. Bij de richting- en verbindingsfouten moet ze dan nog altijd
+   zelf de oorzaak zoeken
+2. **Kloppen de grenzen hierboven?** Advies: zo beginnen
