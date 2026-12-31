@@ -10,6 +10,9 @@
 | `game/chains.py` | ketens als script, zonder AI: ore, coal, stone, platen of staal, met of zonder belt en bocht |
 | `game/watch.py` | server waarop Koen meekijkt |
 | `game/benchmark.py` | snelheid meten |
+| `game/ore_field.py` | een ore-veld volzetten en meten |
+| `game/balancers.py` | belt balancers bouwen, en elke balancer n naar m beoordelen |
+| `game/rig.py`, `measuring.py` | gratis volle belt, afvoer en stroom, enkel om te meten |
 
 ## Gebruik
 
@@ -23,6 +26,8 @@
 .\.venv-x64\Scripts\python.exe -m game.watch stop
 .\.venv-x64\Scripts\python.exe -m tasks.repair measure    # leertaak 1: script en willekeurig
 .\.venv-x64\Scripts\python.exe -m tasks.repair show       # elke fout op de kijkserver
+.\.venv-x64\Scripts\python.exe -m game.ore_field layouts  # ore-veld; ook sizes, chests, coal, complete, random
+.\.venv-x64\Scripts\python.exe -m game.balancers         # balancers; ook every, jams, random, colours
 .\.venv-x64\Scripts\python.exe -m pytest                  # alle tests
 ```
 
@@ -36,6 +41,9 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
 - **Richting** is waar iets naartoe gaat, ook bij een inserter. Factorio zelf
   draait dat bij inserters om. Een underground belt heeft ook
   `underground="entrance"` of `"exit"`; beide krijgen de rijrichting
+- **Een splitter** is 2 tegels breed, dwars op de rijrichting. Met
+  `input_priority` of `output_priority` (`"left"` of `"right"`, in de rijrichting)
+  gaat één kant voor; zonder verdeelt hij gelijk. `state()` toont de voorrang
 - **Een mislukte actie geeft een reden**, zoals `occupied`, `no ore`,
   `wrong ore`, `water`, `tree`, `cliff`, `outside the area`, `not accepted` of
   `full`. Bij een chest leegmaken: `no chest` of `nothing in it`. Past maar een deel, dan is `ok` waar, met het echte aantal in `count`
@@ -55,7 +63,7 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
   op het raster van 4×4 van het spel (`off the cliff grid`)
 - **`tiles()`** geeft ook `blocked`: 1 waar nooit iets kan staan, wat het ook is.
   **`links()`** zegt welk gebouw items aan welk doorgeeft, **`raw_material()`** hoeveel
-  grondstof iets kost, **`recipes()`** wat waarvoor nodig is en wat brandt, en **`run_and_count()`** telt wat inserters ergens uithalen
+  grondstof iets kost, **`belt_specs()`** snelheid en reikwijdte van een belt, **`recipes()`** wat waarvoor nodig is en wat brandt, en **`run_and_count()`** telt wat inserters ergens uithalen
 - **`empty_chest`** maakt een chest leeg zonder ze af te breken
 - **Elke start begint met een schone wereld**
 - **Staal is overal al onderzocht.** Zonder `steel-processing` weigert een furnace

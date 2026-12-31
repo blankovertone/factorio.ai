@@ -228,3 +228,60 @@ met 30 acties (70000 en verder) · vervangt de getallen van F70 ·
   8 minuten aan de gang. De controle op nieuw gedolven ore vangt dat op
 
 **Niet getest:** een belt tussen de twee furnaces, en staal in de leertaak zelf.
+
+## F74 — Ore-veld: 80% raakt weg met burner drills, 3 volle belts uit 30×30
+
+**2026-12-31** · grasveld, 1000 ore per tegel, belts leeggemaakt door gratis machines ·
+`python -m game.ore_field` · `tests/ingame/test_ore_field.py`
+
+| Veld 30×30 | Drills | Ore/min | Belts (volle) | Lanes gevuld | Blijft liggen | Grondstof | Leeg na* |
+|---|---|---|---|---|---|---|---|
+| Eén kant | 150 | 2250 | 10 (2,5) | 0 en 50% | 33% | 2610 | 27 min |
+| Beide kanten | 180 | 2700 | 6 (3,0) | 50 en 50% | 20% | 2826 | 27 min |
+| Beide kanten, samengevoegd | 180 | 2700 | 3 (3,0) | 100 en 100% | 20% | 2910 | 27 min |
+| Electric, dicht | 76 | 2280 | 4 (2,5) | 60 en 67% | 0% | 2320 | 60 min |
+| Electric, wijd | 48 | 1440 | 4 (1,6) | 40 en 40% | 0% | 1549 | 76 min |
+
+\* met 100 ore per tegel en coal bijgevuld. Tien keer zoveel ore duurt naar
+berekening tien keer zo lang.
+
+- **Lange lijnen zijn goedkoper, tot 60 tegels.** 30×60 geeft 5400 per minuut op 6
+  belts, 60×60 geeft 10 800 op 12. Op 30×80 halen 480 drills ook maar 5400: een kwart
+  graaft voor niets
+- **Een volle belt vraagt 26 burner inserters** (900 per minuut), of 18 gewone. Met
+  8 per belt komt van 2700 ore maar 944 in de chests; met 28 alles
+- **50 coal** houdt een drill 22 minuten draaiend, goed voor 333 ore
+- **Vals getal onderweg:** een kleiner veld na een groter gaf tot 3× te veel ore, omdat
+  oude drills buiten het nieuwe gebied doorwerkten. Opgelost en opnieuw gemeten
+
+**Beperkingen:** electric met gratis stroom; de palen tellen mee, de stroombron niet.
+Geen echte kaart, geen grillige rand. Op velden met een onhandige maat blijven belts half
+leeg: 33×31 geeft 3,5 volle belts op 7.
+
+## F75 — Balancers tot 4 breed werken; lussen hebben voorrang nodig
+
+**2026-12-31** · elke keuze van volle en lege ingangen en open en dichte uitgangen ·
+`python -m game.balancers every`, `jams` · `tests/ingame/test_balancers.py`
+
+- **Met alles open en vol verdeelt elk ontwerp gelijk**, behalve 3-1 zonder lus (1:1:2)
+- **Volle doorvoer in elk geval:** 2-2, 2-1, 1-2, 1-3, 3-1, 1-4, 2-3, 3-2, en de grote
+  4-4, 4-2 en 2-4. De kleine 4-4 verliest in 20 van 225 gevallen tot de helft
+- **Een lus zonder voorrang op de splitter** verliest 25 tot 50% als er belts dicht of
+  leeg zijn. Met voorrang niets
+- **Niet vastgelopen** na 10 minuten dicht en een uur draaien, ook met één lane
+- **Niet perfect gelijk als er een belt dicht of leeg is:** 4-4 en alles met een 3 of 4,
+  hoogstens dubbel zoveel op één belt. Geen belt staat stil
+- **Alles open testen volstaat niet:** een 2-3 met een splitter minder haalt dan 1,00,
+  maar laat met één ingang een uitgang leeg of valt stil
+- **Een balancer verplaatst niets tussen de lanes**, behalve de lane balancer
+
+**De drie kleuren, uit het spel gelezen** (`colours`; enkel geel is nagemeten):
+
+| Belt | Per minuut | Duikt onder | Grondstof belt / underground / splitter |
+|---|---|---|---|
+| Geel | 900 | 4 belts | 1,5 / 8,75 / 23,5 |
+| Rood | 1800 | 6 belts | 11,5 / 48,75 / 68,5 |
+| Blauw | 2700 | 8 belts | 51,5 / 148,75 / 448,5 |
+
+De ontwerpen zijn zelf getekend, niet opgezocht. **Niet getest:** rode en blauwe belts,
+7-3, 3-4 en 4-3, en of er kleinere ontwerpen bestaan.

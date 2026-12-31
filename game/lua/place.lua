@@ -9,6 +9,11 @@ local ends = {entrance = 'input', exit = 'output'}
 if a.underground and not (p.type == 'underground-belt' and ends[a.underground]) then
   return fail('invalid underground end')
 end
+local SIDES = {left = true, right = true}
+for _, side in pairs{a.input_priority or 'left', a.output_priority or 'left'} do
+  if not SIDES[side] then return fail('invalid priority') end
+end
+if (a.input_priority or a.output_priority) and p.type ~= 'splitter' then return fail('invalid priority') end
 local direction = a.direction
 -- In Factorio an inserter points to where it picks up. For us everything
 -- points to where it delivers, just like a belt.
@@ -52,6 +57,8 @@ end
 local e = surface.create_entity{name = a.name, position = position, direction = direction, force = force,
                                 type = p.type == 'underground-belt' and ends[a.underground or 'entrance'] or nil}
 if not e then return fail('blocked') end
+if a.input_priority then e.splitter_input_priority = a.input_priority end
+if a.output_priority then e.splitter_output_priority = a.output_priority end
 local result = {ok = true}
 if p.type == 'mining-drill' or p.type == 'inserter' then
   local output = tile(e.drop_position)

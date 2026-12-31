@@ -142,13 +142,17 @@ class World:
             raise GameError(r["reason"])
 
     def place(self, name: str, x: int, y: int, direction: int = NORTH,
-              underground: str | None = None) -> Result:
+              underground: str | None = None, input_priority: str | None = None,
+              output_priority: str | None = None) -> Result:
         """`underground` is "entrance" (default) or "exit", only for an
-        underground belt. Both ends get the direction in which items travel."""
+        underground belt. Both ends get the direction in which items travel.
+        The priorities, "left" or "right" in that direction, are only for a
+        splitter: that side goes first. Without them it shares equally."""
         direction = _whole(direction)
         if direction not in (NORTH, EAST, SOUTH, WEST):
             return Result(False, "invalid direction")
-        return self._action("place", name=name, x=x, y=y, direction=direction, underground=underground)
+        return self._action("place", name=name, x=x, y=y, direction=direction, underground=underground,
+                            input_priority=input_priority, output_priority=output_priority)
 
     def add_obstacle(self, kind: str, x: int, y: int, direction: int = NORTH) -> Result:
         """Puts a "tree", "water" or "cliff" in the way on purpose, on the grass
@@ -187,6 +191,7 @@ class World:
           fluids      amount per fluid
           lanes       {"left", "right"} of a belt, seen in its direction
           underground "entrance" or "exit"
+          input_priority, output_priority   "left" or "right", if a splitter has one
         Ore and loose items are not in here: see ores() and ground_items()."""
         entities = self._lua("state", area=self.area)["entities"] or []
         for e in entities:
@@ -228,6 +233,14 @@ class World:
         items burn in a burner drill, burner inserter or stone furnace."""
         r = self._lua("recipes")
         return r["made_from"], r["fuels"]
+
+    def belt_specs(self, name: str) -> dict[str, float]:
+        """"speed" in tiles per tick, and for an underground belt "reach": how many
+        tiles its exit can be from its entrance."""
+        r = self._lua("belt_specs", name=name)
+        if not r["ok"]:
+            raise GameError(r["reason"])
+        return {k: r[k] for k in ("speed", "reach") if k in r}
 
     def at(self, x: int, y: int) -> dict | None:
         for e in self.state():
