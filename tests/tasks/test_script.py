@@ -103,6 +103,13 @@ def test_the_script_finds_the_cheapest_way(env, monkeypatch):
     assert found == pytest.approx([teacher._best_way(v, 20).cost for v in views])
 
 
+def test_the_script_ignores_what_failed(env):
+    env.reset(3, "belt_gap")
+    observation, *_ = env.step(Action("remove", 0, 0))
+    assert observation["failed_at"] == [0, 0]
+    assert teacher.plan(observation) == teacher.plan(observation | {"failed": None, "failed_at": None})
+
+
 def test_the_script_goes_by_blocked_and_not_by_the_letter(env):
     """Later worlds have other obstacles, such as lava."""
     observation = env.reset(3, "water_wide")

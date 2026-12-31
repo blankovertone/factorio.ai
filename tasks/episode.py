@@ -94,7 +94,7 @@ class Repair:
             self.finished = True
             info |= self._test() | {"actions": self.actions, "changed": self.changed, "material": self.spent}
             reward += info["success"] - WASTE_COST * info["waste"]
-        return self._observe(failed), reward, self.finished, info
+        return self._observe(failed, action), reward, self.finished, info
 
     def _price(self, a: Action) -> float:
         """What it costs in material if this action succeeds."""
@@ -122,7 +122,7 @@ class Repair:
             return self.w.insert(a.x, a.y, "coal", FILL)
         return Result(False, "unknown action")
 
-    def _observe(self, failed: str | None = None) -> dict:
+    def _observe(self, failed: str | None = None, action: Action | None = None) -> dict:
         """Everything a player could see. The name of the fault is not in here."""
         s = self.situation
         tiles = self.w.tiles()
@@ -134,7 +134,8 @@ class Repair:
             "ores": self.w.ores(),
             "state": self.state,
             "ground_items": self.w.ground_items(),
-            "failed": failed,
+            "failed": failed,  # why the last action did not work, and where
+            "failed_at": [action.x, action.y] if failed else None,
             "actions_left": MAX_ACTIONS - self.actions,
             # The reward it costs to add one, and what removing that one gives back.
             "prices": dict(self.prices),
