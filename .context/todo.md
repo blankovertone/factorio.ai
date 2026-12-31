@@ -144,6 +144,8 @@ eindresultaat. Anders gaat de AI volle belts maken in plaats van science.
       Beide gemeten (F74, F75)
 - [x] 4B.2e2 Demo op de kijkserver: 2 ore-velden en 21 balancers met meting
       (`python -m game.showcase go 1` t.e.m. `23`); Koen kijkt nog na
+- [ ] 4B.2e3 Research `logistics` standaard aan in `setup.lua` (gezien door Koen), en de
+      balancers in de demo ongelijke aanvoer geven (F77)
 - [ ] 4B.2f Balancers die ook gelijk verdelen als er een belt dicht is (DEC-36);
       lukt het niet, dan samen met Koen bekijken
 - [ ] 4B.2g **Koen keurt het voorstel goed**

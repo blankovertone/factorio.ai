@@ -327,7 +327,12 @@ De ontwerpen zijn zelf getekend, niet opgezocht. **Niet getest:** rode en blauwe
 - **Niet door ons plaatsen:** gebouwd door construction robots geeft hetzelfde, 52 van
   54 keer exact gelijk aan het script. De andere 2 keer was de verdeling 50/50; bij
   een herhaling was dat links omgekeerd aan rechts: elke lane blijft één soort
-- **Nog niet nagekeken:** met de hand gebouwd door een speler (Koen twijfelt)
+- **Ook met de hand:** Koen zette zelf splitters tussen volle belts: elke lane blijft
+  één soort, soms links gekruist en rechts rechtdoor
+- **De research `logistics` maakt niets uit:** 72 proeven zonder en 72 met geven exact
+  hetzelfde. Hij stond wel uit op onze servers, wat in een echt spel niet kan
+- **Niet verklaard:** een handgebouwde opstelling van Koen mengde eerst half om half en
+  daarna niet meer; nabouwen met één lane gaf dat mengen niet
 - **Een balancer verdeelt hoeveelheid, geen soorten**
 - **Vier volle belts bewijzen niets** over een 4 naar 4: er valt niets te verdelen.
   Toon en beoordeel balancers met ongelijke aanvoer
