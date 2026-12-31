@@ -53,3 +53,29 @@ def _inserter_naar_kist(w: Wereld, x: int, y: int) -> tuple[int, int]:
     _moet(w.vul(x, y, "coal", COAL_INSERTER), "coal in inserter")
     _moet(w.plaats("wooden-chest", *r.uitvoer), "kist")
     return r.uitvoer
+
+
+# Tegels van drill_furnace_kist ten opzichte van de drill: 6 breed, 2 hoog.
+DRILL = [(dx, dy) for dx in (0, 1) for dy in (0, 1)]
+REST = [(dx, dy) for dx in (2, 3) for dy in (0, 1)] + [(4, 0), (5, 0)]
+
+
+def zoek_plek(grond: list[str], erts: list[str], soort: str = "i") -> tuple[int, int] | None:
+    """Plek voor drill_furnace_kist, zo dicht mogelijk bij het midden van het
+    veld: de drill volledig op erts, en alle tegels vrij."""
+    h, b = len(grond), len(grond[0])
+    plekken = [
+        (x, y)
+        for y in range(h - 1) for x in range(b - 5)
+        if all(erts[y + dy][x + dx] == soort for dx, dy in DRILL)
+        and all(grond[y + dy][x + dx] == "." for dx, dy in DRILL + REST)
+    ]
+    return min(plekken, key=lambda p: (p[0] - b // 2) ** 2 + (p[1] - h // 2) ** 2, default=None)
+
+
+def bouw_op_kaart(w: Wereld) -> tuple[int, int]:
+    """Zoekt zelf een plek op een echte kaart en bouwt daar de plaatketen."""
+    plek = zoek_plek(*w.terrein())
+    if plek is None:
+        raise SpelFout("geen plek voor de keten op het ijzererts")
+    return drill_furnace_kist(w, *plek)

@@ -25,3 +25,19 @@ gemeten:** grotere fabrieken en meerdere servers tegelijk (todo stap 3).
 
 Twee ketens, elk 50 keer gereset, gebouwd en 900 ticks gedraaid: de toestand
 was telkens exact gelijk.
+
+## F61 — Naburige seeds geven dezelfde kaart
+
+**2026-12-31** · seeds 1 t/m 12, terrein van 64×64 vergeleken
+
+2 = 3, 4 = 5, 6 = 7, 8 = 9 en 10 = 11. Seeds 1000, 2000 … 10000 geven wel tien
+verschillende kaarten. Belangrijk bij het trainen: "nieuwe kaarten" om op te
+toetsen moeten echt nieuw zijn.
+
+## F62 — Het script haalt de plaatketen op tien echte kaarten
+
+**2026-12-31** · `tests/spel/test_kaarten.py`
+
+10 van 10 gelukt, telkens 12 tot 14 platen in één minuut. Het script zoekt
+zelf een vrije plek op het ijzererts. **Beperking:** er is maar één drill nodig
+en er was overal ruim plaats, dus dit zegt nog niets over krap terrein.

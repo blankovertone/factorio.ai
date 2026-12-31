@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2026-12-31 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** 2.6 — de ketens op 10 verschillende kaarten
+**Volgende actie:** 3.1 — snelheid meten met een grotere fabriek
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
@@ -31,8 +31,7 @@ raket. Het bouwt zelf en weet waarom iets nodig is.
       lezen, duidelijke fout als iets misgaat
 - [x] 1.2 Map resetten naar een vaste beginsituatie
 - [x] 1.3 Tests, los van de gewone tests (ze hebben de server nodig)
-- [ ] 1.4 Meekijken via `localhost:34197`: werkt. Toeschouwer met vrije camera
-      is gebouwd, nog te proberen met een ingelogde speler
+- [x] 1.4 Meekijken via `localhost:34197`, als toeschouwer met vrije camera
 - [x] 1.5 Snelheid gemeten (F59)
 
 **Klaar als:** 100 keer resetten zonder fout, en dezelfde acties geven telkens
@@ -45,7 +44,7 @@ hetzelfde resultaat.
 - [x] 2.3 `drill → kist`
 - [x] 2.4 `drill → belt → kist`
 - [x] 2.5 `drill → furnace → kist`, met coal
-- [ ] 2.6 Hetzelfde op 10 verschillende kaarten
+- [x] 2.6 Hetzelfde op 10 verschillende kaarten
 
 **Klaar als:** het script 2.5 op alle 10 kaarten haalt. Dan volstaan de acties
 en hebben we een bovengrens.
@@ -99,6 +98,9 @@ Volgorde is een voorstel. Elke regel: eerst script, dan netwerk.
 
 ## Weten voor je verder gaat
 
+- De meekijkserver draait nog op de oude startmanier en bewaart haar wereld bij
+  het stoppen. Wis daarna eenmalig `~/factorio-ai/kijk/saves/begin.zip`
+- De tien kaarten hebben geen water dicht bij het gekozen ijzererts
 - **Steam heeft 2.1.28**, de testserver is 1.1.110. Die twee kunnen niet samen
 - `auto_pause` moet uit, anders staat de server stil zonder spelers
 - Het eerste Lua-commando op een map geeft een leeg antwoord; stuur er eerst

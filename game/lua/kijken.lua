@@ -5,8 +5,8 @@ for _, p in pairs(game.connected_players) do
     local lijf = p.character
     p.set_controller{type = defines.controllers.spectator}
     if lijf and lijf.valid then lijf.destroy() end
-    p.teleport({a.x, a.y}, f)
   end
+  p.teleport({a.x, a.y}, f)
   n = n + 1
 end
 return {ok = true, aantal = n}

@@ -18,5 +18,9 @@ Nieuwste bovenaan. Augustus 2026: `archief/2026-08/.context/JOURNAL.md`.
 - Inserters kregen 1 coal en vielen na ruim 4 minuten stil. Koen zag het; de
   tests duurden maar 1 minuut. Nu is er een test van 20 minuten
 
+- Mijn "tien" kaarten waren er zes: naburige seeds geven dezelfde kaart (F61)
+- Een server bewaarde haar wereld bij het stoppen, dus tests begonnen niet
+  schoon. Nu start elke server van een kopie
+
 **Volgende stap**
-- Koen keurde de ketens goed voor een eerste test. Nu 2.6: tien kaarten
+- 2.6 is gehaald: de plaatketen werkt op tien echte kaarten. Nu stap 3, meten

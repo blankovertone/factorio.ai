@@ -17,6 +17,9 @@
 .\.venv-x64\Scripts\python.exe -m game.kijk start         # server + drie ketens
 .\.venv-x64\Scripts\python.exe -m game.kijk toeschouwer   # vrije camera
 .\.venv-x64\Scripts\python.exe -m game.kijk bouw          # opnieuw bouwen
+.\.venv-x64\Scripts\python.exe -m game.kijk kaarten       # tien echte kaarten
+.\.venv-x64\Scripts\python.exe -m game.kijk ga 3          # toeschouwers naar kaart 3
+.\.venv-x64\Scripts\python.exe -m game.kijk rondleiding   # alle kaarten na elkaar
 .\.venv-x64\Scripts\python.exe -m game.kijk stop
 .\.venv-x64\Scripts\python.exe -m pytest                  # alle tests
 ```
@@ -34,6 +37,10 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
   `buiten het veld`, `past niet`, `leeg`, `onbekend`, `geblokkeerd`
 - **De tijd staat stil** tot je `wacht(ticks)` vraagt. Zo geven dezelfde acties
   hetzelfde resultaat
+- **Kaarten:** `Wereld(rcon)` is een plat grasveld, `Wereld.kaart(rcon, 3)` een
+  echte Factorio-kaart van 64×64 rond het dichtste ijzererts. `terrein()` geeft
+  wat vrij is en waar erts ligt
+- **Elke start begint met een schone wereld**
 - **Servers** hebben elk een eigen map in `~/factorio-ai/<naam>`, een eigen
   poort en elke start een nieuw wachtwoord. Ze luisteren alleen op deze pc
 

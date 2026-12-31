@@ -1,7 +1,7 @@
 import pytest
 
 from game.server import Server, ServerFout
-from game.wereld import Erts, SpelFout
+from game.wereld import Erts, SpelFout, Wereld
 
 
 def test_wacht_laat_precies_genoeg_ticks_lopen(w):
@@ -43,13 +43,20 @@ def test_aansluiten_zonder_server():
         Server("bestaat-niet", 1, 2).verbind()
 
 
-def test_wachtwoord_is_elke_start_anders_en_kaart_blijft_schoon():
+def test_elke_start_nieuw_wachtwoord_en_schone_wereld():
     s = Server("test-herstart", 34298, 27116)
     gezien = set()
     try:
         for _ in range(2):
-            s.start().sluit()
+            rcon = s.start()
             gezien.add(s._script("wachtwoord"))
+            w = Wereld(rcon)
+            assert w.toestand() == []  # Factorio bewaart de wereld bij het stoppen
+            assert w.rcon.commando("/silent-command rcon.print(#game.surfaces)").strip() == "1"
+            w.reset()
+            assert w.plaats("wooden-chest", 1, 1).ok
+            Wereld.kaart(rcon, 1)
+            rcon.sluit()
             s.stop()
             assert not s.draait()
     finally:

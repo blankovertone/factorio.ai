@@ -26,10 +26,13 @@ case "$actie" in
         --map-gen-settings "$6/map-gen.json" --map-settings "$6/map-settings.json" > "$map/create.log" 2>&1 \
         || { tail -5 "$map/create.log" >&2; exit 5; }
     fi
+    # Factorio bewaart bij het stoppen in het bestand waarmee het startte. Een
+    # kopie dus, zodat elke start met een schone wereld begint.
+    cp "$map/saves/begin.zip" "$map/saves/nu.zip"
     # Alleen leesbaar voor deze gebruiker, zodat een later commando kan aansluiten.
     (umask 077; echo "$5" > "$map/wachtwoord")
     cd "$map"
-    setsid nohup "$spel/bin/x64/factorio" --config "$map/config.ini" --start-server "$map/saves/begin.zip" \
+    setsid nohup "$spel/bin/x64/factorio" --config "$map/config.ini" --start-server "$map/saves/nu.zip" \
       --server-settings "$6/server-settings.json" --bind "127.0.0.1:$3" \
       --rcon-bind "127.0.0.1:$4" --rcon-password "$5" > "$map/server.log" 2>&1 < /dev/null &
     echo $! > "$map/pid"

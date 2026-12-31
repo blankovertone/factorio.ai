@@ -1,7 +1,8 @@
 -- Gedeelde hulpfuncties. Wordt vóór elk ander bestand geplakt; `a` zijn de
 -- argumenten uit Python. Er blijft niets achter in het spel, zodat een speler
 -- die meekijkt nooit een andere toestand heeft dan de server.
-local f = game.surfaces[1]
+-- Elke kaart is een eigen 'surface' op dezelfde server.
+local f = game.surfaces[a.vlak]
 local kracht = game.forces.player
 
 -- Posities zijn altijd de tegel linksboven van een entiteit.
