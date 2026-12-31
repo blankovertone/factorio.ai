@@ -97,7 +97,8 @@ class World:
 
     def terrain(self) -> tuple[list[str], list[str]]:
         """Two small maps of the area, one character per tile.
-        Ground: . free, ~ water, T tree/rock/cliff, # building.
+        Ground: . free, ~ water, T tree/rock/cliff, # building. A building
+        always fits on free tiles; next to a T there may be a bit more room.
         Ore:    . none, i iron, c copper, k coal, s stone, u uranium, o oil."""
         r = self._lua("terrain", area=self.area)
         return r["ground"], r["ore"]
@@ -140,12 +141,37 @@ class World:
         return self._action("insert", x=x, y=y, item=item, count=count)
 
     def state(self) -> list[dict]:
+        """Every building: name, x, y, w, h, direction, contents (everything in
+        it together) and, where it applies:
+          status      why it is idle, or "working"
+          fuel, input, output   what is in each of those inventories
+          burning     {"item", "joules"}: the piece of fuel now in the fire
+          recipe, progress      what is being made, and how far (0 to 1)
+          fluids      amount per fluid
+          lanes       {"left", "right"} of a belt, seen in its direction
+          underground "entrance" or "exit"
+        Ore and loose items are not in here: see ores() and ground_items()."""
         entities = self._lua("state", area=self.area)["entities"] or []
         for e in entities:
             e["x"] -= self.x0
             e["y"] -= self.y0
             e["contents"] = e["contents"] or {}
         return list(entities)
+
+    def ores(self) -> list[dict]:
+        """Every ore tile: name, x, y and exact amount."""
+        return self._found("ores")
+
+    def ground_items(self) -> list[dict]:
+        """Items lying loose on the ground: name, x, y and count."""
+        return self._found("ground_items")
+
+    def _found(self, script: str) -> list[dict]:
+        found = list(self._lua(script, area=self.area)["found"] or [])
+        for f in found:
+            f["x"] -= self.x0
+            f["y"] -= self.y0
+        return found
 
     def at(self, x: int, y: int) -> dict | None:
         for e in self.state():
