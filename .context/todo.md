@@ -134,7 +134,11 @@ eindresultaat. Anders gaat de AI volle belts maken in plaats van science.
 - [ ] 4B.2d Een ore-veld volzetten (Koen): miners en belts zo dat alle ore weg raakt.
       Wat is de beste opzet, en hoeveel volle belts komen er uit het veld naar de
       chests? Eerst als script en meting, dan een voorstel voor de leertaak
-- [ ] 4B.2e Belt balancers (Koen), met splitters en undergrounds. Zelfde aanpak
+      Met burner miners en zonder tweede ronde (Koen); electric miners bij stroom
+- [ ] 4B.2e Belt balancers (Koen), met splitters en undergrounds. Zelfde aanpak.
+      Gelijk (2 naar 2, 4 naar 4) en ongelijk (3 naar 1). Geel tot 4 belts breed;
+      grotere, zoals 7 naar 3, later met rood en blauw omdat die undergrounds
+      verder reiken
 - [ ] 4B.3 Taak uitschrijven, eerst voor platen — **Koen keurt goed**
 - [ ] 4B.4 Script als plafond, willekeurig als vloer
 - [ ] 4B.5 Netwerk: script nadoen, dan verbeteren met RL, 3 seeds
