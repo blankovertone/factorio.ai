@@ -76,9 +76,10 @@ en hebben we een bovengrens.
       aangepast (F70). Koen kijkt nog na op de kijkserver
 - [x] 4.2b2 Omweg met gewone belts (Koen, DEC-34); underground enkel om ergens
       onderdoor te gaan. Opnieuw gemeten (F72); Koen kijkt nog na
-- [ ] 4.2c Staal als opdracht (Koen): ijzer gaat twee keer door een furnace. Eerst
-      de keten als script, dan in de leertaak. Vraagt een langere telling, want
-      er komen maar ongeveer 3 staal per minuut uit, en staal moet onderzocht zijn
+- [x] 4.2c Staal als keten met een script (Koen): ijzer twee keer door een furnace,
+      3 per minuut (F73)
+- [ ] 4.2c2 Staal in de oefening: script, fouten en een langere toets. Nodig voor een
+      examen én voor training; Koen kiest wat het wordt
 - [ ] 4.2d Recepten, snelheden en bouwkost uit het spel lezen en aan de AI tonen
       (DEC-32). De AI ziet al hoeveel stappen iets van het product af is; machine,
       aantallen en tijd nog niet. Dezelfde gegevens dienen voor 4B.1

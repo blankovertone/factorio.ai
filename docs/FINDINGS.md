@@ -206,3 +206,25 @@ met 30 acties (70000 en verder) · vervangt de getallen van F70 ·
   script een goede fabriek herbouwen. Wat er al stond, brengt daarom niets op
 
 **Beperkingen:** enkel het grasveld, één fout tegelijk.
+
+## F73 — Staal: ijzer twee keer door een furnace
+
+**2026-12-31** · één burner drill, grasveld en tien kaarten ·
+`tests/ingame/test_chains.py`, `test_maps.py`; tijden met losse scripts
+
+| Wat | Gemeten |
+|---|---|
+| Staal per minuut | 3, bij elke vorm (0 tot 14 belts) |
+| Eerste staal | na 41 seconden zonder belt, 49 met 14 belts |
+| Wat de rem is | de drill; de tweede furnace kan 3,75 per minuut aan |
+| Coal na 20 minuten | overal nog genoeg |
+
+- **Staal moet onderzocht zijn**, anders weigert de tweede furnace zelfs de iron
+  plates. Onze werelden zetten dat nu aan. Aan leertaak 1 verandert dat niets (384
+  pogingen met en zonder vergeleken)
+- **Een toets voor staal moet langer duren:** 1 minuut aanlopen en 2 minuten tellen.
+  Dan geeft een herstelde keten 6 tot 8 staal
+- **Een voorraad misleidt:** 100 platen in de eerste furnace houden een dode keten
+  8 minuten aan de gang. De controle op nieuw gedolven ore vangt dat op
+
+**Niet getest:** een belt tussen de twee furnaces, en staal in de leertaak zelf.
