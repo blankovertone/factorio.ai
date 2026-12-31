@@ -6,6 +6,7 @@ import threading
 from pathlib import Path
 
 import pytest
+import torch
 
 from game.server import ServerError
 from learn import play as playing
@@ -26,11 +27,12 @@ class OneLane:
 
 
 def test_script_beside_an_untrained_network(w, tmp_path):
+    torch.manual_seed(0)  # without it a lucky one fills the machine that needs coal
     save(Network(Shape(width=8)), tmp_path / "new.pt")
     players = ["script", str(tmp_path / "new.pt")]
-    episodes = evaluate(OneLane(w), players, 1, range(600, 700), 1, ["belt_gap", "coal_gone"])
+    episodes = evaluate(OneLane(w), players, 1, range(600, 700), 1, ["belt_gap", "ore_gone"])
     assert successes(episodes) == {"script": 1, players[1]: 0}
-    assert {(e.job.player, e.fault) for e in episodes} == {(p, f) for p in players for f in ("belt_gap", "coal_gone")}
+    assert {(e.job.player, e.fault) for e in episodes} == {(p, f) for p in players for f in ("belt_gap", "ore_gone")}
     assert "belt_gap" in table(episodes, players) and tmp_path.name in table(episodes, players)
 
 
