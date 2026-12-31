@@ -30,7 +30,7 @@ def test_observation_does_not_name_the_fault(env):
     for fault in NAMES:
         observation = env.reset(5, fault)
         assert set(observation) == {"assignment", "ground", "blocked", "ores", "state", "ground_items",
-                                    "failed", "actions_left", "prices"}
+                                    "failed", "actions_left", "prices", "at_start"}
         assert not [n for n in NAMES if n in json.dumps(observation)]
         observation, _, _, info = env.step(Action("remove", 0, 0))
         assert info == {"fault": fault}

@@ -68,6 +68,7 @@ class View:
         self.is_plate = self.product not in ORE_LETTERS
         self.ground, self.blocked = observation["ground"], observation["blocked"]
         self.prices = observation["prices"]
+        self.at_start = {tuple(e) for e in observation["at_start"]}
         self.size = len(self.ground)
         self.entities = observation["state"]
         self.at = {(e["x"] + i, e["y"] + j): e for e in self.entities for j in range(e["h"]) for i in range(e["w"])}
@@ -82,10 +83,14 @@ class View:
         """Free, or something that can be taken away."""
         return 0 <= x < self.size and 0 <= y < self.size and self.blocked[y][x] == "0"
 
+    def price(self, name: str, x: int, y: int) -> float:
+        """The material for one here: only what is added to the factory counts."""
+        return 0.0 if (name, x, y) in self.at_start else self.prices[name]
+
     def cleaning(self, e: dict) -> float:
         """The cost of taking it away, with the material that comes back. A chest
         with something in it cannot go."""
-        return 0.0 if self.is_stuck(e) else ACTION_COST - self.prices[e["name"]]
+        return 0.0 if self.is_stuck(e) else ACTION_COST - self.price(e["name"], *_spot(e))
 
     def is_stuck(self, e: dict) -> bool:
         return _spot(e) == self.chest or (e["name"] == "wooden-chest" and bool(e["contents"]))
@@ -120,7 +125,7 @@ class View:
             if e or self.ground[y][x] == "T":
                 actions.append(Action("remove", x, y))
         place = Action("place", need.x, need.y, need.name, need.direction, need.underground)
-        cost = (trees + 1 + len(fill)) * ACTION_COST + self.prices[need.name]
+        cost = (trees + 1 + len(fill)) * ACTION_COST + self.price(need.name, need.x, need.y)
         return Work([*actions, place, *fill], cost, cost + sum(max(0.0, self.cleaning(e)) for e in in_the_way))
 
     @staticmethod
@@ -183,16 +188,17 @@ def _dropped(view: View, x: int, y: int, form: str) -> Iterator[Stop]:
 
 def _at_least(view: View) -> dict[Tile, float]:
     """For every tile: what the rest of the way to the chest costs at least. It
-    only counts belts, and everything that stands already as usable. Without it
+    only counts belts, and everything that stands or stood already as usable. Without it
     the search would look at the whole field before it goes around an obstacle."""
     belt, underground = (ACTION_COST + view.prices[n] for n in ("transport-belt", "underground-belt"))
     least = {view.chest: 0.0}
+    known = view.at.keys() | {t for name, x, y in view.at_start for t in Need(name, x, y).tiles()}
     queue = [(0.0, view.chest)]
     while queue:
         cost, tile = heapq.heappop(queue)
         if cost > least[tile]:
             continue
-        built = tile in view.at
+        built = tile in known
         for dx, dy in STEP.values():
             for n in range(1, UNDERGROUND_REACH + 1):
                 t = tile[0] + n * dx, tile[1] + n * dy

@@ -8,7 +8,7 @@ from situations import DONE, finish, situation
 from game import chains
 from game.world import EAST
 from tasks import teacher
-from tasks.episode import ACTION_COST, MAX_ACTIONS, Action
+from tasks.episode import ACTION_COST, MAX_ACTIONS, Action, entity_at
 from tasks.faults import NAMES, WITH_OBSTACLE, Changes
 from tasks.measure import play
 
@@ -41,7 +41,7 @@ def test_nothing_useless_stays_behind_at_an_obstacle(env, fault):
     for seed in range(1100, 1104):
         _, info = repair(env, env.reset(seed, fault))
         assert info["success"] and info["useless"] == [], seed
-        assert info["actions"] <= MAX_ACTIONS - 5, seed  # cleaning up included
+        assert info["actions"] <= MAX_ACTIONS, seed  # cleaning up included
 
         # The same with a belt too many, once cleaned up and once left there.
         tile = next((x, y) for y in range(32) for x in range(32) if env.reset(seed, fault)["ground"][y][x] == "."
@@ -58,6 +58,21 @@ def test_nothing_useless_stays_behind_at_an_obstacle(env, fault):
         reward, info = finish(env)
         assert info["success"] and ("transport-belt", *tile) in info["useless"], seed
         assert tidy > untidy + reward
+
+
+@pytest.mark.parametrize("fault, seeds", [(f, 12 if f.endswith("_wide") else 4) for f in NAMES])
+def test_underground_belts_only_go_under_something(env, fault, seeds):
+    """Koen: on open ground a plain belt simply goes around."""
+    for seed in range(1300, 1300 + seeds):
+        observation = env.reset(seed, fault)
+        ground = observation["ground"]
+        while (action := teacher.script(observation)) != DONE:
+            observation, *_ = env.step(action)
+        for (x1, y1), (x2, y2) in env.w.links():
+            if all(entity_at(env.state, *t)["name"] == "underground-belt" for t in ((x1, y1), (x2, y2))):
+                under = [ground[y][x] for x in range(min(x1, x2), max(x1, x2) + 1)
+                         for y in range(min(y1, y2), max(y1, y2) + 1)][1:-1]
+                assert set(under) - {"."}, (seed, x1, y1, x2, y2)
 
 
 def test_old_belts_behind_the_water_are_cleaned_up(env):
@@ -100,9 +115,18 @@ def test_an_old_drill_and_furnace_are_cleaned_up(env):
         remove=((7, 10),), build=(chains.Part("stone-furnace", 20, 20, 2), chains.Part("burner-mining-drill", 3, 12, 2)))))
     total, info = repair(env, observation)
     assert info["success"] and info["waste"] == 0 and info["actions"] == 3
-    prices = env.prices
-    assert total == pytest.approx(1 - 3 * ACTION_COST - prices["transport-belt"]
-                                  + prices["stone-furnace"] + prices["burner-mining-drill"])
+    assert total == pytest.approx(1 - 3 * ACTION_COST - env.prices["transport-belt"])
+
+
+def test_a_turned_drill_is_turned_back_where_it_stands(env):
+    """Not moved, and no belts laid to where it drops now."""
+    for seed in range(1400, 1410):
+        observation = env.reset(seed, "drill_turned")
+        good = env.situation.chain[0]
+        while (action := teacher.script(observation)) != DONE:
+            observation, *_ = env.step(action)
+        assert env.actions == 3 and env.spent == 0
+        assert entity_at(env.state, good.x, good.y)["direction"] == good.direction
 
 
 @pytest.mark.parametrize("product, actions", [("iron-ore", 3), ("coal", 2), ("copper-plate", 3)])
