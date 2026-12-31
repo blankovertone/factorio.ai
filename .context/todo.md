@@ -63,6 +63,8 @@ en hebben we een bovengrens.
       `docs/leertaken/L1-wat-ontbreekt-er.md`
 - [ ] 4.1a Script ook voor copper, stone en coal (Koen), op grasveld en kaarten.
       Opdracht wordt: lever ore, coal, stone of platen van dit soort
+- [ ] 4.1a2 Keten met belt en furnace, ook op de tien kaarten (Koen: daar lagen nog
+      geen belts)
 - [ ] 4.1b Acties erbij: boom weghalen, chest leegmaken
 - [ ] 4.1c Sneller: minder vaak vragen of de server klaar is, en elke server een
       eigen core. Eerst alle speltests ermee draaien
@@ -95,6 +97,10 @@ eindresultaat. Anders gaat de AI volle belts maken in plaats van science.
 - [ ] 4B.1 Specs, recepten en bouwkost uit het spel zelf lezen, en nameten of de
       theorie klopt
 - [ ] 4B.2 Rekenscript: "ik wil X per seconde, hoeveel heb ik van alles nodig?"
+- [ ] 4B.2b Script met een gedeelde belt (Koen): meerdere drills langs één belt
+      naar een rij furnaces, eerst 5 drills op 4 furnaces. Drills aan beide
+      kanten, zodat beide lanes gevuld zijn. De lengte van de belt volgt uit het
+      aantal machines. Meten: bezetting per furnace en vulling per lane
 - [ ] 4B.3 Taak uitschrijven, eerst voor platen — **Koen keurt goed**
 - [ ] 4B.4 Script als plafond, willekeurig als vloer
 - [ ] 4B.5 Netwerk: script nadoen, dan verbeteren met RL, 3 seeds
