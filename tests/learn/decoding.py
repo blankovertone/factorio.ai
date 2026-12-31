@@ -1,0 +1,74 @@
+"""The way back from the encoding to an observation, to prove that nothing the
+script needs is lost. Names are gone on purpose: iron and copper look the same,
+so every ore comes back as iron ore, every plate as an iron plate, and what the
+assignment has no use for as "something else"."""
+
+import math
+
+import numpy as np
+
+from game.chains import PRODUCTS
+from learn.encoding import (CHANNEL, CHANNELS, CHEST_SLOTS, DIRECTIONS, GLOBAL, GLOBALS, REASONS, STATUSES, Encoded,
+                            slots)
+from tasks.episode import BUILDINGS, MAX_ACTIONS
+from tasks.faults import SIZE
+
+ELSE = "something else"
+
+
+def _number(v: float) -> int:
+    return round(math.expm1(float(v) * 8))
+
+
+def _contents(value, prefix: str, product: str) -> dict[str, int]:
+    names = {"product": product, "raw": PRODUCTS[product], "coal": "coal", "other": ELSE}
+    return {name: _number(value(f"{prefix}:{role}")) for role, name in names.items() if value(f"{prefix}:{role}")}
+
+
+def _building(value, x: int, y: int, product: str) -> dict:
+    name = next((n for n in BUILDINGS if value(f"is:{n}")), ELSE)
+    size = 2 if name in ("burner-mining-drill", "stone-furnace") else 1
+    e = {"name": name, "x": x, "y": y, "w": size, "h": size,
+         "direction": next(d for d in DIRECTIONS if value(f"direction:{d}")),
+         "contents": _contents(value, "holds", product)}
+    for end in ("entrance", "exit"):
+        if value(end):
+            e["underground"] = end
+    for status in STATUSES:
+        if value(f"status:{status}"):
+            e["status"] = status
+    if value("burns"):
+        e["fuel"] = {} if value("no_fuel") else {"coal": _number(value("fuel"))}
+    if name == "wooden-chest":
+        used = round(value("slots") * CHEST_SLOTS)
+        extra = used - slots(e["contents"])  # several kinds of other items
+        e["contents"] |= {f"{ELSE} {i}": 1 for i in range(extra)}
+        assert slots(e["contents"]) == used and value("chest_full") == (used >= CHEST_SLOTS)
+    return e
+
+
+def decode(encoded: Encoded) -> dict:
+    field = np.zeros(len(CHANNELS) * SIZE * SIZE, np.float32)
+    field[encoded.index] = encoded.value
+    field = field.reshape(len(CHANNELS), SIZE, SIZE)
+    g = {name: encoded.globals[i] for name, i in GLOBAL.items()}
+    assert len(encoded.globals) == len(GLOBALS)
+    product = "iron-plate" if g["furnace_steps"] else "coal" if g["product_burns"] else "iron-ore"
+    (chest_y,), (chest_x,) = np.nonzero(field[CHANNEL["assigned_chest"]])
+    letters = {"ground:water": "~", "ground:cliff": "C", "ground:tree": "T"}
+    ground, state, ores, loose = [["."] * SIZE for _ in range(SIZE)], [], [], []
+    for y in range(SIZE):
+        for x in range(SIZE):
+            def value(name: str, x=x, y=y) -> float:
+                return float(field[CHANNEL[name], y, x])
+            if value("blocked"):
+                ground[y][x] = next((c for name, c in letters.items() if value(name)), "?")
+            if value("edge:west") and value("edge:north"):
+                state.append(_building(value, x, y, product))
+            if value("ore"):
+                ores.append({"name": PRODUCTS[product], "x": x, "y": y, "amount": _number(value("ore"))})
+            loose += [{"name": n, "x": x, "y": y, "count": c} for n, c in _contents(value, "loose", product).items()]
+    return {"assignment": {"product": product, "chest": [int(chest_x), int(chest_y)]},
+            "ground": ["".join(row) for row in ground], "ores": ores, "state": state, "ground_items": loose,
+            "failed": next((r for r in REASONS if g[f"failed:{r}"]), None),
+            "actions_left": round(float(g["actions_left"]) * MAX_ACTIONS)}

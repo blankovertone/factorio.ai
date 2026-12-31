@@ -1,0 +1,46 @@
+"""Whole episodes: the players of tasks/ and a network, side by side."""
+
+from learn.evaluate import evaluate, faults_of, successes, table
+from learn.network import Network, Shape, save
+from learn.play import NOISE, Job, Played, Players, play
+from tasks.episode import Repair
+
+
+class OneLane:
+    """Like Lanes, on the server of the tests."""
+
+    def __init__(self, w):
+        self.env, self.players = Repair(w), Players()
+
+    def play(self, jobs, log):
+        return [play(self.env, self.players.get(j), j) for j in jobs]
+
+
+def test_script_beside_an_untrained_network(w, tmp_path):
+    save(Network(Shape(width=8)), tmp_path / "new.pt")
+    players = ["script", str(tmp_path / "new.pt")]
+    episodes = evaluate(OneLane(w), players, 1, range(600, 700), 1, ["belt_gap", "coal_gone"])
+    assert successes(episodes) == {"script": 1, players[1]: 0}
+    assert {(e.job.player, e.fault) for e in episodes} == {(p, f) for p in players for f in ("belt_gap", "coal_gone")}
+    assert "belt_gap" in table(episodes, players) and "network" in table(episodes, players)
+
+
+def test_collecting_disturbs_some_episodes_and_ends_before_the_test(w):
+    lane = OneLane(w)
+    episodes = lane.play([Job(NOISE, seed, 1, test=False, keep=True) for seed in range(700, 720)], print)
+    disturbed = [e for e in episodes if any(t["did"] != t["script"] for t in e.trace)]
+    assert 5 <= len(disturbed) < 20
+    for e in episodes:
+        assert e.success is None and len(e.observations) == len(e.trace) <= 20
+        assert e.trace[-1]["script"]["kind"] == "done" or len(e.trace) == 20 or e in disturbed
+
+
+def test_step_1_has_no_obstacles():
+    assert "water_between" in faults_of(2) and "water_between" not in faults_of(1)
+    assert "chest_full" not in faults_of(1, ["chest_full"])
+
+
+def test_the_same_job_gives_the_same_episode(w):
+    lane, job = OneLane(w), Job(NOISE, 703, 2, test=False, keep=True)
+    first, _, again = lane.play([job, Job("near", 1, 2), job], print)
+    assert isinstance(first, Played) and first == again
