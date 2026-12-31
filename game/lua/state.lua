@@ -54,6 +54,12 @@ for _, e in pairs(surface.find_entities_filtered{area = box(a.area), force = for
     if e.type == 'underground-belt' then
       item.underground = e.belt_to_ground_type == 'input' and 'entrance' or 'exit'
     end
+    if e.type == 'splitter' then
+      for _, side in pairs{'input_priority', 'output_priority'} do
+        local first = e['splitter_' .. side]
+        if first ~= 'none' then item[side] = first end
+      end
+    end
     if e.status then item.status = status_names[e.status] end
     if BELTS[e.type] then read_belt(e, item) else read_machine(e, item) end
     entities[#entities + 1] = item
