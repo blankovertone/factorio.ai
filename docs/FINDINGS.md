@@ -285,3 +285,25 @@ leeg: 33×31 geeft 3,5 volle belts op 7.
 
 De ontwerpen zijn zelf getekend, niet opgezocht. **Niet getest:** rode en blauwe belts,
 7-3, 3-4 en 4-3, en of er kleinere ontwerpen bestaan.
+
+## F76 — Staal en stone bricks als examen: het script haalt alles
+
+**2026-12-31** · leertaak 1 met een gekozen product, grasveld, 100 seeds per fout vanaf
+70000 · `python -m tasks.repair measure --product steel-plate` (of `stone-brick`) ·
+`tests/tasks/test_exam_products.py`
+
+| Geslaagd op 1600 | Staal | Bricks |
+|---|---|---|
+| Script | 1600, geen verspilling | 1600, geen verspilling |
+| Willekeurig | 55 | 57 |
+| Niets doen | 100 | 100 |
+
+- **Niets doen slaagt enkel bij "geen fout"**, en willekeurig bijna alleen daar
+- **30 acties volstaan:** gemiddeld 4,1, hoogstens 19 (breed water)
+- **De gewone oefening is niet veranderd:** 116.000 situaties en 960 gespeelde
+  pogingen zijn byte voor byte gelijk aan vroeger
+- **Bricks lijken op platen, staal niet** (twee furnaces). Twee aparte scores dus
+- **Verborgen fout bij staal:** zonder coal in de laatste inserter toont het spel "wacht
+  op items" in plaats van "geen brandstof". Apart rapporteren in het examen
+
+**Niet getest:** een netwerk op deze producten, en deze producten op echte kaarten.
