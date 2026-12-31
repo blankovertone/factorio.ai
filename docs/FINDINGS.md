@@ -258,10 +258,12 @@ berekening tien keer zo lang.
 Geen echte kaart, geen grillige rand. Op velden met een onhandige maat blijven belts half
 leeg: 33×31 geeft 3,5 volle belts op 7.
 
-## F75 — Balancers tot 4 breed werken; lussen hebben voorrang nodig
+## F75 — Balancers tot 4 breed werken, ook met een belt dicht of leeg
 
 **2026-12-31** · elke keuze van volle en lege ingangen en open en dichte uitgangen ·
-`python -m game.balancers every`, `jams` · `tests/ingame/test_balancers.py`
+`python -m game.balancers every`, `uneven`, `jams` · `tests/ingame/test_balancers.py`
+
+**De gewone ontwerpen**
 
 - **Met alles open en vol verdeelt elk ontwerp gelijk**, behalve 3-1 zonder lus (1:1:2)
 - **Volle doorvoer in elk geval:** 2-2, 2-1, 1-2, 1-3, 3-1, 1-4, 2-3, 3-2, en de grote
@@ -270,10 +272,38 @@ leeg: 33×31 geeft 3,5 volle belts op 7.
   leeg zijn. Met voorrang niets
 - **Niet vastgelopen** na 10 minuten dicht en een uur draaien, ook met één lane
 - **Niet perfect gelijk als er een belt dicht of leeg is:** 4-4 en alles met een 3 of 4,
-  hoogstens dubbel zoveel op één belt. Geen belt staat stil
+  hoogstens dubbel zoveel op één belt. Geen belt staat stil. Daarvoor dient de tweede reeks
 - **Alles open testen volstaat niet:** een 2-3 met een splitter minder haalt dan 1,00,
   maar laat met één ingang een uitgang leeg of valt stil
 - **Een balancer verplaatst niets tussen de lanes**, behalve de lane balancer
+
+**Altijd gelijk** (namen op `even`; Koen, DEC-36). Alle drie de cijfers minstens 0,98 in
+elk geval:
+
+| Soort | Gevallen | Tegels | Splitters | Grondstof |
+|---|---|---|---|---|
+| 1-3 | 7 | 5×10 | 7 | 234 |
+| 3-1 | 7 | 5×10 | 7 | 236 |
+| 2-3 | 21 | 6×12 | 8 | 272 |
+| 3-2 | 21 | 6×12 | 8 | 280 |
+| 1-4 | 15 | 7×12 | 10 | 331 |
+| 2-4 | 45 | 8×14 | 11 | 382 |
+| 4-2 | 45 | 8×14 | 11 | 374 |
+| 4-4 | 225 | 13×20 | 16 | 788 |
+
+- **Eerst gezocht in een rekenmodel**, dan in het spel gemeten. Een 4-4 met 14 splitters
+  was in het model niet altijd gelijk; met 16 hangt het af van hoe de lus gekruist is
+- **Ook met ongelijke, niet volle aanvoer gelijk** (20, 12, 6 en 0 burner inserters,
+  elke ingang krijgt elk aantal een keer, alles open en telkens één uitgang dicht;
+  `uneven`). De gewone ontwerpen dan niet: met een uitgang dicht geeft de 4-4 684, 342 en
+  342, en de kleine 4-2 haalt met alles open 82%. Bij vier volle belts lijkt die in orde
+- **Niet vastgelopen** na 10 minuten dicht en een uur draaien, ook met één lane
+- **Een burner inserter brengt 36 items per minuut**: 24 geven 864, 28 een volle belt
+- **Een grote lus heeft tijd nodig:** de ingangen van de 4-4 waren na 5 minuten in 29
+  gevallen nog tot 22% ongelijk, na 15 minuten niet meer. De uitgangen waren meteen gelijk
+- **Het idee is bekend** als "universal balancer": de overloop van dichte belts gaat terug
+  naar het begin ([wiki](https://wiki.factorio.com/Balancers)). Er is geen ontwerp
+  overgenomen; een eigen programma plaatste de splitters en legde de belts
 
 **De drie kleuren, uit het spel gelezen** (`colours`; enkel geel is nagemeten):
 
@@ -284,4 +314,5 @@ leeg: 33×31 geeft 3,5 volle belts op 7.
 | Blauw | 2700 | 8 belts | 51,5 / 148,75 / 448,5 |
 
 De ontwerpen zijn zelf getekend, niet opgezocht. **Niet getest:** rode en blauwe belts,
-7-3, 3-4 en 4-3, en of er kleinere ontwerpen bestaan.
+7-3, 3-4, 4-3 en 3-3, halfvolle belts bij de tweede reeks, en of er kleinere ontwerpen
+bestaan.

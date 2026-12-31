@@ -30,12 +30,11 @@ from game.server import Server
 from game.world import GameError, World
 
 X0, Y0 = 200, -60
-COLUMNS = 6
-CELL_W = 32       # a balancer with its text
-TEXT_X = 8        # where that text starts
+WIDTH = 192       # a row goes no further: right of it there is room to build by hand
+TEXT_W = 24       # room for the text beside a balancer
 GAP = 3           # free tiles between two rows
 ORE_PER_TILE = 1_000_000  # a drill needs 185 days for its four tiles
-WARM_UP = 5 * rig.MINUTE  # until the loops have settled
+WARM_UP = 5 * rig.MINUTE  # until the loops have settled, or nearly
 LOOKS = 100
 
 
@@ -61,18 +60,29 @@ class Balancer:
     title: str
     name: str                       # in DESIGNS
     blocked: tuple[int, ...] = ()   # outputs, counted from 0
-    supply: str = "full"
+    # What comes in, from balancers.SUPPLIES. Not the same on every input and
+    # not full: full belts go through a splitter as if it were not there (F77).
+    supplies: tuple[str, ...] = balancers.UNEVEN
+
+    @property
+    def fed(self) -> list[str]:
+        return list(self.supplies[:len(DESIGNS[self.name].inputs)])
 
     @property
     def size(self) -> tuple[int, int]:
-        return CELL_W, balancers.height_of(DESIGNS[self.name])
+        return self.text_x + TEXT_W, balancers.height_of(DESIGNS[self.name])
+
+    @property
+    def text_x(self) -> int:
+        return balancers.width_of(DESIGNS[self.name]) + 1
 
 
 FIELDS = [Field("Ore field 30 x 30: drills on both sides, lines merged", "merged", 28, 2),
           # A quarter of a belt each: 7 burner inserters take that.
           Field("Ore field 30 x 30: drills on one side", "one side", 7, 1)]
+FULL = ("32 inserters",) * 4
 BALANCERS = [
-    Balancer("Lane balancer, only the left lane comes in", "lanes", supply="left"),
+    Balancer("Lane balancer, only the left lane comes in", "lanes", supplies=("10 inserters, one lane",)),
     Balancer("2 to 2", "2 to 2"),
     Balancer("2 to 1", "2 to 1"),
     Balancer("1 to 2", "1 to 2"),
@@ -89,10 +99,20 @@ BALANCERS = [
     Balancer("2 to 4, large", "2 to 4 full"),
     Balancer("2 to 3", "2 to 3"),
     Balancer("2 to 3, output 3 blocked", "2 to 3", (2,)),
-    Balancer("2 to 3 without priority, output 3 blocked", "2 to 3 loop", (2,)),
+    Balancer("Full belts: 2 to 3, no priority, 3 blocked", "2 to 3 loop", (2,), FULL),
+    Balancer("Full belts: 2 to 3, priority, 3 blocked", "2 to 3", (2,), FULL),
     Balancer("3 to 2", "3 to 2"),
     Balancer("4 to 4, large", "4 to 4 full"),
     Balancer("4 to 4, large, output 4 blocked", "4 to 4 full", (3,)),
+    Balancer("1 to 3 even, output 2 blocked", "1 to 3 even", (1,)),
+    Balancer("3 to 1 even", "3 to 1 even"),
+    Balancer("2 to 3 even, output 3 blocked", "2 to 3 even", (2,)),
+    Balancer("3 to 2 even", "3 to 2 even"),
+    Balancer("1 to 4 even, output 2 blocked", "1 to 4 even", (1,)),
+    Balancer("2 to 4 even, output 4 blocked", "2 to 4 even", (3,)),
+    Balancer("4 to 2 even", "4 to 2 even"),
+    Balancer("4 to 4 even, output 4 blocked", "4 to 4 even", (3,)),
+    Balancer("Full belts: 4 to 4 even, all open", "4 to 4 even", supplies=FULL),
 ]
 PARTS: list[Field | Balancer] = [*FIELDS, *BALANCERS]
 
@@ -105,10 +125,13 @@ def places() -> list[tuple[int, int]]:
         found.append((x, y))
         x += f.size[0] + GAP
     y += max(f.size[1] for f in FIELDS) + GAP
-    for i in range(0, len(BALANCERS), COLUMNS):
-        row = BALANCERS[i:i + COLUMNS]
-        found += [(CELL_W * j, y) for j in range(len(row))]
-        y += max(b.size[1] for b in row) + GAP
+    x = deepest = 0
+    for b in BALANCERS:
+        width, height = b.size
+        if x + width > WIDTH:
+            x, y, deepest = 0, y + deepest + GAP, 0
+        found.append((x, y))
+        x, deepest = x + width, max(deepest, height)
     return found
 
 
@@ -147,10 +170,11 @@ def build_field(w: World, f: Field) -> Callable[[], int]:
 def build_balancer(w: World, b: Balancer) -> World:
     """Returns the area with the belts behind the outputs."""
     design = DESIGNS[b.name]
-    outputs = balancers.install(w, design, [b.supply] * len(design.inputs), b.blocked)
+    outputs = balancers.install(w, design, b.fed, b.blocked)
     width, height = design.size
-    _write(w, TEXT_X, 3, [b.title, f"{width} x {height} tiles, {design.cost(w):.0f} raw material",
-                          "Free: what comes in and what takes it away"])
+    _write(w, b.text_x, 3, [b.title, f"{width} x {height} tiles, {design.cost(w):.0f} raw material",
+                            "Burner inserters per input: " + ", ".join("0" if s == "empty" else s.split()[0] for s in b.fed),
+                            "Free: nuclear fuel, chests that stay full, and what takes it away"])
     return World(w.rcon, w.x0 + 1, w.y0 + outputs[0][1], width, balancers.OUTLET - 1, as_is=True)
 
 
@@ -159,7 +183,7 @@ def outcome(b: Balancer, looks: list[dict]) -> Outcome:
     flow = tuple((0.0,) * len(design.inputs) if i in b.blocked else
                  balancers.flow_of([e for e in looks if e["x"] == column], len(design.inputs))
                  for i, column in enumerate(design.outputs))
-    return Outcome(flow, tuple(sum(balancers.SUPPLIES[b.supply]) for _ in design.inputs),
+    return Outcome(flow, tuple(sum(balancers.SUPPLIES[s]) for s in b.fed),
                    tuple(0 if i in b.blocked else rig.FULL_BELT for i in range(len(design.outputs))),
                    (None,) * len(design.outputs))
 
@@ -197,6 +221,7 @@ def build(rcon: Rcon, let_pass: Callable[[World, int], None] = pass_live) -> lis
         worlds = [_world_of(rcon, i) for i in range(len(PARTS))]
         ore_left = [build_field(w, f) for w, f in zip(worlds, FIELDS)]
         belts = [build_balancer(w, b) for w, b in zip(worlds[len(FIELDS):], BALANCERS)]
+        rig.refuel(all_of_it)
         if live:
             all_of_it.resume()
             all_of_it.say(f"[AI] {len(PARTS)} parts built; the measured results follow in 6 minutes")
@@ -212,8 +237,8 @@ def build(rcon: Rcon, let_pass: Callable[[World, int], None] = pass_live) -> lis
         results: list[float | Outcome] = [*mined, *(outcome(b, seen) for b, seen in zip(BALANCERS, looks))]
         for w, f, ore in zip(worlds, FIELDS, mined):
             _write(w, ore_field.MARGIN, 4, [f"Measured: {ore:.0f} ore per minute, {ore / rig.FULL_BELT:.1f} full belts"])
-        for w, r in zip(worlds[len(FIELDS):], results[len(FIELDS):]):
-            _write(w, TEXT_X, 6, ["Measured, per minute:", f"in {_numbers(r.taken)}", f"out {_numbers(r.given)}",
+        for w, b, r in zip(worlds[len(FIELDS):], BALANCERS, results[len(FIELDS):]):
+            _write(w, b.text_x, 7, ["Measured, per minute:", f"in {_numbers(r.taken)}", f"out {_numbers(r.given)}",
                                   f"{r.throughput:.0%} of what is possible", f"even: in {r.even_inputs:.0%}, out {r.even_outputs:.0%}"])
         return results
     finally:
