@@ -10,7 +10,8 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 ### DEC-34 · 2026-12-31 · Omweg met gewone belts
 
 **Beslissing (Koen):** op vrije grond legt de AI gewone belts om het water of de
-klif heen. Een underground belt dient om ergens onderdoor te gaan.
+klif heen. Een underground belt dient om ergens onderdoor te gaan, vooral als
+lijnen elkaar kruisen. Eén tegel overbruggen is duur, maar soms nodig.
 
 **Uitwerking:** het script koos undergrounds omdat een actie veel zwaarder telde
 dan materiaal. We verlagen de prijs van een actie, zodat het uit de beloning
