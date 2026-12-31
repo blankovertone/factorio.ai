@@ -136,7 +136,9 @@ eindresultaat. Anders gaat de AI volle belts maken in plaats van science.
       chests? Eerst als script en meting, dan een voorstel voor de leertaak
       Met burner miners en zonder tweede ronde (Koen); electric miners bij stroom
 - [ ] 4B.2e Belt balancers (Koen), met splitters en undergrounds. Zelfde aanpak.
-      Gelijk (2 naar 2, 4 naar 4) en ongelijk (3 naar 1). Geel tot 4 belts breed;
+      Gelijk (2 naar 2, 4 naar 4) en ongelijk (3 naar 1, 1 naar 4, 2 naar 3).
+      Er zijn meerdere goede oplossingen: wat telt is dat alle in- en uitgangen
+      evenwichtig gebruikt worden. Geel tot 4 belts breed;
       grotere, zoals 7 naar 3, later met rood en blauw omdat die undergrounds
       verder reiken
 - [ ] 4B.3 Taak uitschrijven, eerst voor platen — **Koen keurt goed**
