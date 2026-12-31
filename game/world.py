@@ -89,7 +89,7 @@ class World:
         r = w._lua("map", seed=number * 1000, size=size)
         if not r["ok"]:
             raise GameError(f"map {number}: {r['reason']}")
-        w.x0, w.y0 = r["x"] - size // 2, r["y"] - size // 2
+        w.x0, w.y0 = r["x"], r["y"]
         w.area |= {"x": w.x0, "y": w.y0}
         if not as_is:
             w.clear()
@@ -131,7 +131,20 @@ class World:
             return Result(False, "invalid direction")
         return self._action("place", name=name, x=x, y=y, direction=direction, underground=underground)
 
+    def add_obstacle(self, kind: str, x: int, y: int, direction: int = NORTH) -> Result:
+        """Puts a "tree", "water" or "cliff" in the way on purpose, on the grass
+        field; reset() removes it. A cliff covers more tiles than (x, y) and only
+        fits on the game's own grid of 4x4 tiles; it runs along `direction`."""
+        if self.is_natural:
+            raise GameError("a real map has its own obstacles")
+        direction = _whole(direction)
+        if direction not in (NORTH, EAST, SOUTH, WEST):
+            return Result(False, "invalid direction")
+        return self._action("obstacle", kind=kind, x=x, y=y, direction=direction)
+
     def remove(self, x: int, y: int) -> Result:
+        """Takes away the building, tree or rock on this tile, one at a time.
+        Water and cliffs stay: reason "water" or "cliff"."""
         return self._action("remove", x=x, y=y)
 
     def insert(self, x: int, y: int, item: str, count: int) -> Result:

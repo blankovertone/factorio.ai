@@ -17,6 +17,11 @@ local function entity_at(x, y)
     if e.type ~= 'character' then return e end
   end
 end
+-- Everything that covers a part of this tile. A bit smaller than the tile, or
+-- the game also counts what only touches its edge.
+local function on_tile(x, y, kinds)
+  return surface.find_entities_filtered{area = {{x + 0.01, y + 0.01}, {x + 0.99, y + 0.99}}, type = kinds}
+end
 local function fail(reason) return {ok = false, reason = reason} end
 local function inside(area, x, y, w, h)
   return x >= area.x and y >= area.y and x + w <= area.x + area.w and y + h <= area.y + area.h
@@ -35,6 +40,9 @@ local MARGIN = 5
 local function remove_ground_items(area)
   for _, e in pairs(surface.find_entities_filtered{area = box(area, MARGIN), type = 'item-entity'}) do e.destroy() end
 end
+-- What a player can take away: trees and rocks.
+local NATURE = {'tree', 'simple-entity'}
+local function is_water(x, y) return surface.get_tile(x, y).collides_with('player-layer') end
 -- New ore removes random trees and cliffs around it, unless told not to.
 local function put_ore(name, position, amount)
   return surface.create_entity{name = name, position = position, amount = amount,
@@ -44,6 +52,7 @@ local function generate(s, position, chunks)
   s.request_to_generate_chunks(position, chunks)
   s.force_generate_chunk_requests()
 end
--- Real maps only: a surface with a copy of the ore as it was at the start.
+-- Real maps only: a surface with a copy of the ore, trees and rocks as they
+-- were at the start.
 local original_name = a.surface .. '-original'
 local original = game.surfaces[original_name]

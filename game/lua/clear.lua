@@ -1,5 +1,5 @@
--- Makes the area as it was before anything was built. Trees, cliffs and water
--- are left alone: nothing we do removes them.
+-- Makes the area as it was before anything was built. Cliffs and water are left
+-- alone: nothing we do removes them.
 for _, e in pairs(surface.find_entities_filtered{area = box(a.area), force = force}) do
   if e.valid and e.type ~= 'character' then e.destroy() end
 end
@@ -12,6 +12,13 @@ if original then
   for _, e in pairs(surface.find_entities_filtered(ore)) do e.destroy() end
   for _, e in pairs(original.find_entities_filtered(ore)) do
     put_ore(e.name, e.position, e.amount).graphics_variation = e.graphics_variation
+  end
+  -- Trees and rocks too, all of them: pollution also changes how a tree looks.
+  local nature = {area = box(a.area, MARGIN), type = NATURE}
+  for _, e in pairs(surface.find_entities_filtered(nature)) do e.destroy() end
+  local copies = original.find_entities_filtered(nature)
+  if #copies > 0 then
+    original.clone_entities{entities = copies, destination_offset = {0, 0}, destination_surface = surface}
   end
 end
 return {ok = true}

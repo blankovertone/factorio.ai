@@ -22,7 +22,7 @@ def snapshot(lua):
             local lines = {{'pollution ' .. s.get_total_pollution()}}
             for _, e in pairs(s.find_entities_filtered{{area = {box}}}) do
               lines[#lines + 1] = table.concat({{e.name, e.position.x, e.position.y, e.force.name,
-                e.type == 'resource' and e.amount or '', e.type == 'tree' and e.tree_stage_index or '',
+                e.type == 'resource' and e.amount or '', e.type == 'tree' and e.tree_stage_index .. '/' .. e.tree_color_index .. '/' .. e.tree_gray_stage_index or '',
                 e.type == 'cliff' and e.cliff_orientation or '', e.graphics_variation or ''}}, ' ')
             end
             for _, t in pairs(s.find_tiles_filtered{{area = {box}}}) do
@@ -83,16 +83,46 @@ def play(m):
     return drill
 
 
-@pytest.mark.parametrize("again", [
+AGAIN = pytest.mark.parametrize("again", [
     lambda m: m.clear() or m,
     lambda m: World.map(m.rcon, 5),
 ], ids=["clear", "map"])
+
+
+@AGAIN
 def test_used_map_equals_a_fresh_one(w, snapshot, again):
     m = World.map(w.rcon, 5)
     fresh = snapshot(m)
     assert play(m).ok
     assert snapshot(m) != fresh
     assert snapshot(again(m)) == fresh
+
+
+@AGAIN
+def test_removed_trees_and_rocks_come_back(w, lua, snapshot, again):
+    m = World.map(w.rcon, 5)
+    fresh = snapshot(m)
+    ground = m.terrain()[0]
+    removed = sum(m.remove(x, y).ok for y in range(64) for x in range(64) if ground[y][x] == "T")
+    # Pollution takes leaves and colour; it takes hours, so do it by hand.
+    lua(m, f"for _, e in pairs(s.find_entities_filtered{{type = 'tree', area = {{{{{m.x0}, {m.y0}}}, "
+           f"{{{m.x0 + 64}, {m.y0 + 64}}}}}}}) do e.tree_stage_index = 3 e.tree_gray_stage_index = 2 end")
+    used = snapshot(m)
+    assert removed > 400 and len(used) == len(fresh) - removed
+    assert snapshot(again(m)) == fresh
+
+
+def test_removed_rocks_come_back(w, snapshot):
+    m = World.map(w.rcon, 2)
+    fresh = snapshot(m)
+    rocks = [line for line in fresh if line.startswith("rock-")]
+    assert len(rocks) >= 8
+    for line in rocks:
+        _, x, y, *_ = line.split()
+        m.remove(int(float(x)) - m.x0, int(float(y)) - m.y0)
+    assert len([line for line in snapshot(m) if line.startswith("rock-")]) < len(rocks)
+    m.clear()
+    assert snapshot(m) == fresh
 
 
 def test_restored_map_equals_what_factorio_generated(w, snapshot):

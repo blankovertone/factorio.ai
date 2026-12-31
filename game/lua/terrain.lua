@@ -4,8 +4,7 @@ local ground, ore = {}, {}
 for y = 1, r.h do
   ground[y], ore[y] = {}, {}
   for x = 1, r.w do
-    local t = surface.get_tile(r.x + x - 1, r.y + y - 1)
-    ground[y][x] = t.collides_with('player-layer') and '~' or '.'
+    ground[y][x] = is_water(r.x + x - 1, r.y + y - 1) and '~' or '.'
     ore[y][x] = '.'
   end
 end
@@ -20,10 +19,7 @@ for _, e in pairs(surface.find_entities_filtered{area = {{r.x, r.y}, {r.x + r.w,
     for y = math.floor(b.left_top.y) - 1, math.ceil(b.right_bottom.y) do
       for x = math.floor(b.left_top.x) - 1, math.ceil(b.right_bottom.x) do
         local row = ground[y - r.y + 1]
-        if row and row[x - r.x + 1] == '.'
-           and surface.count_entities_filtered{area = {{x, y}, {x + 1, y + 1}}, type = 'cliff', limit = 1} > 0 then
-          row[x - r.x + 1] = 'T'
-        end
+        if row and row[x - r.x + 1] == '.' and #on_tile(x, y, 'cliff') > 0 then row[x - r.x + 1] = 'T' end
       end
     end
   elseif e.type ~= 'character' and e.prototype.collision_mask['object-layer'] then

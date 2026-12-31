@@ -1,6 +1,6 @@
 -- Makes sure the map with this seed exists and returns the iron ore closest to
--- the starting point. The first time it also keeps a copy of all ore on a
--- second surface, so clear.lua can put mined ore back.
+-- the starting point. The first time it also keeps a copy of all ore, and of the
+-- trees and rocks in the area, on a second surface, so clear.lua can put them back.
 local radius = 224
 if not original then
   local settings = game.surfaces['nauvis'].map_gen_settings
@@ -16,6 +16,8 @@ for _, e in pairs((original or surface).find_entities_filtered{name = 'iron-ore'
   if not distance or d < distance then iron, distance = e.position, d end
 end
 if not iron then return fail('no iron ore nearby') end
+local half = math.floor(a.size / 2)
+local area = {x = math.floor(iron.x) - half, y = math.floor(iron.y) - half, w = a.size, h = a.size}
 if not original then
   -- The edge of the area must exist too when the ore is far away.
   local chunks = math.ceil(a.size / 64) + 1
@@ -24,7 +26,11 @@ if not original then
   generate(original, {0, 0}, radius / 32)
   generate(original, iron, chunks)
   for _, e in pairs(original.find_entities()) do e.destroy() end
-  surface.clone_entities{entities = surface.find_entities_filtered{type = 'resource'},
-                         destination_offset = {0, 0}, destination_surface = original}
+  local nature = surface.find_entities_filtered{area = box(area, MARGIN), type = NATURE}
+  for _, found in pairs{surface.find_entities_filtered{type = 'resource'}, nature} do
+    if #found > 0 then
+      surface.clone_entities{entities = found, destination_offset = {0, 0}, destination_surface = original}
+    end
+  end
 end
-return {ok = true, x = math.floor(iron.x), y = math.floor(iron.y)}
+return {ok = true, x = area.x, y = area.y}
