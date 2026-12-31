@@ -8,10 +8,11 @@ import math
 import numpy as np
 
 from game.chains import PRODUCTS
-from learn.encoding import (CHANNEL, CHANNELS, CHEST_SLOTS, DIRECTIONS, GLOBAL, GLOBALS, REASONS, STATUSES, Encoded,
-                            slots)
+from learn.encoding import (CHANNEL, CHANNELS, DIRECTIONS, GLOBAL, GLOBALS, PRICE, REASONS, STATUSES, Encoded, slots)
 from tasks.episode import BUILDINGS, MAX_ACTIONS
 from tasks.faults import SIZE
+from tasks.flow import is_full
+from tasks.parts import CHEST_SLOTS
 
 ELSE = "something else"
 
@@ -43,7 +44,7 @@ def _building(value, x: int, y: int, product: str) -> dict:
         used = round(value("slots") * CHEST_SLOTS)
         extra = used - slots(e["contents"])  # several kinds of other items
         e["contents"] |= {f"{ELSE} {i}": 1 for i in range(extra)}
-        assert slots(e["contents"]) == used and value("chest_full") == (used >= CHEST_SLOTS)
+        assert slots(e["contents"]) == used and value("chest_full") == is_full(e, product)
     return e
 
 
@@ -56,19 +57,23 @@ def decode(encoded: Encoded) -> dict:
     product = "iron-plate" if g["furnace_steps"] else "coal" if g["product_burns"] else "iron-ore"
     (chest_y,), (chest_x,) = np.nonzero(field[CHANNEL["assigned_chest"]])
     letters = {"ground:water": "~", "ground:cliff": "C", "ground:tree": "T"}
-    ground, state, ores, loose = [["."] * SIZE for _ in range(SIZE)], [], [], []
+    ground, blocked = ([[c] * SIZE for _ in range(SIZE)] for c in ".0")
+    state, ores, loose = [], [], []
     for y in range(SIZE):
         for x in range(SIZE):
             def value(name: str, x=x, y=y) -> float:
                 return float(field[CHANNEL[name], y, x])
             if value("blocked"):
-                ground[y][x] = next((c for name, c in letters.items() if value(name)), "?")
+                blocked[y][x] = "1"
+            ground[y][x] = next((c for name, c in letters.items() if value(name)), ".")
             if value("edge:west") and value("edge:north"):
                 state.append(_building(value, x, y, product))
             if value("ore"):
                 ores.append({"name": PRODUCTS[product], "x": x, "y": y, "amount": _number(value("ore"))})
             loose += [{"name": n, "x": x, "y": y, "count": c} for n, c in _contents(value, "loose", product).items()]
     return {"assignment": {"product": product, "chest": [int(chest_x), int(chest_y)]},
-            "ground": ["".join(row) for row in ground], "ores": ores, "state": state, "ground_items": loose,
+            "ground": ["".join(row) for row in ground], "blocked": ["".join(row) for row in blocked], "ores": ores, "state": state, "ground_items": loose,
             "failed": next((r for r in REASONS if g[f"failed:{r}"]), None),
+            # Prices are a whole number of thousandths or halves of it.
+            "prices": {n: round(float(g[f"price:{n}"]) / PRICE, 5) for n in BUILDINGS},
             "actions_left": round(float(g["actions_left"]) * MAX_ACTIONS)}

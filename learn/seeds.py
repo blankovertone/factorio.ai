@@ -5,7 +5,9 @@ tasks/ measures and tests with seeds below 1 000 000; those stay out of it."""
 TRAIN = range(1_000_000, 2_000_000)
 DAGGER = range(2_000_000, 3_000_000)  # also trained on, once the network plays
 VALIDATION = range(3_000_000, 3_100_000)  # to choose the best model
-TEST = range(4_000_000, 4_100_000)  # only for the result that is reported
+# Only for a result that is reported. The first 2000 were used for the trial of
+# 2026-12-31; a next result starts behind them.
+TEST = range(4_000_000, 4_100_000)
 
 
 def take(which: range, first: int, count: int) -> range:

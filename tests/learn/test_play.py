@@ -1,6 +1,9 @@
 """Whole episodes: the players of tasks/ and a network, side by side."""
 
+import subprocess
+import sys
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -28,7 +31,7 @@ def test_script_beside_an_untrained_network(w, tmp_path):
     episodes = evaluate(OneLane(w), players, 1, range(600, 700), 1, ["belt_gap", "coal_gone"])
     assert successes(episodes) == {"script": 1, players[1]: 0}
     assert {(e.job.player, e.fault) for e in episodes} == {(p, f) for p in players for f in ("belt_gap", "coal_gone")}
-    assert "belt_gap" in table(episodes, players) and "network" in table(episodes, players)
+    assert "belt_gap" in table(episodes, players) and tmp_path.name in table(episodes, players)
 
 
 def test_collecting_disturbs_some_episodes_and_ends_before_the_test(w):
@@ -64,6 +67,21 @@ def test_a_lane_connects_again_after_a_hiccup(monkeypatch):
     assert playing._connect(Server(2), threading.Lock()) == "rcon"
     with pytest.raises(ServerError):
         playing._connect(Server(3), threading.Lock())
+
+
+def test_the_program_ends_after_an_error():
+    """It once waited forever for somebody to take the jobs that were left."""
+    code = """if True:
+        from game.server import Server
+        from learn.play import Job, Lanes
+        lanes = Lanes([Server("net-nowhere", 1, 1)])
+        try:
+            list(lanes.play([Job("idle", s, 1) for s in range(20_000)]))
+        finally:
+            lanes.close()"""
+    r = subprocess.run([sys.executable, "-c", code], cwd=Path(playing.__file__).parent.parent, timeout=90,
+                       capture_output=True, text=True)
+    assert r.returncode and "net-nowhere is not running" in r.stderr
 
 
 def test_step_1_has_no_obstacles():

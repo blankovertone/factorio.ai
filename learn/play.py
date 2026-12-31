@@ -51,6 +51,7 @@ class Played:
     success: bool | None = None
     reward: float = 0.0
     actions: int = 0
+    useless: int | None = None  # buildings that took no part, at the end
     # Per decision: what was done, by the player or as a disturbance, what the
     # script wanted, did that agree, and why the action failed.
     trace: list[dict] = field(default_factory=list)
@@ -109,7 +110,7 @@ def play(env: Repair, player: Player, job: Job) -> Played:
         played.trace[-1]["failed"] = observation["failed"]
         played.reward += reward
         if finished:
-            played.success = bool(info["success"])
+            played.success, played.useless = bool(info["success"]), len(info["useless"])
     played.actions = env.actions
     return played
 
@@ -172,6 +173,9 @@ class Lanes:
             return result
 
     def close(self) -> None:
+        # After an error there are jobs nobody will take. Python would wait for
+        # them forever when it ends.
+        self.jobs.cancel_join_thread()
         for _ in self.processes:
             self.jobs.put(None)
         for p in self.processes:

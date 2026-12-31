@@ -12,7 +12,8 @@ from learn.encoding import CHANNEL, encode
 from tasks.episode import BUILDINGS, KINDS, Action
 from tasks.teacher import script
 
-BLANK = {"assignment": {"product": "iron-ore", "chest": [9, 9]}, "ground": ["." * 32] * 32, "ores": [], "state": [],
+BLANK = {"assignment": {"product": "iron-ore", "chest": [9, 9]}, "ground": ["." * 32] * 32,
+         "blocked": ["0" * 32] * 32, "prices": {}, "ores": [], "state": [],
          "ground_items": [], "failed": None, "actions_left": 20}
 
 
@@ -30,6 +31,8 @@ def test_the_encoding_keeps_what_the_script_does_not_use_yet(situations):
         back = decode(encode(observation))
         assert back["assignment"]["chest"] == observation["assignment"]["chest"]
         assert (back["failed"], back["actions_left"]) == (observation["failed"], observation["actions_left"])
+        assert back["blocked"] == observation["blocked"]
+        assert back["prices"] == pytest.approx(observation["prices"])
         assert [r.replace("#", ".") for r in observation["ground"]] == back["ground"]
         assert [(o["x"], o["y"], o["amount"]) for o in back["ores"]] == [
             (o["x"], o["y"], o["amount"]) for o in observation["ores"]]
@@ -39,7 +42,8 @@ def test_the_encoding_keeps_what_the_script_does_not_use_yet(situations):
 
 
 def test_ground_with_an_unknown_name_is_still_blocked():
-    lava = copy.deepcopy(BLANK) | {"ground": ["L" + "." * 31] + ["." * 32] * 31}
+    lava = copy.deepcopy(BLANK) | {"ground": ["L" + "." * 31] + ["." * 32] * 31,
+                                   "blocked": ["1" + "0" * 31] + ["0" * 32] * 31}
     assert set(encode(lava).index) - set(encode(BLANK).index) == {CHANNEL["blocked"] * 32 * 32}
 
 

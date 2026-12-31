@@ -19,22 +19,23 @@ import numpy as np
 from game.chains import PRODUCTS
 from tasks.episode import BUILDINGS, MAX_ACTIONS
 from tasks.faults import SIZE
+from tasks.flow import is_full
+from tasks.parts import CHEST_SLOTS, ROOM, STACK, room
 
 DIRECTIONS = (0, 2, 4, 6)
 STATUSES = ("working", "normal", "no_fuel", "no_ingredients", "no_minable_resources", "full_output",
             "waiting_for_source_items", "waiting_for_space_in_destination")
 REASONS = ("occupied", "empty", "no ore", "wrong ore", "outside the area", "does not burn coal", "not accepted",
-           "full", "no chest", "nothing in it", "water", "cliff", "tree", "rock", "blocked", "not available")
+           "full", "no chest", "nothing in it", "water", "cliff", "tree", "rock", "blocked", "not available",
+           "not empty")
 ROLES = ("product", "raw", "coal", "other")
 NATURE = {"~": "water", "C": "cliff", "T": "tree"}
-STACK = {"iron-plate": 100, "copper-plate": 100}  # what else exists here: 50
-CHEST_SLOTS = 16
 ENOUGH_ORE = 50
 
 CHANNELS = (
     "assigned_chest",
-    # "blocked" for anything nobody can build on, also what has no kind yet: lava
-    # must look like something to go around the first time it is seen.
+    # "blocked": nothing can ever stand here, whatever the reason. Lava must look
+    # like something to go around the first time it is seen.
     "blocked", *(f"ground:{k}" for k in NATURE.values()),
     *(f"is:{n}" for n in BUILDINGS), "is:other",
     *(f"direction:{d}" for d in DIRECTIONS),
@@ -44,13 +45,14 @@ CHANNELS = (
     "entrance", "exit",
     *(f"status:{s}" for s in STATUSES), "status:other",
     "burns", "no_fuel", "fuel", "burning",
-    *(f"holds:{r}" for r in ROLES), "slots", "chest_full",
+    *(f"holds:{r}" for r in ROLES), "slots", "room", "chest_full",
     "lane:left", "lane:right",
     "ore", "ore_enough", "other_ore",
     *(f"loose:{r}" for r in ROLES),
 )
 CHANNEL = {name: i for i, name in enumerate(CHANNELS)}
-GLOBALS = ("furnace_steps", "product_burns", "actions_left",
+PRICE = 10  # a drill then costs about 0.2, a belt 0.02
+GLOBALS = (*(f"price:{n}" for n in BUILDINGS), "furnace_steps", "product_burns", "actions_left",
            *(f"failed:{r}" for r in REASONS), "failed:other")
 GLOBAL = {name: i for i, name in enumerate(GLOBALS)}
 
@@ -96,8 +98,9 @@ def _of_building(e: dict, product: str) -> dict[str, float]:
         f |= {"burns": 1.0, "no_fuel": float(n == 0), "fuel": amount(n), "burning": float("burning" in e)}
     f |= {f"holds:{role}": amount(n) for role, n in by_role(e["contents"], product).items()}
     if e["name"] == "wooden-chest":
-        used = slots(e["contents"])
-        f |= {"slots": used / CHEST_SLOTS, "chest_full": float(used >= CHEST_SLOTS)}
+        left = room(e["contents"], product)
+        f |= {"slots": slots(e["contents"]) / CHEST_SLOTS, "room": min(max(left, 0) / ROOM, 1.0),
+              "chest_full": float(is_full(e, product))}
     for side, items in (e.get("lanes") or {}).items():
         f[f"lane:{side}"] = amount(sum((items or {}).values()))
     return f
@@ -109,10 +112,10 @@ def _fields(observation: dict) -> dict[tuple[str, int, int], float]:
     f: dict[tuple[str, int, int], float] = {("assigned_chest", x, y): 1.0}
     for y, row in enumerate(observation["ground"]):
         for x, c in enumerate(row):
-            if c not in ".#":
+            if observation["blocked"][y][x] == "1":
                 f["blocked", x, y] = 1.0
-                if c in NATURE:
-                    f[f"ground:{NATURE[c]}", x, y] = 1.0
+            if c in NATURE:
+                f[f"ground:{NATURE[c]}", x, y] = 1.0
     for e in observation["state"]:
         same = _of_building(e, product)
         for j in range(e["h"]):
@@ -137,6 +140,8 @@ def _fields(observation: dict) -> dict[tuple[str, int, int], float]:
 def _globals(observation: dict) -> np.ndarray:
     g = np.zeros(len(GLOBALS), np.float32)
     product, failed = observation["assignment"]["product"], observation["failed"]
+    for name, price in observation["prices"].items():
+        g[GLOBAL[f"price:{name}"]] = price * PRICE
     # How many times the ore goes through a furnace before it is the product.
     g[GLOBAL["furnace_steps"]] = PRODUCTS[product] != product
     g[GLOBAL["product_burns"]] = product == "coal"

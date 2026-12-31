@@ -28,9 +28,9 @@ def faults_of(step: int, without: Iterable[str] = ()) -> list[str]:
 
 
 def evaluate(playing: Lanes, players: list[str], step: int, which: range, count: int,
-             faults: list[str], disturb: int = 0) -> list[Played]:
+             faults: list[str], disturb: int = 0, first: int = 0) -> list[Played]:
     """`count` seeds per fault, and different ones for every fault."""
-    chosen = seeds.take(which, 0, count * len(faults))
+    chosen = seeds.take(which, first, count * len(faults))
     jobs = [Job(p, seed, step, faults[i % len(faults)], disturb=disturb) for i, seed in enumerate(chosen) for p in players]
     return sorted(playing.play(jobs, say), key=lambda e: (e.job.player, e.fault, e.job.seed))
 
@@ -44,7 +44,8 @@ def successes(episodes: list[Played]) -> dict[str, float]:
 
 
 def _short(player: str) -> str:
-    return "network" if player.endswith(".pt") else player
+    """A model is called by its two directories, like seed0/dagger1."""
+    return "/".join(Path(player).parent.parts[-2:]) if player.endswith(".pt") else player
 
 
 def table(episodes: list[Played], players: list[str]) -> str:
@@ -52,13 +53,14 @@ def table(episodes: list[Played], players: list[str]) -> str:
     for e in episodes:
         for fault in (e.fault, "all"):
             groups[fault, e.job.player].append(e)
-    lines = [f"{'fault':<16}" + "".join(f"{_short(p):>14}" for p in players)]
+    lines = [f"{'fault':<16}" + "".join(f"{_short(p):>15}" for p in players)]
     for fault in [n for n in (*NAMES, "all") if (n, players[0]) in groups]:
         lines.append(f"{fault:<16}" + "".join(
-            f"{sum(e.success for e in groups[fault, p]):>8}/{len(groups[fault, p]):<5}" for p in players))
-    for name, value in (("actions", lambda e: e.actions), ("reward", lambda e: e.reward)):
+            f"{sum(e.success for e in groups[fault, p]):>8}/{len(groups[fault, p]):<6}" for p in players))
+    for name, value in (("actions", lambda e: e.actions), ("reward", lambda e: e.reward),
+                        ("useless", lambda e: e.useless)):
         lines.append(f"{name:<16}" + "".join(
-            f"{sum(map(value, groups['all', p])) / len(groups['all', p]):>11.2f}   " for p in players))
+            f"{sum(map(value, groups['all', p])) / len(groups['all', p]):>12.3f}   " for p in players))
     return "\n".join(lines)
 
 
@@ -84,7 +86,8 @@ def write(path: Path, episodes: list[Played]) -> None:
     with open(path, "w", encoding="utf-8") as f:
         for e in episodes:
             f.write(json.dumps({"player": e.job.player, "fault": e.fault, "seed": e.job.seed, "step": e.job.step,
-                                "success": e.success, "reward": e.reward, "actions": e.actions, "trace": e.trace}) + "\n")
+                                "success": e.success, "reward": e.reward, "actions": e.actions,
+                                "useless": e.useless, "trace": e.trace}) + "\n")
 
 
 def show(episodes: list[Played], players: list[str]) -> None:
@@ -103,6 +106,7 @@ def main() -> None:
     parser.add_argument("--seeds", type=int, default=100, help="per fault")
     parser.add_argument("--on", choices=["validation", "test"], default="validation",
                         help="test only for a final result")
+    parser.add_argument("--first", type=int, default=0, help="skip this many seeds, used by an earlier result")
     parser.add_argument("--without", nargs="*", choices=NAMES, default=[])
     parser.add_argument("--disturb", type=int, default=0,
                         help="random actions first; leaves out no_fault, which must stay untouched")
@@ -113,7 +117,7 @@ def main() -> None:
     without = [*args.without, *(["no_fault"] if args.disturb else [])]
     with lanes(args.servers) as playing:
         episodes = evaluate(playing, args.players, args.step, which, args.seeds, faults_of(args.step, without),
-                            args.disturb)
+                            args.disturb, args.first)
     show(episodes, args.players)
     if args.out:
         write(args.out, episodes)
