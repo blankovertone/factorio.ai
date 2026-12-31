@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2026-12-31 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** 1.1 — de map `game/`
+**Volgende actie:** 2.6 — de ketens op 10 verschillende kaarten
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
@@ -27,24 +27,24 @@ raket. Het bouwt zelf en weet waarom iets nodig is.
 
 ## Stap 1 — Verbinding met het spel
 
-- [ ] 1.1 Map `game/`: server starten en stoppen, commando sturen, antwoord
+- [x] 1.1 Map `game/`: server starten en stoppen, commando sturen, antwoord
       lezen, duidelijke fout als iets misgaat
-- [ ] 1.2 Map resetten naar een vaste beginsituatie
-- [ ] 1.3 Tests, los van de gewone tests (ze hebben de server nodig)
-- [ ] 1.4 Meekijken als toeschouwer, met vrije camera. Inloggen vanaf Windows
-      via `localhost:34197` werkt al (Koen, 2026-12-31), nu nog als speler
-- [ ] 1.5 Snelheid opnieuw meten vanuit het project → `docs/FINDINGS.md`
+- [x] 1.2 Map resetten naar een vaste beginsituatie
+- [x] 1.3 Tests, los van de gewone tests (ze hebben de server nodig)
+- [ ] 1.4 Meekijken via `localhost:34197`: werkt. Toeschouwer met vrije camera
+      is gebouwd, nog te proberen met een ingelogde speler
+- [x] 1.5 Snelheid gemeten (F59)
 
 **Klaar als:** 100 keer resetten zonder fout, en dezelfde acties geven telkens
 hetzelfde resultaat.
 
 ## Stap 2 — Basis bouwen met een script (geen AI)
 
-- [ ] 2.1 Acties: plaatsen, weghalen, vullen, tijd laten lopen
-- [ ] 2.2 Toestand lezen: wat staat waar, wat zit erin, waarom staat het stil
-- [ ] 2.3 `drill → kist`
-- [ ] 2.4 `drill → belt → kist`
-- [ ] 2.5 `drill → furnace → kist`, met coal
+- [x] 2.1 Acties: plaatsen, weghalen, vullen, tijd laten lopen
+- [x] 2.2 Toestand lezen: wat staat waar, wat zit erin, waarom staat het stil
+- [x] 2.3 `drill → kist`
+- [x] 2.4 `drill → belt → kist`
+- [x] 2.5 `drill → furnace → kist`, met coal
 - [ ] 2.6 Hetzelfde op 10 verschillende kaarten
 
 **Klaar als:** het script 2.5 op alle 10 kaarten haalt. Dan volstaan de acties
@@ -86,8 +86,15 @@ Volgorde is een voorstel. Elke regel: eerst script, dan netwerk.
 
 ---
 
+## Verbeterpunten van Koen
+
+- [x] Inserters vielen stil door te weinig coal (2026-12-31). Alle machines
+      hebben nu genoeg voor ruim 20 minuten, met een test van 20 minuten
+
 ## Later / losse ideeën
 
+- Coal automatisch aanvoeren met een eigen coal-drill en belt, zodat een keten
+  nooit stilvalt. Goede kandidaat voor een eerste "waarom"-taak
 - Biters
 
 ## Weten voor je verder gaat

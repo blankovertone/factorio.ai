@@ -44,6 +44,7 @@ De server zelf staat in Ubuntu (WSL): `~/factorio-1.1`, met de werelden in
 | Wat er te doen is | `.context/todo.md` |
 | Beslissingen (DEC-xx) en open vragen (Q-xx) | `.context/decisions.md` |
 | Metingen (F59 en verder) | `docs/FINDINGS.md` |
+| De verbinding met het spel | `docs/SPELVERBINDING.md` |
 | Computers, Python-omgeving, OneDrive | `docs/WORKFLOW.md` |
 
 Zet elk feit op één plaats en verwijs ernaar.
