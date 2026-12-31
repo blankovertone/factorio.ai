@@ -63,6 +63,8 @@ en hebben we een bovengrens.
       `docs/leertaken/L1-wat-ontbreekt-er.md`
 - [ ] 4.1a Script ook voor copper, stone en coal (Koen), op grasveld en kaarten.
       Opdracht wordt: lever ore, coal, stone of platen van dit soort
+- [ ] 4.1a2 Keten met belt en furnace, ook op de tien kaarten (Koen: daar lagen nog
+      geen belts)
 - [ ] 4.1b Acties erbij: boom weghalen, chest leegmaken
 - [ ] 4.1c Sneller: minder vaak vragen of de server klaar is, en elke server een
       eigen core. Eerst alle speltests ermee draaien
