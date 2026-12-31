@@ -87,6 +87,19 @@ en hebben we een bovengrens.
 **Klaar als:** het netwerk op nieuwe kaarten dicht bij het script komt en 4.5
 haalt. De grens leggen we vast in 4.1, vóór het trainen.
 
+## Stap 4A — Tussenstap: "bouw de keten vanaf nul" (DEC-33)
+
+Start pas als het herstellen in stap 4 goed lukt. Telkens moeilijker:
+
+- [ ] 4A.1 Taak uitschrijven, met de grens om te slagen — **Koen keurt goed**
+- [ ] 4A.2 Script lost elke trede op; willekeurig als vloer
+- [ ] 4A.3 Er ontbreken twee of drie onderdelen
+- [ ] 4A.4 Alleen de miner en de chest staan er nog
+- [ ] 4A.5 Alleen de ore en de chest zijn er
+
+**Klaar als:** het netwerk op nieuwe velden dicht bij het script komt, ook bij
+4A.5, met 3 seeds.
+
 ## Stap 4B — Tweede leertaak: "bouw de beste opzet" (Koen, 2026-12-31)
 
 Eerst juist bouwen (stap 4), dan optimaal: de juiste verhouding van drills,

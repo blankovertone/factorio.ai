@@ -7,6 +7,15 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-33 · 2026-12-31 · Tussenstap: een keten bouwen vanaf nul
+
+**Beslissing (Koen):** tussen herstellen (stap 4) en de beste opzet ontwerpen
+(stap 4B) komt een leertaak waarin er telkens minder al staat, tot alleen de ore
+en de chest er zijn.
+
+**Waarom:** herstellen leert niet vanzelf een hele keten bouwen. Op een leeg veld
+kan de AI niet afkijken van wat er al staat.
+
 ### DEC-32 · 2026-12-31 · De AI kent de recepten
 
 **Beslissing (Koen):** de AI mag de recepten kennen: wat waarvoor nodig is, in
