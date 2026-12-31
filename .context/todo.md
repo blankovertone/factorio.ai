@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2026-12-31 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** 3.3 — Koen kiest waar we trainen
+**Volgende actie:** 4.1a t/m 4.1c — voorbereiding van de eerste leertaak
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
@@ -53,7 +53,7 @@ en hebben we een bovengrens.
 
 - [x] 3.1 Snelheid gemeten met een grotere fabriek, en als we vaak uitlezen (F63)
 - [x] 3.2 Gemeten met meerdere servers tegelijk (F63)
-- [ ] 3.3 Kiezen: echt spel, offline sim, of allebei — **Koen**, met advies
+- [x] 3.3 Koen koos het echte spel (DEC-30)
 
 **Klaar als:** er een DEC staat, gebaseerd op metingen.
 

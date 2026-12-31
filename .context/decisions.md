@@ -4,10 +4,16 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Open vragen
 
-- **Q22** — Trainen in het echte spel, offline, of allebei? Beslissen na de
-  metingen van todo stap 3
 
 ## Beslissingen
+
+### DEC-30 · 2026-12-31 · Trainen in het echte spel
+
+**Beslissing (Koen):** zoveel mogelijk in het echte spel trainen, tenzij dat op
+een bepaald moment enorm veel extra code vraagt. Dit beantwoordt Q22.
+
+**Waarom:** het is snel genoeg voor kleine fabrieken (F63) en de regels kloppen
+altijd. Opnieuw bekijken als grote fabrieken te traag worden.
 
 ### DEC-29 · 2026-12-31 · Elke opdracht is een eindpunt
 
