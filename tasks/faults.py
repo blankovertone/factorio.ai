@@ -16,7 +16,10 @@ from game.chains import Part, Tile
 from game.world import EAST, NORTH, SOUTH, WEST, GameError, Ore, World
 from tasks.parts import STEP, UNDERGROUND_REACH
 
-MAX_ACTIONS = 20  # per episode
+MAX_ACTIONS = 30  # per episode
+# Belts in the longest way around an obstacle. With the turn of the belt before it
+# that takes 20 actions, which leaves room for mistakes and for cleaning up.
+LONGEST_WAY = 18
 SIZE = 32  # tiles, both ways
 MARGIN = 3  # free tiles at the edge, so there is always a way around
 MAX_BELT = 8
@@ -267,7 +270,7 @@ def cliff_between(rng, chain, ore):
 
 def _way_around(chain, covered: set[Tile], hit: list[Part]) -> tuple[Tile, ...] | None:
     """The shortest free way for a belt from one side of the obstacle to the
-    other. None if there is none that fits in one episode."""
+    other. None if there is none that is short enough."""
     belts = _named(chain, "transport-belt")
     first, last = belts.index(hit[0]) - 1, belts.index(hit[-1]) + 1
     start, end = (belts[first].x, belts[first].y), (belts[last].x, belts[last].y)
@@ -286,8 +289,7 @@ def _way_around(chain, covered: set[Tile], hit: list[Part]) -> tuple[Tile, ...] 
     while tile and tile != start:
         way.append(tile)
         tile = came_from[tile]
-    # The belt before the obstacle must turn as well: two more actions.
-    return tuple(way) if 0 < len(way) <= MAX_ACTIONS - 2 else None
+    return tuple(way) if 0 < len(way) <= LONGEST_WAY else None
 
 
 def _interrupt_wide(chain, ore, obstacles: tuple[Obstacle, ...]) -> Changes | None:
