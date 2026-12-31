@@ -4,9 +4,8 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 
-# Venvs: .venv = Intel (trainings-PC), .venv-werk = ARM64 (laptop).
-# Twee aparte mappen omdat een venv niet uitwisselbaar is tussen die
-# architecturen. Beide staan buiten de OneDrive-sync. Zie docs/WORKFLOW.md.
+# Venv: .venv-x64 = trainings-PC. De architectuur staat in de naam omdat een
+# venv niet uitwisselbaar is met de ARM-laptop. Zie docs/WORKFLOW.md.
 .venv*/
 venv/
 
@@ -29,14 +28,14 @@ wandb/
 # nooit in de geschiedenis -- dan hoeft die niet herschreven te worden als
 # de repo ooit opengaat. De sprites reizen via OneDrive naar de andere
 # machine; zie scripts/fetch_sprites.py.
-data/data-raw-dump.json
-data/base/
-data/sprites/
+**/data/data-raw-dump.json
+**/data/base/
+**/data/sprites/
 # Ook de afgeleide receptendata valt hieronder: het is Wube's prototypedata,
 # alleen gefilterd. Reproduceerbaar met scripts/build_recipes.py (vaste tag),
 # dus het script is het artefact, niet het bestand.
-data/factorio-1.1/
-data/recipes-1.1.json
+**/data/factorio-1.1/
+**/data/recipes-1.1.json
 *.zip
 
 # Machine-specifiek: permissies verschillen per machine, niet delen

@@ -1,0 +1,28 @@
+# Twee venvs, want een venv is niet uitwisselbaar tussen architecturen:
+#   .venv       -> trainings-PC (x64 Intel)
+#   .venv-werk  -> laptop (ARM64)
+# Beide zijn uitgesloten van de OneDrive-sync. Zie docs/WORKFLOW.md.
+
+# Kern — genoeg om de simulator te draaien en te testen
+numpy>=2.0
+pytest>=8.0
+
+# Training — installeer los, platform-afhankelijk (DEC-05).
+# Laptop = ARM64 zonder CUDA -> CPU-only.
+# Trainings-PC = RTX 5080 -> CUDA-wheel van pytorch.org. Blackwell heeft
+# compute capability 12.0; sm_120 zit NIET in cu124, wel in cu128/cu130.
+#
+#   pip install torch                                    # laptop, CPU
+#   pip install torch --index-url https://download.pytorch.org/whl/cu130
+#
+# Geinstalleerd op de trainings-PC: torch 2.13.0+cu130, tensorboard 2.21.0.
+#
+# torch>=2.5
+# tensorboard>=2.17
+
+# Plots van trainingscurves — scripts/plot_run.py. Niet nodig om te trainen,
+# wel om een run te kunnen lezen (docs/METRICS.md §6).
+matplotlib>=3.9
+
+# Optioneel, later
+# numba>=0.60          # fase 4, snellere sim

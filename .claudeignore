@@ -1,9 +1,5 @@
-.venv/
-.venv-werk/
+.venv*/
 __pycache__/
-experiments/runs/
-data/base/
-data/data-raw-dump.json
+archief/
 *.pt
-*.ckpt
 *.zip

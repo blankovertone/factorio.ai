@@ -9,8 +9,7 @@ laadt, of laadt op de verkeerde vorm, geeft geen foutmelding maar wel een
 policy die opnieuw moet beginnen. Dan lijkt het alsof transfer niet werkt
 terwijl er nooit iets overgedragen is.
 
-Torch staat niet op de laptop (ARM64, `.venv-werk`), dus dit bestand slaat
-zichzelf daar over.
+Staat torch niet in de venv, dan slaat dit bestand zichzelf over.
 """
 
 import numpy as np
