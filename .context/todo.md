@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2026-12-31 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** 4.1a t/m 4.1c — voorbereiding van de eerste leertaak
+**Volgende actie:** 4.1d — de taak en het script bouwen; Koen kijkt de tien ketens na
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
@@ -61,13 +61,15 @@ en hebben we een bovengrens.
 
 - [x] 4.1 Taak uitgeschreven en goedgekeurd door Koen (DEC-28):
       `docs/leertaken/L1-wat-ontbreekt-er.md`
-- [ ] 4.1a Script ook voor copper, stone en coal (Koen), op grasveld en kaarten.
+- [x] 4.1a Script ook voor copper, stone en coal (Koen), op grasveld en kaarten.
       Opdracht wordt: lever ore, coal, stone of platen van dit soort
-- [ ] 4.1a2 Keten met belt en furnace, ook op de tien kaarten (Koen: daar lagen nog
+- [x] 4.1a2 Keten met belt en furnace, ook op de tien kaarten (Koen: daar lagen nog
       geen belts)
-- [ ] 4.1b Acties erbij: boom weghalen, chest leegmaken
-- [ ] 4.1c Sneller: minder vaak vragen of de server klaar is, en elke server een
+- [x] 4.1b Acties erbij: boom weghalen, chest leegmaken
+- [x] 4.1c Sneller: minder vaak vragen of de server klaar is, en elke server een
       eigen core. Eerst alle speltests ermee draaien
+- [ ] 4.1d Spelregels van de taak: fouten maken, opdracht, acties, beloning, met
+      het script dat elke fout oplost
 - [ ] 4.2 Willekeurige keuzes en het script meten (vloer en plafond)
 - [ ] 4.3 Netwerk eerst het script laten nadoen
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds

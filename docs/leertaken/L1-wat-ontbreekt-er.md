@@ -36,8 +36,8 @@ Bij een hindernis stopt de belt ervoor en gaat hij erachter verder. Een boom kan
 weg; water en een klif in deze taak niet (landfill en cliff explosives komen
 later). De AI moet dus leren wat weg kan en waar ze omheen moet.
 
-**Eerst nodig in `game/`:** bomen weghalen (en door `clear()` laten terugzetten),
-en een chest leegmaken zonder ze af te breken.
+Een underground belt raakt over één tegel water en over een klif die van noord
+naar zuid loopt (2 tegels breed).
 
 ## Wat de AI ziet
 

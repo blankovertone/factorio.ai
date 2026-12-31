@@ -58,7 +58,7 @@ seconde, alle servers samen:
 | 4 | 13,4 | 19,8 | 85,4 |
 | 12 | 26,3 | 46,9 | 207 |
 
-- **`run()` vertraagt de server** door voortdurend te vragen of hij klaar is:
+- **`run()` vertraagde de server** (intussen opgelost) door voortdurend te vragen of hij klaar is:
   11 800 ticks per seconde, tegenover 19 700 zonder vragen
 - **Een grotere fabriek kost weinig:** 200 ketens (800 machines) halen 12 500
   ticks per seconde, tegenover 19 200 met één keten
@@ -68,7 +68,8 @@ seconde, alle servers samen:
 - 12 servers gebruiken 4 tot 7 GB geheugen
 
 **Voorbehoud:** er draaiden andere programma's mee, dus de cijfers zijn een
-richting. De derde kolom is nog niet met de speltests gecontroleerd. Zonder eigen
+richting. Na het herstel van `run()` haalden 12 servers 172 pogingen per seconde in de
+snelste stand, en slaagden alle speltests daarin. Zonder eigen
 core liep het soms onverklaard dubbel zo snel. **Niet gemeten:** de rekentijd van
 het netwerk, grote fabrieken op meerdere servers, meer dan 12 servers.
 
@@ -79,3 +80,31 @@ het netwerk, grote fabrieken op meerdere servers, meer dan 12 servers.
 `clear()` liet items op de grond, ontgonnen erts en vervuiling staan. Dezelfde
 acties gaven 3 ore op een schone kaart en 4 na een eerdere poging. Hersteld: het
 erts wordt teruggezet uit een kopie, in ongeveer 4 ms.
+
+## F65 — Alle ketens lukken op tien kaarten, voor vier soorten ore
+
+**2026-12-31** · `tests/ingame/test_maps.py`
+
+Zes producten (ore van vier soorten, twee soorten platen), telkens zonder belt,
+met belt en met een bocht: 180 van 180 leveren in één minuut 13 of 14 stuks.
+De andere ore ligt vaak buiten het gebied van 64×64 rond het ijzer, daarom kan
+een kaart ook rond een andere soort gekozen worden.
+
+## F66 — Veel open kaarten vertragen de server
+
+**2026-12-31** · losse meting, server op een eigen core
+
+| Open kaarten | 1 | 5 | 10 | 20 | 40 |
+|---|---|---|---|---|---|
+| ticks per seconde | 93 900 | 66 100 | 51 000 | 37 000 | 22 000 |
+
+Een nieuwe kaart openen kost ongeveer 1,3 s. Verdeel kaarten dus over servers.
+
+## F67 — Hetzelfde kaartnummer gaf niet altijd dezelfde bomen
+
+**2026-12-31** · 16 kopieën van elke kaart · `tests/ingame/test_maps.py`
+
+Factorio haalt een boom onder nieuwe ore weg met 70 tot 80% kans, en dat toeval
+hangt af van wat de server eerder deed. Zes van de tien kaarten verschilden, met
+hoogstens 25 bomen. We halen nu alle bomen op ore weg; daarna waren alle kaarten
+gelijk op vier servers. Ore, rotsen en kliffen verschilden nooit.

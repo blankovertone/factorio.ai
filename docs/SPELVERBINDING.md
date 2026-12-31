@@ -7,14 +7,14 @@
 | `game/rcon.py` | berichten sturen en ontvangen |
 | `game/server.py`, `server.sh` | servers starten en stoppen in Ubuntu |
 | `game/world.py`, `game/lua/` | bouwen, tijd laten lopen, toestand lezen |
-| `game/chains.py` | de basisketens als script, zonder AI |
+| `game/chains.py` | ketens als script, zonder AI: ore, coal, stone of platen, met of zonder belt en bocht |
 | `game/watch.py` | server waarop Koen meekijkt |
 | `game/benchmark.py` | snelheid meten |
 
 ## Gebruik
 
 ```powershell
-.\.venv-x64\Scripts\python.exe -m game.watch start        # server + drie ketens
+.\.venv-x64\Scripts\python.exe -m game.watch start        # server + tien ketens
 .\.venv-x64\Scripts\python.exe -m game.watch spectate      # vrije camera
 .\.venv-x64\Scripts\python.exe -m game.watch build         # opnieuw bouwen
 .\.venv-x64\Scripts\python.exe -m game.watch maps          # tien echte kaarten
@@ -36,19 +36,30 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
   `underground="entrance"` of `"exit"`; beide krijgen de rijrichting
 - **Een mislukte actie geeft een reden**, zoals `occupied`, `no ore`,
   `wrong ore`, `water`, `tree`, `cliff`, `outside the area`, `not accepted` of
-  `full`. Past maar een deel, dan is `ok` waar, met het echte aantal in `count`
+  `full`. Bij een chest leegmaken: `no chest` of `nothing in it`. Past maar een deel, dan is `ok` waar, met het echte aantal in `count`
 - **De tijd staat stil** vanaf het verbinden, tot je `run(ticks)` vraagt. Zo
   geven dezelfde acties hetzelfde resultaat. Met `as_is=True` blijft alles
   gewoon doorlopen, om mee te kijken
 - **Kaarten:** `World(rcon)` is een plat grasveld, `World.map(rcon, 3)` een
-  echte Factorio-kaart van 64×64 rond het dichtste ijzererts. `terrain()` geeft
+  echte Factorio-kaart van 64×64 rond het dichtste
+  ijzererts, of een andere soort met `resource=`. `terrain()` geeft
   wat vrij is en waar erts ligt, `ores()` hoeveel, `ground_items()` wat los ligt
-- **Een echte kaart is na `clear()` weer als nieuw**, ook het ontgonnen erts. Op
+- **Een echte kaart is na `clear()` weer als nieuw**, ook het ontgonnen erts en de bomen. Op
   het grasveld gebruik je `reset()`
 - **Na een verbindingsfout** moet je opnieuw verbinden
+- **Hindernissen:** `remove` haalt ook bomen en rotsen weg, water en kliffen
+  niet. Op het grasveld zet `add_obstacle` er zelf een neer; een klif past enkel
+  op het raster van 4×4 van het spel (`off the cliff grid`)
+- **`empty_chest`** maakt een chest leeg zonder ze af te breken
 - **Elke start begint met een schone wereld**
 - **Servers** hebben elk een eigen map in `~/factorio-ai/<name>`, een eigen
   poort en elke start een nieuw wachtwoord. Ze luisteren alleen op deze pc
+- **WSL sluit Ubuntu af als er geen venster mee verbonden is.** Daarom houdt elke
+  draaiende server Ubuntu zelf wakker
+- **Sneller, voor training:** `Server(..., core=4)` en `World.speed = 10_000`. Nooit
+  voor `watch`. `FACTORIO_TEST_CORE=4` draait de tests zo
+- **Breek een testreeks niet hard af** en draai er hoogstens vijf tegelijk; WSL
+  kan anders vastlopen (2026-12-31)
 - **Twee testreeksen naast elkaar:** geef elke reeks een eigen
   `FACTORIO_TEST_NAME`, `FACTORIO_TEST_GAME_PORT` en `FACTORIO_TEST_RCON_PORT`.
   De test gebruikt ook beide poorten +1
