@@ -74,6 +74,8 @@ en hebben we een bovengrens.
 - [x] 4.2 Willekeurige keuzes en het script meten (vloer en plafond)
 - [x] 4.2b Verspilling kost punten, en brede hindernissen (DEC-31); script en meting
       aangepast (F70). Koen kijkt nog na op de kijkserver
+- [ ] 4.2b2 Omweg met gewone belts (Koen, DEC-34); underground enkel om ergens
+      onderdoor te gaan. Daarna opnieuw meten en tonen
 - [ ] 4.2c Staal als opdracht (Koen): ijzer gaat twee keer door een furnace. Eerst
       de keten als script, dan in de leertaak. Vraagt een langere telling, want
       er komen maar ongeveer 3 staal per minuut uit, en staal moet onderzocht zijn

@@ -4,6 +4,7 @@
 
 | Wie | Taak | Bestanden of map | Branch | Sinds |
 |---|---|---|---|---|
+| Agent taak | 4.2b2: omweg met gewone belts | `tasks/`, `tests/tasks/` | `task1-waste` | 2026-12-31 |
 | Agent netwerk | 4.3: script nadoen | `learn/`, `tests/learn/` | `task1-network` | 2026-12-31 |
 
 1. Vóór je iets wijzigt: lees dit bord. Bestanden van een ander? Vraag het eerst aan de coördinator.
