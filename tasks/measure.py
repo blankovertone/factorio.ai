@@ -1,0 +1,109 @@
+"""Every player on every fault, over many seeds, on several servers at once."""
+
+from __future__ import annotations
+
+import threading
+import time
+from collections import defaultdict
+from contextlib import contextmanager
+from collections.abc import Iterator
+from dataclasses import dataclass
+from queue import Empty, SimpleQueue
+
+from game.benchmark import MIN_FREE_MB, free_mb
+from game.server import Server
+from game.world import World
+from tasks.episode import Repair
+from tasks.faults import NAMES
+from tasks.players import make
+
+
+@dataclass(frozen=True)
+class Outcome:
+    player: str
+    fault: str
+    seed: int
+    success: bool
+    actions: int
+    gained: dict[str, int]
+
+
+def play(env: Repair, player: str, fault: str, seed: int) -> Outcome:
+    choose = make(player, seed)
+    observation, finished = env.reset(seed, fault), False
+    while not finished:
+        observation, _, finished, info = env.step(choose(observation))
+    return Outcome(player, fault, seed, info["success"], info["actions"], info["gained"])
+
+
+@contextmanager
+def worlds(n: int) -> Iterator[list[World]]:
+    """Training servers env-1 to env-n, each on a processor core of its own."""
+    servers = [Server(f"env-{i}", 34500 + i, 27400 + i, core=i) for i in range(1, n + 1)]
+    try:
+        ready = []
+        for server in servers:
+            if free_mb() < MIN_FREE_MB + 500:
+                raise RuntimeError(f"too little memory for {n} servers")
+            w = World(server.start())
+            w.speed = 10_000
+            ready.append(w)
+        yield ready
+    finally:
+        for server in servers:
+            server.stop()
+
+
+def play_all(ready: list[World], jobs: list[tuple[str, str, int]]) -> list[Outcome]:
+    todo: SimpleQueue = SimpleQueue()
+    for job in jobs:
+        todo.put(job)
+    outcomes: list[Outcome] = []
+    errors: list[str] = []
+
+    def work(w: World) -> None:
+        env = Repair(w)
+        while not errors:
+            try:
+                job = todo.get_nowait()
+            except Empty:
+                return
+            try:
+                outcomes.append(play(env, *job))
+            except Exception as e:  # a thread would die in silence
+                errors.append(f"{job}: {e!r}")
+
+    threads = [threading.Thread(target=work, args=(w,)) for w in ready]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    if errors:
+        raise RuntimeError("; ".join(errors))
+    return outcomes
+
+
+def report(outcomes: list[Outcome], players: list[str]) -> None:
+    groups = defaultdict(list)
+    for o in outcomes:
+        groups[o.fault, o.player].append(o)
+        groups["all", o.player].append(o)
+    print(f"{'fault':<16}" + "".join(f"{p:>12}" for p in players) + "   script: actions")
+    for fault in [*(n for n in NAMES if (n, players[0]) in groups), "all"]:
+        cells = [groups[fault, p] for p in players]
+        line = "".join(f"{sum(o.success for o in c):>6}/{len(c):<5}" for c in cells)
+        counts = [o.actions for o in groups.get((fault, "script"), [])]
+        print(f"{fault:<16}{line}   {f'{sum(counts) / len(counts):.1f} (at most {max(counts)})' if counts else '-'}")
+    for o in sorted((o for o in outcomes if o.player == "script" and not o.success), key=lambda o: (o.fault, o.seed)):
+        print(f"script failed: {o.fault}, seed {o.seed}, {o.actions} actions, {o.gained}")
+
+
+def measure(seeds: int, servers: int, first: int, players: list[str], faults: list[str]) -> list[Outcome]:
+    jobs = [(p, f, s) for s in range(first, first + seeds) for f in faults for p in players]
+    with worlds(servers) as ready:
+        start = time.perf_counter()
+        outcomes = play_all(ready, jobs)
+        elapsed = time.perf_counter() - start
+    report(outcomes, players)
+    print(f"{len(outcomes)} episodes in {elapsed:.0f} s: {len(outcomes) / elapsed:.1f} per second on {servers} servers")
+    return outcomes

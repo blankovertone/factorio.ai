@@ -1,0 +1,40 @@
+"""Learning task 1, "what is missing?" (docs/leertaken/L1-wat-ontbreekt-er.md)
+
+    python -m tasks.repair measure     success per fault for every player
+    python -m tasks.repair show        play every fault on the viewer server
+"""
+
+from __future__ import annotations
+
+import argparse
+
+from tasks.faults import NAMES
+from tasks.measure import measure
+from tasks.players import PLAYERS
+from tasks.show import show
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    m = commands.add_parser("measure")
+    m.add_argument("--seeds", type=int, default=20, help="per fault and player")
+    m.add_argument("--first", type=int, default=0, help="the first seed")
+    m.add_argument("--servers", type=int, default=8)
+    m.add_argument("--players", nargs="+", choices=PLAYERS, default=list(PLAYERS))
+    m.add_argument("--faults", nargs="+", choices=NAMES, default=list(NAMES))
+    s = commands.add_parser("show")
+    s.add_argument("--faults", nargs="+", choices=NAMES, default=list(NAMES))
+    s.add_argument("--seed", type=int, default=1)
+    s.add_argument("--pause", type=float, default=2.5, help="seconds between two actions")
+    s.add_argument("--server", nargs=3, metavar=("NAME", "GAME_PORT", "RCON_PORT"), default=["watch", "34197", "27015"])
+    args = parser.parse_args()
+    if args.command == "measure":
+        measure(args.seeds, args.servers, args.first, args.players, args.faults)
+    else:
+        name, game_port, rcon_port = args.server
+        show(name, int(game_port), int(rcon_port), args.faults, args.seed, args.pause)
+
+
+if __name__ == "__main__":
+    main()
