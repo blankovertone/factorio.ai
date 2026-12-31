@@ -14,6 +14,13 @@ def packet(request_id, text):
     return struct.pack("<i", len(body)) + body
 
 
+def receive(sock):
+    try:
+        return sock.recv(4)
+    except OSError:  # the client hung up; that is part of some tests
+        return b""
+
+
 @pytest.fixture
 def fake_server():
     """Answers the n-th request with reply(n, request_id), a list of byte chunks."""
@@ -24,7 +31,7 @@ def fake_server():
             sock, _ = listener.accept()
             with sock:
                 n = 0
-                while head := sock.recv(4):
+                while head := receive(sock):
                     request = sock.recv(struct.unpack("<i", head)[0])
                     chunks = reply(n, struct.unpack("<i", request[:4])[0])
                     if chunks is None:
@@ -65,6 +72,23 @@ def test_reply_to_another_request(fake_server):
     with pytest.raises(RconError, match="does not belong"):
         r.command("question")
     r.close()
+
+
+def test_after_a_timeout_the_connection_is_closed(fake_server):
+    """The late reply used to be taken for the answer to the next command."""
+    may_answer = threading.Event()
+
+    def reply(n, request_id):
+        if n == 1:
+            may_answer.wait(5)
+        return [packet(request_id, f"answer {n}")]
+    r = Rcon(fake_server(reply), "x", timeout=0.2)
+    with pytest.raises(RconError, match="connect again"):
+        r.command("slow")
+    may_answer.set()
+    for _ in range(2):
+        with pytest.raises(RconError, match="closed.*connect again"):
+            r.command("next")
 
 
 def test_no_server():

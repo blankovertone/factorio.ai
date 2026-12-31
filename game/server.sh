@@ -10,9 +10,12 @@ action="$1"; name="$2"
 dir="$HOME/factorio-ai/$name"
 
 running() {
-  # Check the program name too: after a reboot the pid may belong to a
-  # completely different program.
-  [ -f "$dir/pid" ] && [ "$(ps -o comm= -p "$(cat "$dir/pid")" 2>/dev/null)" = "factorio" ]
+  # An old pid may by now belong to another program or to another Factorio
+  # server. Only a process started with our own config file is ours.
+  [ -f "$dir/pid" ] || return 1
+  local pid; pid="$(cat "$dir/pid")"
+  [ "$(ps -o comm= -p "$pid" 2>/dev/null)" = "factorio" ] \
+    && tr '\0' '\n' 2>/dev/null < "/proc/$pid/cmdline" | grep -Fxq -- "$dir/config.ini"
 }
 
 case "$action" in
@@ -43,9 +46,9 @@ case "$action" in
     ;;
   status) running && echo "running" || echo "stopped" ;;
   stop)
-    running || { echo "stopped"; exit 0; }
+    running || { rm -f "$dir/pid"; echo "stopped"; exit 0; }
     pid="$(cat "$dir/pid")"; kill "$pid"
-    for _ in $(seq 50); do running || { echo "stopped"; exit 0; }; sleep 0.2; done
+    for _ in $(seq 50); do running || { rm -f "$dir/pid"; echo "stopped"; exit 0; }; sleep 0.2; done
     echo "server $name (pid $pid) does not stop" >&2; exit 6
     ;;
   password) running || { echo "server $name is not running" >&2; exit 8; }; cat "$dir/password" ;;

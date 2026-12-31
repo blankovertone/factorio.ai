@@ -1,3 +1,5 @@
+import subprocess
+
 import pytest
 
 from game.server import Server, ServerError
@@ -43,6 +45,25 @@ def test_connecting_without_a_server():
         Server("does-not-exist", 1, 2).connect()
 
 
+def ubuntu(command):
+    return subprocess.run(["wsl.exe", "--exec", "bash", "-c", command],
+                          capture_output=True, text=True, check=True, timeout=30).stdout.strip()
+
+
+def test_stale_pid_file_never_stops_another_server(w, server):
+    """After a crash a pid file can point to a server that started later."""
+    stale = Server(f"{server.name}-stale", 1, 2)
+    folder = f"$HOME/factorio-ai/{stale.name}"
+    ubuntu(f"mkdir -p {folder} && cp $HOME/factorio-ai/{server.name}/pid {folder}/pid")
+    try:
+        assert not stale.is_running()
+        stale.stop()
+        assert server.is_running()
+        assert ubuntu(f"ls {folder}") == ""
+    finally:
+        ubuntu(f"rm -r {folder}")
+
+
 def test_every_start_has_a_new_password_and_a_clean_world(restart_server):
     s = restart_server
     seen = set()
@@ -58,4 +79,5 @@ def test_every_start_has_a_new_password_and_a_clean_world(restart_server):
         rcon.close()
         s.stop()
         assert not s.is_running()
+        assert ubuntu(f"ls $HOME/factorio-ai/{s.name}/pid 2>/dev/null || echo gone") == "gone"
     assert len(seen) == 2

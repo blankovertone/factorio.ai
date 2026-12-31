@@ -15,6 +15,7 @@ class RconError(Exception):
 class Rcon:
     def __init__(self, port: int, password: str, host: str = "127.0.0.1", timeout: float = 30.0):
         self._request_id = 0
+        self._closed = False
         try:
             self._sock = socket.create_connection((host, port), timeout=timeout)
         except OSError as e:
@@ -30,13 +31,25 @@ class Rcon:
             raise
 
     def command(self, text: str) -> str:
-        self._send(COMMAND, text)
-        request_id, reply = self._read()
-        if request_id != self._request_id:
-            raise RconError(f"reply {request_id} does not belong to request {self._request_id}")
-        return reply
+        """After any error the connection is closed: a reply that arrives late
+        would otherwise be taken for the answer to the next command."""
+        if self._closed:
+            raise RconError("the connection is closed; connect again")
+        try:
+            self._send(COMMAND, text)
+            request_id, reply = self._read()
+            if request_id != self._request_id:
+                raise RconError(f"reply {request_id} does not belong to request {self._request_id}")
+            return reply
+        except RconError as e:
+            self.close()
+            raise RconError(f"{e}; connection closed, connect again") from e
+        except BaseException:  # Ctrl+C while waiting leaves a reply behind too
+            self.close()
+            raise
 
     def close(self) -> None:
+        self._closed = True
         self._sock.close()
 
     def _send(self, kind: int, text: str) -> None:
