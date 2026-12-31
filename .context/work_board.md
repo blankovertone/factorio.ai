@@ -5,6 +5,7 @@
 | Wie | Taak | Bestanden of map | Branch | Sinds |
 |---|---|---|---|---|
 | Agent netwerk | 4.3: echte training, 3 seeds | `learn/`, `tests/learn/` | `task1-network` | 2026-12-31 |
+| Agent veld | 4B.2d en 4B.2e: ore-veld en balancers als script | nieuwe bestanden in `game/` | `ore-field` | 2026-12-31 |
 | Agent staal | 4.2c2: staal in de oefening | `tasks/`, `tests/tasks/` | `steel-chain` | 2026-12-31 |
 
 1. Vóór je iets wijzigt: lees dit bord. Bestanden van een ander? Vraag het eerst aan de coördinator.
