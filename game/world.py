@@ -13,6 +13,10 @@ from game.rcon import Rcon
 
 LUA = Path(__file__).resolve().parent / "lua"
 NORTH, EAST, SOUTH, WEST = 0, 2, 4, 6
+# A burner inserter needs over 40 ticks from one side to the other, with something
+# in its hand on the way out and nothing on the way back. Looking this often
+# misses neither. Faster inserters would need a shorter time.
+HAND_TICKS = 20
 EXPECTED_VERSION = "1.1.110"
 
 
@@ -108,8 +112,15 @@ class World:
         Ground: . free, ~ water, T tree or rock, C cliff, # building. A building
         always fits on free tiles; next to a T or C there may be a bit more room.
         Ore:    . none, i iron, c copper, k coal, s stone, u uranium, o oil."""
-        r = self._lua("terrain", area=self.area)
+        r = self.tiles()
         return r["ground"], r["ore"]
+
+    def tiles(self) -> dict[str, list[str]]:
+        """The "ground" and "ore" of terrain(), and "blocked": 1 where nothing can
+        ever be built, 0 elsewhere. That does not depend on the letters: 1 is
+        whatever is in the way and cannot be removed."""
+        r = self._lua("terrain", area=self.area)
+        return {k: r[k] for k in ("ground", "ore", "blocked")}
 
     def clear(self) -> None:
         """Removes what was built, items on the ground and pollution. A real map
@@ -199,6 +210,19 @@ class World:
             f["y"] -= self.y0
         return found
 
+    def links(self) -> list[tuple[tuple[int, int], tuple[int, int]]]:
+        """(from, to) for every two buildings of which the first hands its items to
+        the second, by their top-left tiles, as the game connects them."""
+        links = self._lua("links", area=self.area)["links"] or []
+        return [((x1 - self.x0, y1 - self.y0), (x2 - self.x0, y2 - self.y0)) for x1, y1, x2, y2 in links]
+
+    def raw_material(self, names: list[str]) -> dict[str, float]:
+        """Ore, stone, coal and wood in one of each item, by the game's recipes."""
+        r = self._lua("raw_material", names=list(names))
+        if not r["ok"]:
+            raise GameError(r["reason"])
+        return r["amounts"]
+
     def at(self, x: int, y: int) -> dict | None:
         for e in self.state():
             if e["x"] <= x < e["x"] + e["w"] and e["y"] <= y < e["y"] + e["h"]:
@@ -223,6 +247,25 @@ class World:
             if soonest > 0.001:
                 time.sleep(soonest)
             left = self._lua("ticks_left")["left"]
+
+    def run_and_count(self, ticks: int, x: int, y: int, item: str) -> int:
+        """Like run(), and counts how many of this item inserters take out of the
+        building at (x, y) meanwhile. The game keeps no such count itself."""
+        def hands() -> list[int]:
+            r = self._lua("hands", area=self.area, x=x + self.x0, y=y + self.y0, item=item)
+            return list(r["hands"] or [])
+
+        before, taken = hands(), 0
+        if not before:
+            self.run(ticks)
+            return 0
+        while ticks > 0:
+            self.run(min(ticks, HAND_TICKS))
+            ticks -= HAND_TICKS
+            after = hands()
+            taken += sum(max(0, n - m) for m, n in zip(before, after))
+            before = after
+        return taken
 
     def tick(self) -> int:
         return self._lua("ticks_left")["tick"]

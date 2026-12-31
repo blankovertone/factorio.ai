@@ -1,9 +1,10 @@
 """The script for learning task 1: the ceiling, and later the teacher.
 
 It only uses what the observation shows. Like a player it follows the product
-from the drill to the chest, and asks at every tile what must stand there. What
-already stands right costs nothing, the rest costs actions. The cheapest way to
-the chest is the repair; no work left means nothing is wrong.
+from the drill to the chest, and asks at every tile what must stand there. It
+looks for the way with the best reward: what already stands right costs nothing,
+the rest costs actions and material, and what the way does not use must be
+cleaned up. A full chest is not the end: from there it goes on to another one.
 
 It looks again before every action and remembers nothing, so it can also tell
 what to do in a situation that somebody else made.
@@ -18,18 +19,16 @@ from typing import NamedTuple
 
 from game.chains import ORE_LETTERS, PRODUCTS, Tile
 from game.world import EAST, NORTH, SOUTH, WEST
-from tasks.episode import Action
+from tasks.episode import ACTION_COST, Action
+from tasks.flow import is_full
+from tasks.parts import BURNS, DRILL_DROP, STEP, UNDERGROUND_REACH
 
 DIRECTIONS = (NORTH, EAST, SOUTH, WEST)
-STEP = {NORTH: (0, -1), EAST: (1, 0), SOUTH: (0, 1), WEST: (-1, 0)}
-# What a player knows about the parts. Where a burner drill drops its ore, seen
-# from its top-left tile:
-DRILL_DROP = {NORTH: (0, -1), EAST: (2, 0), SOUTH: (1, 2), WEST: (-1, 1)}
-UNDERGROUND_REACH = 5  # tiles from entrance to exit
-BURNS = ("burner-mining-drill", "burner-inserter", "stone-furnace")
-CHEST_SLOTS = 16
-STACK = {"iron-plate": 100, "copper-plate": 100}  # everything else here: 50
 ENOUGH_ORE = 50  # under a drill; less is gone within minutes
+# What the product is on its way: still ore, ready to be delivered, or taken out
+# of the full chest again.
+ORE, READY, OUT = "ore", "ready", "out"
+CLOSE = 1e-9  # two costs that differ less are equal
 
 
 class Need(NamedTuple):
@@ -45,8 +44,19 @@ class Need(NamedTuple):
         return [(self.x + i, self.y + j) for j in range(size) for i in range(size)]
 
 
+class Work(NamedTuple):
+    """What it takes to have a need stand here."""
+    actions: list[Action]
+    cost: float  # compared with cleaning up everything that stands here now
+    extra: float  # compared with the best that could still come of what stands here
+
+
 def _opposite(direction: int) -> int:
     return (direction + 4) % 8
+
+
+def _spot(e: dict) -> Tile:
+    return e["x"], e["y"]
 
 
 class View:
@@ -56,45 +66,62 @@ class View:
         self.product = observation["assignment"]["product"]
         self.chest: Tile = tuple(observation["assignment"]["chest"])
         self.is_plate = self.product not in ORE_LETTERS
-        self.ground = observation["ground"]
+        self.ground, self.blocked = observation["ground"], observation["blocked"]
+        self.prices = observation["prices"]
         self.size = len(self.ground)
         self.entities = observation["state"]
         self.at = {(e["x"] + i, e["y"] + j): e for e in self.entities for j in range(e["h"]) for i in range(e["w"])}
         self.ore = {(o["x"], o["y"]): o["amount"] for o in observation["ores"] if o["name"] == PRODUCTS[self.product]}
-        self.furnaces = [(e["x"], e["y"]) for e in self.entities if e["name"] == "stone-furnace"]
-        self._work: dict[Need, list[Action] | None] = {}
+        self.chest_is_full = is_full(self.at.get(self.chest), self.product)
+        self._work: dict[Need, Work | None] = {}
 
     def ore_under(self, x: int, y: int) -> int:
         return sum(self.ore.get(t, 0) for t in Need("burner-mining-drill", x, y).tiles())
 
-    def work(self, need: Need) -> list[Action] | None:
-        """The actions that make it stand here, ready to run. None: impossible."""
+    def is_free(self, x: int, y: int) -> bool:
+        """Free, or something that can be taken away."""
+        return 0 <= x < self.size and 0 <= y < self.size and self.blocked[y][x] == "0"
+
+    def cleaning(self, e: dict) -> float:
+        """The cost of taking it away, with the material that comes back. A chest
+        with something in it cannot go."""
+        return 0.0 if self.is_stuck(e) else ACTION_COST - self.prices[e["name"]]
+
+    def is_stuck(self, e: dict) -> bool:
+        return _spot(e) == self.chest or (e["name"] == "wooden-chest" and bool(e["contents"]))
+
+    def work(self, need: Need) -> Work | None:
+        """The work to make it stand here. None: impossible."""
         if need not in self._work:
             self._work[need] = self._find_work(need)
         return self._work[need]
 
-    def _find_work(self, need: Need) -> list[Action] | None:
-        fill = [Action("fill", need.x, need.y)] if need.name in BURNS else []
+    def _find_work(self, need: Need) -> Work | None:
+        # An inserter that moves coal takes its own fuel from it.
+        burns = need.name in BURNS and not (need.name == "burner-inserter" and self.product == "coal")
+        fill = [Action("fill", need.x, need.y)] if burns else []
         here = self.at.get((need.x, need.y))
         if here and self._is(here, need):
-            if need.name == "wooden-chest":
-                return [Action("empty", need.x, need.y)] if self._is_full(here) else []
-            return [] if here.get("fuel") else fill
-        actions, seen = [], []
+            fill = [] if here.get("fuel") else fill
+            cleaning, cost = self.cleaning(here), len(fill) * ACTION_COST
+            return Work(fill, cost - cleaning, cost + max(0.0, -cleaning))
+        actions, trees, in_the_way = [], 0, []
         for x, y in need.tiles():
-            if not (0 <= x < self.size and 0 <= y < self.size) or self.ground[y][x] in "~C":
+            if not self.is_free(x, y):
                 return None
             e = self.at.get((x, y))
-            if e in seen:
+            if e in in_the_way:
                 continue
-            if e and (e["name"] == "stone-furnace" or (x, y) == self.chest):
-                return None  # needed itself
+            if e and self.is_stuck(e):
+                return None
             if e:
-                seen.append(e)
+                in_the_way.append(e)
+            trees += not e and self.ground[y][x] == "T"
             if e or self.ground[y][x] == "T":
                 actions.append(Action("remove", x, y))
         place = Action("place", need.x, need.y, need.name, need.direction, need.underground)
-        return actions + [place] + fill
+        cost = (trees + 1 + len(fill)) * ACTION_COST + self.prices[need.name]
+        return Work([*actions, place, *fill], cost, cost + sum(max(0.0, self.cleaning(e)) for e in in_the_way))
 
     @staticmethod
     def _is(e: dict, need: Need) -> bool:
@@ -102,115 +129,170 @@ class View:
         return ((e["name"], e["x"], e["y"], e.get("underground")) == (need.name, need.x, need.y, need.underground)
                 and (not turns or e["direction"] == need.direction))
 
-    @staticmethod
-    def _is_full(chest: dict) -> bool:
-        return sum(-(-n // STACK.get(item, 50)) for item, n in chest["contents"].items()) >= CHEST_SLOTS
+
+# A place on the way, and what the product is there.
+Stop = tuple[Need, str]
 
 
-# A place on the way: what the product is in, and whether it is a plate already.
-Stop = tuple[Need, bool]
-
-
-def _after(view: View, need: Need, smelted: bool) -> Iterator[Stop]:
+def _after(view: View, need: Need, form: str) -> Iterator[Stop]:
     """Everything that could take the product over from here."""
     x, y, d = need.x, need.y, need.direction
     if need.name == "burner-mining-drill":
         dx, dy = DRILL_DROP[d]
-        yield from _dropped(view, x + dx, y + dy, smelted)
+        yield from _dropped(view, x + dx, y + dy, form)
     elif need.name == "burner-inserter":
         dx, dy = STEP[d]
-        yield from _dropped(view, x + dx, y + dy, smelted)
+        yield from _dropped(view, x + dx, y + dy, form)
+    elif need.name == "wooden-chest":  # a full one
+        for k, (dx, dy) in STEP.items():
+            yield Need("burner-inserter", x + dx, y + dy, k), OUT
     elif need.name == "stone-furnace":
         for k, spots in {NORTH: [(0, -1), (1, -1)], EAST: [(2, 0), (2, 1)],
                          SOUTH: [(0, 2), (1, 2)], WEST: [(-1, 0), (-1, 1)]}.items():
             for dx, dy in spots:
-                yield Need("burner-inserter", x + dx, y + dy, k), smelted
+                yield Need("burner-inserter", x + dx, y + dy, k), form
     elif need.underground == "entrance":
         dx, dy = STEP[d]
         for n in range(1, UNDERGROUND_REACH + 1):
-            yield Need("underground-belt", x + n * dx, y + n * dy, d, "exit"), smelted
+            yield Need("underground-belt", x + n * dx, y + n * dy, d, "exit"), form
     else:  # a belt, or the exit of an underground one
         dx, dy = STEP[d]
         for turn in DIRECTIONS:
             if turn != _opposite(d):
-                yield Need("transport-belt", x + dx, y + dy, turn), smelted
-                yield Need("burner-inserter", x + STEP[turn][0], y + STEP[turn][1], turn), smelted
-        yield Need("underground-belt", x + dx, y + dy, d, "entrance"), smelted
+                yield Need("transport-belt", x + dx, y + dy, turn), form
+                yield Need("burner-inserter", x + STEP[turn][0], y + STEP[turn][1], turn), form
+        yield Need("underground-belt", x + dx, y + dy, d, "entrance"), form
 
 
-def _dropped(view: View, x: int, y: int, smelted: bool) -> Iterator[Stop]:
+def _dropped(view: View, x: int, y: int, form: str) -> Iterator[Stop]:
     """What can catch the product that a drill or inserter drops on this tile."""
     if (x, y) == view.chest:
-        if smelted == view.is_plate:
-            yield Need("wooden-chest", x, y), smelted
+        if form == READY:
+            yield Need("wooden-chest", x, y), form
         return
-    e = view.at.get((x, y))
-    if e and e["name"] == "stone-furnace":
-        if view.is_plate and not smelted:
-            yield Need("stone-furnace", e["x"], e["y"]), True
-        return
-    if view.is_plate and not smelted and not view.furnaces:
+    if form == OUT:
+        yield Need("wooden-chest", x, y), form
+    if form == ORE and view.is_plate:
         for i in (0, 1):
             for j in (0, 1):
-                yield Need("stone-furnace", x - i, y - j), True
+                yield Need("stone-furnace", x - i, y - j), READY
     for d in DIRECTIONS:
-        yield Need("transport-belt", x, y, d), smelted
-        yield Need("underground-belt", x, y, d, "entrance"), smelted
+        yield Need("transport-belt", x, y, d), form
+        yield Need("underground-belt", x, y, d, "entrance"), form
 
 
-def _route(view: View, drill: Tile, limit: int) -> tuple[int, list[Need]] | None:
-    """The cheapest way from a drill on this spot to the chest, if it takes at
-    most `limit` actions: the number of actions and everything on the way."""
-    order = count()  # at equal cost: first come, first served
-    queue = []
-    for d in DIRECTIONS:
-        start = Need("burner-mining-drill", *drill, d), False
-        work = view.work(start[0])
-        if work is not None:
-            queue.append((len(work), next(order), start, None))
-    heapq.heapify(queue)
-    came_from: dict[Stop, Stop | None] = {}
+def _at_least(view: View) -> dict[Tile, float]:
+    """For every tile: what the rest of the way to the chest costs at least. It
+    only counts belts, and everything that stands already as usable. Without it
+    the search would look at the whole field before it goes around an obstacle."""
+    belt, underground = (ACTION_COST + view.prices[n] for n in ("transport-belt", "underground-belt"))
+    least = {view.chest: 0.0}
+    queue = [(0.0, view.chest)]
     while queue:
-        cost, _, stop, previous = heapq.heappop(queue)
-        if cost > limit:
-            return None
-        if stop in came_from:
+        cost, tile = heapq.heappop(queue)
+        if cost > least[tile]:
             continue
-        came_from[stop] = previous
-        path, step = [], stop
-        while step:
-            path.append(step[0])
-            step = came_from[step]
-        if stop[0].name == "wooden-chest":
-            return cost, path[::-1]
+        built = tile in view.at
+        for dx, dy in STEP.values():
+            for n in range(1, UNDERGROUND_REACH + 1):
+                t = tile[0] + n * dx, tile[1] + n * dy
+                price = 0.0 if built else belt if n == 1 else underground
+                if view.is_free(*t) and cost + price < least.get(t, float("inf")) - CLOSE:
+                    least[t] = cost + price
+                    heapq.heappush(queue, (cost + price, t))
+    return least
+
+
+class Way(NamedTuple):
+    """A way as far as it goes: the last stop and the way before it."""
+    cost: float
+    actions: int
+    stop: Stop
+    taken: frozenset[Tile]
+    before: Way | None
+
+    def needs(self) -> list[Need]:
+        needs, way = [], self
+        while way:
+            needs.append(way.stop[0])
+            way = way.before
+        return needs[::-1]
+
+
+def _best_way(view: View, limit: int) -> Way | None:
+    """The way to the chest with the lowest cost, that takes at most `limit`
+    actions. The search takes the way first that can still become the cheapest."""
+    least = _at_least(view)
+    # The bound counts a belt for every tile, but a new furnace covers two at once.
+    furnace = 2 * (ACTION_COST + view.prices["transport-belt"])
+    order = count()  # at equal cost: first come, first served
+    queue: list[tuple[float, int, float, Way]] = []
+    cheapest: dict[Stop, float] = {}
+
+    def add(stop: Stop, before: Way | None, extra: float) -> None:
+        need, form = stop
+        tiles = need.tiles()
         # One tile cannot be two things on the same way.
-        taken = {tile for need in path for tile in need.tiles()}
-        for following in _after(view, *stop):
-            if following in came_from or taken.intersection(following[0].tiles()):
-                continue
-            work = view.work(following[0])
-            if work is not None:
-                heapq.heappush(queue, (cost + len(work), next(order), following, stop))
-    return None
+        if before and not before.taken.isdisjoint(tiles):
+            return
+        work = view.work(need)
+        if work is None:
+            return
+        cost = work.cost + (before.cost if before else 0.0)
+        actions = len(work.actions) + (before.actions if before else 0)
+        if actions > limit or cost > cheapest.get(stop, float("inf")) - CLOSE:
+            return
+        rest = 0.0
+        if form != OUT:
+            rest = min(least.get(t, float("inf")) for t in tiles)
+            if form == ORE and view.is_plate:
+                rest = max(0.0, rest - furnace)
+        if rest == float("inf"):
+            return
+        cheapest[stop] = cost
+        extra += work.extra
+        taken = before.taken.union(tiles) if before else frozenset(tiles)
+        heapq.heappush(queue, (round(extra + rest, 9), next(order), extra, Way(cost, actions, stop, taken, before)))
 
-
-def plan(observation: dict) -> list[tuple[Need, list[Action]]] | None:
-    """The cheapest repair: what must still be done, from drill to chest."""
-    view = View(observation)
-    drills = [(e["x"], e["y"]) for e in view.entities
-              if e["name"] == "burner-mining-drill" and view.ore_under(e["x"], e["y"]) >= ENOUGH_ORE]
-    # A drill that has ore stays where it is. Otherwise: anywhere on the ore.
-    spots = drills or sorted({(x - i, y - j) for x, y in view.ore for i in (0, 1) for j in (0, 1)
-                              if view.ore_under(x - i, y - j) >= ENOUGH_ORE})
+    for spot in sorted({(x - i, y - j) for x, y in view.ore for i in (0, 1) for j in (0, 1)}):
+        if view.ore_under(*spot) >= ENOUGH_ORE:
+            for d in DIRECTIONS:
+                add((Need("burner-mining-drill", *spot, d), ORE if view.is_plate else READY), None, 0.0)
+    # What a way costs in the end is its cost plus cleaning up everything; what
+    # it costs at least is `extra` plus the cleaning that nothing can save.
+    unavoidable = sum(min(0.0, view.cleaning(e)) for e in view.entities)
+    everything = sum(view.cleaning(e) for e in view.entities)
     best = None
-    for spot in spots:
-        found = _route(view, spot, best[0] if best else observation["actions_left"])
-        # At equal cost the longest way: that one uses most of what is there.
-        if found and (best is None or (found[0], -len(found[1])) < (best[0], -len(best[1]))):
-            best = found
-    if best is None:
+    while queue:
+        bound, _, extra, way = heapq.heappop(queue)
+        if best and unavoidable + bound >= everything + best.cost - CLOSE:
+            break
+        if way.cost > cheapest[way.stop] + CLOSE:
+            continue  # a cheaper way to the same place was found since
+        need, form = way.stop
+        if need.name == "wooden-chest" and (form == OUT or not view.chest_is_full):
+            if best is None or way.cost < best.cost - CLOSE:
+                best = way
+            continue
+        for following in _after(view, need, form):
+            add(following, way, extra)
+    return best
+
+
+def plan(observation: dict) -> list[tuple[Need | None, list[Action]]] | None:
+    """What must still be done, from drill to chest, and then the cleaning up
+    (without a need). None when nothing helps."""
+    view = View(observation)
+    way = _best_way(view, observation["actions_left"])
+    if way is None:
         return None
-    return [(need, view.work(need)) for need in best[1] if view.work(need)]
+    needs = way.needs()
+    todo = [(need, view.work(need).actions) for need in needs if view.work(need).actions]
+    left = [e for e in view.entities if not view.is_stuck(e)
+            and way.taken.isdisjoint((e["x"] + i, e["y"] + j) for i in range(e["w"]) for j in range(e["h"]))]
+    # The dearest first, in case there are not enough actions for everything.
+    left.sort(key=lambda e: -view.prices[e["name"]])
+    return todo + [(None, [Action("remove", *_spot(e))]) for e in left]
 
 
 def script(observation: dict) -> Action:

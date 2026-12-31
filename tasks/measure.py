@@ -24,16 +24,19 @@ class Outcome:
     fault: str
     seed: int
     success: bool
+    reward: float
     actions: int
+    waste: int  # buildings that cost points at the end; without a success that is all of them
     gained: dict[str, int]
 
 
 def play(env: Repair, player: str, fault: str, seed: int) -> Outcome:
     choose = make(player, seed)
-    observation, finished = env.reset(seed, fault), False
+    observation, finished, total = env.reset(seed, fault), False, 0.0
     while not finished:
-        observation, _, finished, info = env.step(choose(observation))
-    return Outcome(player, fault, seed, info["success"], info["actions"], info["gained"])
+        observation, reward, finished, info = env.step(choose(observation))
+        total += reward
+    return Outcome(player, fault, seed, info["success"], total, info["actions"], info["waste"], info["gained"])
 
 
 @contextmanager
@@ -83,17 +86,23 @@ def play_all(ready: list[World], jobs: list[tuple[str, str, int]]) -> list[Outco
     return outcomes
 
 
+def _cell(outcomes: list[Outcome]) -> str:
+    """Success, and per episode: reward, actions (and the most), waste."""
+    n = len(outcomes)
+    reward, actions, waste = (sum(getattr(o, k) for o in outcomes) / n for k in ("reward", "actions", "waste"))
+    return (f"{sum(o.success for o in outcomes):>4}/{n:<4}{reward:>8.3f}"
+            f"{f'{actions:.1f} ({max(o.actions for o in outcomes)})':>10}{waste:>8.2f}")
+
+
 def report(outcomes: list[Outcome], players: list[str]) -> None:
     groups = defaultdict(list)
     for o in outcomes:
         groups[o.fault, o.player].append(o)
         groups["all", o.player].append(o)
-    print(f"{'fault':<16}" + "".join(f"{p:>12}" for p in players) + "   script: actions")
+    print(f"{'':<16}" + "".join(f" | {p:^35}" for p in players))
+    print(f"{'fault':<16}" + f" | {'success':>9}{'reward':>8}{'actions':>10}{'waste':>8}" * len(players))
     for fault in [*(n for n in NAMES if (n, players[0]) in groups), "all"]:
-        cells = [groups[fault, p] for p in players]
-        line = "".join(f"{sum(o.success for o in c):>6}/{len(c):<5}" for c in cells)
-        counts = [o.actions for o in groups.get((fault, "script"), [])]
-        print(f"{fault:<16}{line}   {f'{sum(counts) / len(counts):.1f} (at most {max(counts)})' if counts else '-'}")
+        print(f"{fault:<16}" + "".join(" | " + _cell(groups[fault, p]) for p in players))
     for o in sorted((o for o in outcomes if o.player == "script" and not o.success), key=lambda o: (o.fault, o.seed)):
         print(f"script failed: {o.fault}, seed {o.seed}, {o.actions} actions, {o.gained}")
 

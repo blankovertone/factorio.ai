@@ -8,7 +8,7 @@ from game.server import Server
 from game.world import World
 from tasks.episode import Action, Repair
 from tasks.faults import DESCRIPTION, SIZE
-from tasks.teacher import script
+from tasks.teacher import plan
 
 # To the right of the chains of game.watch, so those stay as they are. Cliffs
 # need multiples of 4.
@@ -19,16 +19,22 @@ FRAME_W, FRAME_H = 60, SIZE + 2 * FRAME
 TEST_SPEED = 6  # the test takes 90 seconds; nobody wants to watch all of that
 
 
-def describe(a: Action) -> str:
-    return {"place": f"place {a.name}", "remove": "remove what is here", "fill": "fill with coal",
-            "empty": "empty the chest"}.get(a.kind, a.kind)
+def next_action(observation: dict) -> tuple[Action, str]:
+    """What the script does now, as an action and in words."""
+    todo = plan(observation)
+    if not todo:
+        return Action("done"), "done, now the test"
+    need, (action, *_) = todo[0]
+    if need is None:
+        return action, "clean up what is of no use any more"
+    return action, {"place": f"place {action.name}", "remove": "remove what is here", "fill": "fill with coal"}[action.kind]
 
 
 def show_one(w: World, frame: World, fault: str, seed: int, pause: float) -> bool:
     frame.reset()
     w.speed = World.speed
     env = Repair(w)
-    observation, finished = env.reset(seed, fault), False
+    observation, finished, total = env.reset(seed, fault), False, 0.0
     product = env.situation.product
     line = iter(range(1, SIZE))
     w.label(f"Asked: {product} in the chest. Fault: {DESCRIPTION[fault]}", 0, -2)
@@ -36,24 +42,26 @@ def show_one(w: World, frame: World, fault: str, seed: int, pause: float) -> boo
     w.resume()
     time.sleep(2 * pause)
     while not finished:
-        action = script(observation)
+        action, words = next_action(observation)
+        w.label(f"script: {words}", SIZE + 1, next(line))
         if action.kind == "done":
-            w.label("script: done, now the test", SIZE + 1, next(line))
             w.speed = TEST_SPEED
         else:
-            w.label(f"script: {describe(action)}", SIZE + 1, next(line))
             w.label("x", action.x, action.y)
-        observation, _, finished, info = env.step(action)
+        observation, reward, finished, info = env.step(action)
+        total += reward
         if not finished:
             w.resume()
             time.sleep(pause)
     good = "rightly left alone" if fault == "no_fault" else "repaired"
     result = good if info["success"] else "NOT repaired"
     w.label(f"{result}: {info['gained']['chest']} {product} in the last minute", SIZE + 1, next(line))
+    w.label(f"reward {total:.3f}, buildings of no use: {info['waste']}", SIZE + 1, next(line))
     w.say(f"[AI] {result}")
     w.resume()
     time.sleep(2 * pause)
-    print(f"{fault:<16} {result}, {info['actions']} actions, {info['gained']['chest']} {product}", flush=True)
+    print(f"{fault:<16} {result}, {info['actions']} actions, {info['gained']['chest']} {product}, "
+          f"reward {total:.3f}, waste {info['waste']}", flush=True)
     return info["success"]
 
 
