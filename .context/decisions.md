@@ -18,7 +18,8 @@ hoe snel. De AI werkt daarnaartoe en bepaalt zelf wat ervoor nodig is.
   erbij in balans, uiteindelijk bv. 1 raket per 5 minuten
 - **Stroom is een aparte leertaak**, met een stoomcentrale
 - **Optimaal** telt ook bouwkost, plaats en doorvoer mee
-- **"Zoveel mogelijk" krijgt een tijdslimiet**, zodat er één score is
+- **100.000 ore:** zo snel mogelijk verwerken tot de meeste red science, dus
+  zonder vaste tijdslimiet. Hoe we dat in één score gieten, staat in todo 5.6c
 
 ### DEC-28 · 2026-12-31 · Eerste leertaak: "Wat ontbreekt er?"
 

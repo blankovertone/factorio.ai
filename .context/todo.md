@@ -106,7 +106,8 @@ regel: eerst script, dan netwerk.
       uitbreiden. Vraagt een kaart met water dicht bij de fabriek
 - [ ] 5.6 Red science: één lab dat continu werkt
 - [ ] 5.6b Green science erbij, in balans met wat het lab verbruikt
-- [ ] 5.6c 100.000 ore: zoveel mogelijk red science binnen een vaste tijd
+- [ ] 5.6c 100.000 ore zo snel mogelijk verwerken tot de meeste red science.
+      Voorstel score: minstens 95% van het maximum halen, daarna telt de tijd
 - [ ] 5.7 Blueprints als versneller, van zaken die het zelf al kan bouwen
 - [ ] 5.8 Olie en vloeistoffen, blauwe science
 - [ ] 5.9 Alles tot en met de raket. Eindpunt (voorbeeld van Koen): 1 raket per
