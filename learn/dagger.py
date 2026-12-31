@@ -4,7 +4,8 @@ done, and the network learns from that as well (DAgger).
     python -m learn.dagger --name step1 --model runs/step1/seed0/best.pt --out runs/step1/seed0 --rounds 2
 
 Imitation alone only shows situations the script gets into. Here come the ones
-that follow from the network's own mistakes.
+that follow from the network's own mistakes. In half of the episodes it starts
+after a few random actions, or a good network would show almost nothing new.
 """
 
 from __future__ import annotations
@@ -19,21 +20,24 @@ from learn.play import Job, Lanes, lanes
 from learn.train import train
 from tasks.faults import NAMES, generate
 
+DISTURB = 5
+
 
 def corrected(playing: Lanes, model: Path, target: Path, step: int, first: int, episodes: int,
               without: list[str]) -> int:
-    jobs = [Job(str(model), seed, step, test=False, keep=True) for seed in seeds.take(seeds.DAGGER, first, episodes)
+    jobs = [Job(str(model), seed, step, test=False, keep=True, disturb=seed % 2 * DISTURB) for seed in seeds.take(seeds.DAGGER, first, episodes)
             if generate(seed, step=step).fault not in without]
     differ = decisions = 0
 
     def counted():
         nonlocal differ, decisions
         for e in playing.play(jobs, say):
-            differ += sum(not t["same"] for t in e.trace)
-            decisions += len(e.trace)
+            mine = [t["same"] for t in e.trace if not t["disturbed"]]
+            differ += mine.count(False)
+            decisions += len(mine)
             yield e
     data.write(target, counted())
-    say(f"{decisions} situations from {len(jobs)} episodes; the script disagrees with {differ}")
+    say(f"{decisions} decisions of the network in {len(jobs)} episodes; the script disagrees with {differ}")
     return decisions
 
 

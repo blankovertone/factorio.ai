@@ -28,10 +28,10 @@ def faults_of(step: int, without: Iterable[str] = ()) -> list[str]:
 
 
 def evaluate(playing: Lanes, players: list[str], step: int, which: range, count: int,
-             faults: list[str]) -> list[Played]:
+             faults: list[str], disturb: int = 0) -> list[Played]:
     """`count` seeds per fault, and different ones for every fault."""
     chosen = seeds.take(which, 0, count * len(faults))
-    jobs = [Job(p, seed, step, faults[i % len(faults)]) for i, seed in enumerate(chosen) for p in players]
+    jobs = [Job(p, seed, step, faults[i % len(faults)], disturb=disturb) for i, seed in enumerate(chosen) for p in players]
     return sorted(playing.play(jobs, say), key=lambda e: (e.job.player, e.fault, e.job.seed))
 
 
@@ -64,14 +64,15 @@ def table(episodes: list[Played], players: list[str]) -> str:
 
 def agreement(episodes: list[Played]) -> str:
     """A different answer is only a mistake when the episode is lost by it."""
-    decisions = [(t["same"], e.success) for e in episodes for t in e.trace]
+    decisions = [(t["same"], e.success) for e in episodes for t in e.trace if not t["disturbed"]]
     counts = Counter(decisions)
     return (f"{len(decisions)} decisions, {counts[True, True] + counts[True, False]} as the script; "
             f"of the others {counts[False, True]} in episodes that succeeded, {counts[False, False]} in lost ones")
 
 
 def first_difference(e: Played) -> str:
-    n, t = next(((n, t) for n, t in enumerate(e.trace) if not t["same"]), (None, None))
+    n, t = next(((n, t) for n, t in enumerate(e.trace)
+                 if not t["same"] and not t["disturbed"]), (None, None))
     if t is None:
         return f"{e.fault}, seed {e.job.seed}: did what the script says and still failed"
     did, wanted = ({k: v for k, v in a.items() if v is not None} for a in (t["did"], t["script"]))
@@ -103,12 +104,16 @@ def main() -> None:
     parser.add_argument("--on", choices=["validation", "test"], default="validation",
                         help="test only for a final result")
     parser.add_argument("--without", nargs="*", choices=NAMES, default=[])
+    parser.add_argument("--disturb", type=int, default=0,
+                        help="random actions first; leaves out no_fault, which must stay untouched")
     parser.add_argument("--servers", type=int, default=8)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     which = seeds.TEST if args.on == "test" else seeds.VALIDATION
+    without = [*args.without, *(["no_fault"] if args.disturb else [])]
     with lanes(args.servers) as playing:
-        episodes = evaluate(playing, args.players, args.step, which, args.seeds, faults_of(args.step, args.without))
+        episodes = evaluate(playing, args.players, args.step, which, args.seeds, faults_of(args.step, without),
+                            args.disturb)
     show(episodes, args.players)
     if args.out:
         write(args.out, episodes)

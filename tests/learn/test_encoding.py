@@ -2,19 +2,15 @@
 
 import copy
 import json
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
+from decoding import decode
 
 from learn.actions import DONE, Label, same_effect, to_action, to_label
 from learn.encoding import CHANNEL, encode
 from tasks.episode import BUILDINGS, KINDS, Action
 from tasks.teacher import script
-
-sys.path.insert(0, str(Path(__file__).parent))
-from decoding import decode  # noqa: E402
 
 BLANK = {"assignment": {"product": "iron-ore", "chest": [9, 9]}, "ground": ["." * 32] * 32, "ores": [], "state": [],
          "ground_items": [], "failed": None, "actions_left": 20}

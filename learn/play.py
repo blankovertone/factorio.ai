@@ -39,6 +39,7 @@ class Job:
     fault: str | None = None
     test: bool = True  # False: only collect, skip the minutes after "done"
     keep: bool = False  # give the observations back too
+    disturb: int = 0  # random actions before the player gets its turn, the same for every player
 
 
 @dataclass
@@ -48,10 +49,16 @@ class Played:
     success: bool | None = None
     reward: float = 0.0
     actions: int = 0
-    # Per decision: what was done, what the script wanted, did that agree, and
-    # why the action failed.
+    # Per decision: what was done, by the player or as a disturbance, what the
+    # script wanted, did that agree, and why the action failed.
     trace: list[dict] = field(default_factory=list)
     observations: list[dict] = field(default_factory=list)
+
+
+def _disturbance(near: Player, observation: dict) -> Action:
+    while (action := near(observation)).kind == "done":  # that would end it
+        pass
+    return action
 
 
 def _noise_player(seed: int) -> Player:
@@ -62,9 +69,7 @@ def _noise_player(seed: int) -> Player:
     def play(observation: dict) -> Action:
         if clean or rng.random() >= NOISY_STEP:
             return script(observation)
-        while (action := near(observation)).kind == "done":  # that would end it
-            pass
-        return action
+        return _disturbance(near, observation)
     return play
 
 
@@ -86,10 +91,12 @@ class Players:
 def play(env: Repair, player: Player, job: Job) -> Played:
     observation = env.reset(job.seed, job.fault, job.step)
     played = Played(job, env.situation.fault)
-    finished = False
+    finished, near = False, make("near", job.seed)
     while not finished:
-        action, wanted = player(observation), script(observation)
-        played.trace.append({"did": asdict(action), "script": asdict(wanted),
+        disturbed = len(played.trace) < job.disturb
+        action = _disturbance(near, observation) if disturbed else player(observation)
+        wanted = script(observation)
+        played.trace.append({"disturbed": disturbed, "did": asdict(action), "script": asdict(wanted),
                              "same": same_effect(observation, action, wanted), "failed": None})
         if job.keep:
             played.observations.append(observation)

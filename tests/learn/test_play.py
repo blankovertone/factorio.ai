@@ -35,6 +35,13 @@ def test_collecting_disturbs_some_episodes_and_ends_before_the_test(w):
         assert e.trace[-1]["script"]["kind"] == "done" or len(e.trace) == 20 or e in disturbed
 
 
+def test_a_disturbance_is_the_same_for_every_player(w):
+    first, second = OneLane(w).play([Job(p, 705, 1, "belt_gap", disturb=3) for p in ("script", "idle")], print)
+    assert [t["did"] for t in first.trace[:3]] == [t["did"] for t in second.trace[:3]]
+    assert [t["disturbed"] for t in first.trace[:4]] == [True] * 3 + [False]
+    assert first.success and not second.success
+
+
 def test_step_1_has_no_obstacles():
     assert "water_between" in faults_of(2) and "water_between" not in faults_of(1)
     assert "chest_full" not in faults_of(1, ["chest_full"])
