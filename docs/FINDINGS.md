@@ -327,9 +327,15 @@ De ontwerpen zijn zelf getekend, niet opgezocht. **Niet getest:** rode en blauwe
 - **Niet door ons plaatsen:** gebouwd door construction robots geeft hetzelfde, 52 van
   54 keer exact gelijk aan het script. De andere 2 keer was de verdeling 50/50; bij
   een herhaling was dat links omgekeerd aan rechts: elke lane blijft één soort
-- **Hoe vol de belt ligt beslist het** (Koens idee), niet waar de items vandaan komen.
-  Met burner inserters uit chests: 16 en 16 (5,1 items per tegel) mengt gelijk, 24 en 24
-  (7,7) en meer mengt niet. Vol is 8 per tegel, bij loaders en inserters evenveel
+- **Een volle belt mengt nooit** (Koens idee), waar de items ook vandaan komen. Burner
+  inserters: 16 en 16 (5,1 items per tegel) mengt gelijk, 24 en 24 (7,7) en meer niet.
+  Vol is 8 per tegel, bij loaders en inserters evenveel
+- **Minder vol mengt enkel als de aanvoer niet in de maat loopt.** Evenveel drills die
+  tegelijk starten mengen ook bij 16 en 16 niet. Een voor een gestart of ongelijk in
+  aantal wel, maar zelden 50/50 (32 en 32: 224 + 282 en 269 + 212)
+- **De hoeveelheid per uitgang is in al die gevallen gelijk**, op enkele procenten na
+- **Gegarandeerd half om half:** twee volle belts samen op één, en dan weer splitsen.
+  Ook dan is elke lane één soort
 - **Ook met de hand:** Koen zette zelf splitters tussen volle belts: elke lane blijft
   één soort, soms links gekruist en rechts rechtdoor
 - **De research `logistics` maakt niets uit:** 72 proeven zonder en 72 met geven exact
