@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2026-12-31 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** 4.1d — de taak en het script bouwen
+**Volgende actie:** 4.3 — het netwerk het script laten nadoen
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
@@ -69,9 +69,9 @@ en hebben we een bovengrens.
 - [x] 4.1b Acties erbij: boom weghalen, chest leegmaken
 - [x] 4.1c Sneller: minder vaak vragen of de server klaar is, en elke server een
       eigen core. Eerst alle speltests ermee draaien
-- [ ] 4.1d Spelregels van de taak: fouten maken, opdracht, acties, beloning, met
+- [x] 4.1d Spelregels van de taak: fouten maken, opdracht, acties, beloning, met
       het script dat elke fout oplost
-- [ ] 4.2 Willekeurige keuzes en het script meten (vloer en plafond)
+- [x] 4.2 Willekeurige keuzes en het script meten (vloer en plafond)
 - [ ] 4.3 Netwerk eerst het script laten nadoen
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds
 - [ ] 4.5 Begrip toetsen op situaties die het nooit zag: al genoeg ijzer,

@@ -117,3 +117,23 @@ Twee burner drills met de pijl naar elkaar, of vier in een vierkant dat rondgaat
 2 coal in één drill volstaat om alles te starten. Binnen 5 minuten zit elke drill
 vol met 50 coal en wacht dan. Eén drill alleen legt één coal op de grond en valt
 stil. **Niet getest:** 6 of 8 drills, en of ze vanzelf hervatten als je coal wegneemt.
+
+## F69 — Leertaak 1: het script lost alles op, willekeurig bijna niets
+
+**2026-12-31** · 300 seeds per fout ·
+`python -m tasks.repair measure --first 10000 --seeds 300`
+
+| Speler | 13 fouten (3900 pogingen) | Geen fout (300) |
+|---|---|---|
+| Script | 3900 | 300 |
+| Willekeurig | 2 | 168 |
+| Willekeurig, enkel dicht bij de fabriek | 16 | 141 |
+| Niets doen | 0 | 300 |
+
+- **Eerst nadoen, dan RL:** met willekeurig spelen komt er bijna nooit een beloning
+- Het script gebruikt enkel wat een speler ziet, en doet gemiddeld 1 tot 4 acties
+- Na 5 willekeurige acties loste het script nog 240 van 240 situaties op. Het kan
+  een netwerk dus ook halverwege verbeteren
+- Een keten die werkt levert 15 stuks per minuut; 13 is genoeg om te slagen
+
+**Niet gemeten:** echte kaarten en twee fouten tegelijk.

@@ -1,6 +1,7 @@
 # L1 — Wat ontbreekt er?
 
-**Status:** goedgekeurd door Koen op 2026-12-31 (DEC-28). Nog niets gebouwd.
+**Status:** goedgekeurd door Koen op 2026-12-31 (DEC-28). De
+oefening en het script zijn gebouwd voor het grasveld (`tasks/`, F69).
 
 ## Doel
 

@@ -29,7 +29,8 @@ Lees `.context/todo.md`, `.context/work_board.md` en de bovenste entry van
 | Map | Wat |
 |---|---|
 | `game/` | Verbinding met Factorio: server, commando's, bouwacties |
-| `tests/` | Tests; die in `tests/ingame/` starten een eigen testserver |
+| `tasks/` | Leertaken: oefening, script dat ze oplost, meten en tonen |
+| `tests/` | Tests; die in `tests/ingame/` en `tests/tasks/` starten een eigen testserver |
 | `docs/` | Uitleg, metingen, werkwijze |
 | `.context/` | Todo, werkbord, journaal, beslissingen |
 | `archief/2026-08/` | Oud concept. Hoogstens referentie, niets uit importeren |

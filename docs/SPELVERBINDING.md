@@ -21,6 +21,8 @@
 .\.venv-x64\Scripts\python.exe -m game.watch go 3         # toeschouwers naar kaart 3
 .\.venv-x64\Scripts\python.exe -m game.watch tour         # alle kaarten na elkaar
 .\.venv-x64\Scripts\python.exe -m game.watch stop
+.\.venv-x64\Scripts\python.exe -m tasks.repair measure    # leertaak 1: script en willekeurig
+.\.venv-x64\Scripts\python.exe -m tasks.repair show       # elke fout op de kijkserver
 .\.venv-x64\Scripts\python.exe -m pytest                  # alle tests
 ```
 
@@ -43,7 +45,8 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
 - **Kaarten:** `World(rcon)` is een plat grasveld, `World.map(rcon, 3)` een
   echte Factorio-kaart van 64×64 rond het dichtste
   ijzererts, of een andere soort met `resource=`. `terrain()` geeft
-  wat vrij is en waar erts ligt, `ores()` hoeveel, `ground_items()` wat los ligt
+  wat vrij is en waar erts ligt, `ores()` hoeveel, `ground_items()` wat los ligt,
+  `produced(item)` hoeveel er al gemaakt is. Een klif is `C`, een boom of rots `T`
 - **Een echte kaart is na `clear()` weer als nieuw**, ook het ontgonnen erts en de bomen. Op
   het grasveld gebruik je `reset()`
 - **Na een verbindingsfout** moet je opnieuw verbinden
