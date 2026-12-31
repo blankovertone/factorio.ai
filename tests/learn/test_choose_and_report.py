@@ -1,0 +1,118 @@
+"""Choosing a model, the whole way through the seeds, and the final report."""
+
+from contextlib import contextmanager
+
+import pytest
+
+from learn import choose, dagger, data, report, seeds
+from learn.play import Job, Played
+from tasks.faults import NAMES, generate
+
+
+class Lanes:
+    """Every player wins the given part of its episodes; no game needed."""
+
+    def __init__(self, wins: dict[str, float]):
+        self.wins, self.jobs = wins, []
+
+    def play(self, jobs, log):
+        self.jobs += jobs
+        for i, job in enumerate(jobs):
+            won = (i // len(self.wins)) % 10 < 10 * self.wins[job.player]
+            yield Played(job, job.fault, success=won, reward=float(won), useless=0)
+
+
+def test_the_best_player_is_chosen_on_disturbed_validation_seeds(tmp_path):
+    models = [tmp_path / n for n in ("a.pt", "b.pt", "c.pt")]
+    for m in models:
+        m.write_text(m.name)
+    lanes = Lanes(dict(zip(map(str, models), (0.5, 0.9, 0.9), strict=True)))
+    best = choose.choose(lanes, models, tmp_path, 1, 10, ["belt_gap", "no_fault"])
+    assert best.read_text() == "b.pt"  # at equal scores the first
+    for job in lanes.jobs:
+        assert job.seed in seeds.VALIDATION and job.seed not in seeds.TEST
+        assert job.disturb == (0 if job.fault == "no_fault" else choose.DISTURB)
+
+
+def test_a_seed_goes_through_every_stage_and_skips_what_is_finished(tmp_path, monkeypatch):
+    """Which data every stage learns from, and what it starts with."""
+    calls = []
+
+    def train(samples, validation, out, seed, steps, rate, start):
+        calls.append((out.name, [p.parent.name for p in samples], start and start.parent.name, steps))
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "step9.pt").write_text(out.name)
+        return [out / "step9.pt"]
+
+    def corrected(playing, model, target, step, first, episodes, without):
+        calls.append((f"play {model.parent.name}", first))
+        target.parent.mkdir(parents=True)
+        target.write_text("")
+
+    def take_last(playing, candidates, out, *_):
+        (out / "best.pt").write_text(candidates[-1].read_text())
+        return out / "best.pt"
+
+    @contextmanager
+    def lanes(n):
+        yield None
+
+    monkeypatch.setattr(data, "RUNS", tmp_path)
+    monkeypatch.setattr(data, "load", lambda files: files)
+    for name, fake in (("train", train), ("corrected", corrected), ("choose", take_last), ("lanes", lanes)):
+        monkeypatch.setattr(dagger, name, fake)
+    plan = dagger.Plan("l1", 2, 2, 100, 15, 8, 5e-4, 1, [], 1)
+    best = dagger.run(plan, 1)
+    assert best == tmp_path / "l1" / "seed1" / "best.pt" and best.read_text() == "dagger2"
+    assert calls == [("imitation", ["l1"], None, 15), ("play imitation", 200),
+                     ("dagger1", ["l1", "dagger1"], "imitation", 8), ("play dagger1", 300),
+                     ("dagger2", ["l1", "dagger1", "dagger2"], "dagger1", 8)]
+    calls.clear()
+    dagger.run(plan, 1)
+    assert not calls
+
+
+def episodes(player: str, faults: dict[str, int], n: int = 20) -> list[dict]:
+    """The first of the n episodes per fault succeed."""
+    return [{"player": player, "fault": f, "seed": 100 * k + i, "step": 2, "success": i < won, "useless": 1,
+             "reward": 0.9 if i < won else -0.4} for k, (f, won) in enumerate(faults.items()) for i in range(n)]
+
+
+SCRIPT = episodes("script", {"belt_gap": 20, "ore_gone": 20, "no_fault": 20})
+
+
+def test_the_limits_of_l1():
+    good = episodes("runs/l1/seed0/best.pt", {"belt_gap": 20, "ore_gone": 18, "no_fault": 19})
+    weak = episodes("runs/l1/seed1/best.pt", {"belt_gap": 20, "ore_gone": 17, "no_fault": 18})
+    verdict = report.Result(SCRIPT + good + weak).verdict()
+    assert [(name, met) for name, *_, met in verdict] == [("seed0", True)] * 3 + [("seed1", False)] * 3
+    assert "ore_gone" in verdict[1][1]
+    text = report.report(SCRIPT + good + weak, set())
+    assert "18/20" in text and "NOT MET" in text and "2 seeds" in text
+
+
+def test_only_the_same_situations_can_be_compared():
+    with pytest.raises(ValueError, match="same situations"):
+        report.Result(SCRIPT + episodes("a/b.pt", {"belt_gap": 20}))
+
+
+def test_a_layout_is_recognised_whatever_the_amounts():
+    for fault in NAMES:
+        s = generate(1, fault)
+        assert report.layout(s, False) == report.layout(generate(1, fault), False)
+        assert report.layout(s, False) != report.layout(generate(2, fault), False)
+    trained = {(seed, generate(seed, step=1).fault, 1) for seed in range(3000)}
+    new = {(seed, generate(seed, step=1).fault, 1) for seed in range(5000, 5300)}
+    same_place, anywhere = (report.seen_before(new, trained, moved) for moved in (False, True))
+    assert same_place <= anywhere and len(same_place) < len(anywhere)
+    assert report.seen_before(trained, trained, False) == trained
+
+
+def test_success_without_what_was_trained_on(tmp_path):
+    path = tmp_path / "train.jsonl.gz"
+    observation = {"no": "matter"}
+    step = {"did": None, "script": None, "disturbed": False}
+    data.write(path, [Played(Job("noise", 0, 2), "belt_gap", trace=[step] * 2, observations=[observation] * 2)])
+    assert report.cases_in(path) == {(0, "belt_gap", 2)}
+    network = episodes("x/seed0/best.pt", {"belt_gap": 20, "ore_gone": 20, "no_fault": 20})
+    assert report.Result(SCRIPT + network).without(report.cases_in(path)) == {"seed0": (59, 59)}

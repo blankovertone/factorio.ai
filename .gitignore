@@ -54,3 +54,6 @@ desktop.ini
 *.tmp
 *.bak
 scratch/
+
+# Data and models of learn/: large, and made again with one command
+/runs/

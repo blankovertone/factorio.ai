@@ -223,6 +223,12 @@ class World:
             raise GameError(r["reason"])
         return r["amounts"]
 
+    def recipes(self) -> tuple[dict[str, list[str]], list[str]]:
+        """What goes into every item that has a recipe of its own name, and which
+        items burn in a burner drill, burner inserter or stone furnace."""
+        r = self._lua("recipes")
+        return r["made_from"], r["fuels"]
+
     def at(self, x: int, y: int) -> dict | None:
         for e in self.state():
             if e["x"] <= x < e["x"] + e["w"] and e["y"] <= y < e["y"] + e["h"]:
