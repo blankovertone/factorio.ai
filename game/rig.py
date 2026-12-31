@@ -45,6 +45,17 @@ def power(w: World, x: int, y: int) -> None:
     _rig(w, "power", x, y)
 
 
+def endless_chest(w: World, x: int, y: int) -> None:
+    """A chest that throws away everything it gets, so it never fills up."""
+    _rig(w, "void", x, y)
+
+
+def refuel(w: World) -> int:
+    """Gives every burner machine nuclear fuel, the longest there is: a drill runs
+    4 hours and 28 minutes on it, just as fast as on coal. Returns how many."""
+    return w._lua("rig", kind="fuel", x=0, y=0, area=w.area, item="nuclear-fuel")["count"]
+
+
 def lane_flow(looks: list[dict]) -> dict[str, float]:
     """Items per minute in each lane, from many looks at a belt tile. Only right
     for a belt that never stands still: then flow is density times speed."""

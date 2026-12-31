@@ -134,6 +134,7 @@ OUTPUTS = ("open", "blocked", "left lane blocked", "right lane blocked")
 _ITEMS = ("copper-cable", "electronic-circuit", "advanced-circuit", "iron-gear-wheel")
 _APART = 10      # columns between two supplies, which are up to 5 wide to either side
 _TOP = 8         # row where every supply has become one ordinary belt
+OUTLET = 4       # belts behind an output, before its drain
 RIG_SIZE = 48, 48
 
 
@@ -172,6 +173,33 @@ def _supply(w: World, kind: str, x: int, item: str) -> None:
         rig.supply(w, x + side, top + 1, direction, item)
     elif kind != "empty":
         raise ValueError(f"unknown supply {kind!r}")
+
+
+def install(w: World, design: Design, supplies: list[str], blocked: tuple[int, ...] = (), x: int = 1) -> list[Tile]:
+    """Builds the design with free supplies and drains that keep it running for
+    ever, straight above and below it, from the top of `w`. Returns the first
+    belt tile of every output; `blocked` ones, counted from 0, get no drain."""
+    build(w, design, x, _TOP)
+    for column, kind, item in zip(design.inputs, supplies, _ITEMS):
+        _supply(w, kind, x + column, item)
+    y = _TOP + design.size[1]
+    for i, column in enumerate(design.outputs):
+        for row in range(y, y + OUTLET):
+            _belt(w, x + column, row, SOUTH)
+        if i not in blocked:
+            rig.drain(w, x + column, y + OUTLET - 1, SOUTH)
+    return [(x + column, y) for column in design.outputs]
+
+
+def height_of(design: Design) -> int:
+    """Rows that install() takes, drains included."""
+    return _TOP + design.size[1] + OUTLET + 3
+
+
+def flow_of(looks: list[dict], inputs: int) -> tuple[float, ...]:
+    """Items per minute from each input, from many looks at a belt that never stands still."""
+    return tuple(sum(look["contents"].get(item, 0) for look in looks) / len(looks) * rig.BELT_SPEED
+                 for item in _ITEMS[:inputs])
 
 
 def fair_shares(limits: list[float], total: float) -> list[float]:
