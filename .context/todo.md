@@ -118,6 +118,8 @@ regel: eerst script, dan netwerk.
 
 - [ ] 5.1 Beperkte voorraad in plaats van onbeperkt
 - [ ] 5.2 Zelf coal en erts zoeken en delven, in plaats van uit het niets
+      Tip van Koen: burner drills op coal die elkaar voeden, als eerste bron van
+      coal (F68). Vraagt een actie om coal uit een machine te nemen
 - [ ] 5.3 Zelf machines craften
 - [ ] 5.4 Zelf lopen en binnen bereik bouwen
 - [ ] 5.5 Stroom, als aparte leertaak: een stoomcentrale bouwen en optimaal

@@ -108,3 +108,12 @@ Factorio haalt een boom onder nieuwe ore weg met 70 tot 80% kans, en dat toeval
 hangt af van wat de server eerder deed. Zes van de tien kaarten verschilden, met
 hoogstens 25 bomen. We halen nu alle bomen op ore weg; daarna waren alle kaarten
 gelijk op vier servers. Ore, rotsen en kliffen verschilden nooit.
+
+## F68 — Burner drills op coal kunnen elkaar blijven voeden (tip van Koen)
+
+**2026-12-31** · losse proef op een eigen server, 30 minuten speltijd
+
+Twee burner drills met de pijl naar elkaar, of vier in een vierkant dat rondgaat:
+2 coal in één drill volstaat om alles te starten. Binnen 5 minuten zit elke drill
+vol met 50 coal en wacht dan. Eén drill alleen legt één coal op de grond en valt
+stil. **Niet getest:** 6 of 8 drills, en of ze vanzelf hervatten als je coal wegneemt.
