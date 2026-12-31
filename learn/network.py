@@ -19,12 +19,13 @@ from torch.nn import functional as F
 
 from learn.actions import DONE, ENDS, KINDS, NONE, TILES, Label, to_action
 from learn.encoding import CHANNELS, DIRECTIONS, GLOBALS, Encoded, encode
-from tasks.episode import BUILDINGS, Action
+from tasks.episode import BUILDINGS, MAX_ACTIONS, Action
 from tasks.faults import SIZE
 
 # What every input and output means. It is saved with a model, which is useless
 # once any of this has changed.
-NAMES = {"channels": list(CHANNELS), "globals": list(GLOBALS), "kinds": list(KINDS), "buildings": list(BUILDINGS)}
+NAMES = {"channels": list(CHANNELS), "globals": list(GLOBALS), "kinds": list(KINDS), "buildings": list(BUILDINGS),
+         "max_actions": MAX_ACTIONS}  # actions_left is a part of it
 
 
 @dataclass(frozen=True)

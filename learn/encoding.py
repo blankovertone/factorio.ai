@@ -124,10 +124,9 @@ def _fields(observation: dict) -> dict[tuple[str, int, int], float]:
     known = Known(observation["assignment"]["product"], observation["steps"], observation["fuels"])
     x, y = observation["assignment"]["chest"]
     f: dict[tuple[str, int, int], float] = {("assigned_chest", x, y): 1.0}
-    # These two are new in the task: not every version of it has them yet.
-    if observation.get("failed_at"):
+    if observation["failed_at"]:
         f["failed_here", *observation["failed_at"]] = 1.0
-    f |= {(f"at_start:{name}", x, y): 1.0 for name, x, y in observation.get("at_start", [])}
+    f |= {(f"at_start:{name}", x, y): 1.0 for name, x, y in observation["at_start"]}
     for y, row in enumerate(observation["ground"]):
         for x, c in enumerate(row):
             if observation["blocked"][y][x] == "1":

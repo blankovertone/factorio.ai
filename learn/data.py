@@ -26,6 +26,7 @@ from learn.actions import same_effect, to_label
 from learn.encoding import encode
 from learn.network import NAMES, to_fields
 from learn.play import Played, is_model
+from tasks import flow, parts
 from tasks.episode import Action
 from tasks.teacher import script
 
@@ -34,7 +35,7 @@ CHUNK = 500  # lines per piece of work
 PROCESSES = 8
 # What was encoded by other code is encoded again.
 ENCODING = hashlib.sha256(json.dumps(NAMES).encode() + b"".join(
-    Path(m.__file__).read_bytes() for m in (encoding, actions))).hexdigest()
+    Path(m.__file__).read_bytes() for m in (encoding, actions, flow, parts))).hexdigest()
 
 
 def write(path: Path, episodes: Iterable[Played]) -> int:

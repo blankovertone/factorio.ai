@@ -12,4 +12,4 @@ for name, item in pairs(game.item_prototypes) do
   if item.fuel_category == 'chemical' and item.fuel_value > 0 then fuels[#fuels + 1] = name end
 end
 table.sort(fuels)
-rcon.print(game.table_to_json{made_from = made_from, fuels = fuels})
+return {ok = true, made_from = made_from, fuels = fuels}

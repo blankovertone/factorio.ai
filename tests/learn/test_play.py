@@ -14,6 +14,7 @@ from learn.evaluate import evaluate, faults_of, successes, table
 from learn.network import Network, Shape, save
 from learn.play import NOISE, Job, Played, Players, play
 from learn.recipes import RepairWithRecipes
+from tasks.episode import MAX_ACTIONS
 
 
 class OneLane:
@@ -42,8 +43,8 @@ def test_collecting_disturbs_some_episodes_and_ends_before_the_test(w):
     disturbed = [e for e in episodes if any(t["did"] != t["script"] for t in e.trace)]
     assert 5 <= len(disturbed) < 20
     for e in episodes:
-        assert e.success is None and len(e.observations) == len(e.trace) <= 20
-        assert e.trace[-1]["script"]["kind"] == "done" or len(e.trace) == 20 or e in disturbed
+        assert e.success is None and len(e.observations) == len(e.trace) <= MAX_ACTIONS
+        assert e.trace[-1]["script"]["kind"] == "done" or len(e.trace) == MAX_ACTIONS or e in disturbed
 
 
 def test_a_disturbance_is_the_same_for_every_player(w):

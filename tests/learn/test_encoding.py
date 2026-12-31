@@ -11,12 +11,12 @@ from game.chains import PRODUCTS
 from learn.actions import DONE, Label, same_effect, to_action, to_label
 from learn.encoding import CHANNEL, FAR, encode
 from learn.recipes import Recipes
-from tasks.episode import BUILDINGS, KINDS, Action
+from tasks.episode import BUILDINGS, KINDS, MAX_ACTIONS, Action
 from tasks.teacher import script
 
 BLANK = {"assignment": {"product": "iron-ore", "chest": [9, 9]}, "ground": ["." * 32] * 32,
          "blocked": ["0" * 32] * 32, "prices": {}, "steps": {"iron-ore": 0}, "fuels": ["coal"], "ores": [], "state": [],
-         "ground_items": [], "failed": None, "actions_left": 20}
+         "ground_items": [], "failed": None, "failed_at": None, "at_start": [], "actions_left": MAX_ACTIONS}
 
 
 def test_the_script_answers_the_same_from_the_encoding(situations):
@@ -29,10 +29,14 @@ def test_the_script_answers_the_same_from_the_encoding(situations):
 
 
 def test_the_encoding_keeps_what_the_script_does_not_use_yet(situations):
+    assert any(o["failed_at"] for o, _ in situations)
+    # Something that stood there at the start is gone or stands another way.
+    assert any({tuple(e) for e in o["at_start"]} - {(e["name"], e["x"], e["y"]) for e in o["state"]} for o, _ in situations)
     for observation, _ in situations:
         back = decode(encode(observation))
         assert back["assignment"]["chest"] == observation["assignment"]["chest"]
-        assert (back["failed"], back["actions_left"]) == (observation["failed"], observation["actions_left"])
+        for key in ("failed", "failed_at", "at_start", "actions_left"):
+            assert back[key] == observation[key], key
         assert back["blocked"] == observation["blocked"]
         assert back["prices"] == pytest.approx(observation["prices"])
         assert [r.replace("#", ".") for r in observation["ground"]] == back["ground"]
@@ -50,7 +54,6 @@ def test_ground_with_an_unknown_name_is_still_blocked():
 
 
 def test_where_an_action_failed_and_what_stood_there_at_the_start():
-    """The next version of the task shows these; an older one does not."""
     observation = BLANK | {"failed": "occupied", "failed_at": [31, 4],
                            "at_start": [["burner-mining-drill", 3, 4], ["transport-belt", 5, 4]]}
     back = decode(encode(observation))

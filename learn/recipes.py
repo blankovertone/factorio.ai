@@ -8,9 +8,7 @@ says what something is for, not how to build anything.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
-from pathlib import Path
 
 from game.world import World
 from tasks.episode import Repair
@@ -23,8 +21,7 @@ class Recipes:
 
     @classmethod
     def read(cls, world: World) -> Recipes:
-        code = Path(__file__).with_name("recipes.lua").read_text(encoding="utf-8")
-        return cls(**json.loads(world.rcon.command("/silent-command " + code)))
+        return cls(*world.recipes())
 
     def steps(self, product: str) -> dict[str, int]:
         """The product itself is 0, what goes into it 1, and so on. What is not
@@ -45,6 +42,6 @@ class RepairWithRecipes(Repair):
         super().__init__(world)
         self.recipes = Recipes.read(world)
 
-    def _observe(self, failed: str | None = None) -> dict:
-        return super()._observe(failed) | {"steps": self.recipes.steps(self.situation.product),
-                                           "fuels": self.recipes.fuels}
+    def _observe(self, *what_happened) -> dict:
+        return super()._observe(*what_happened) | {"steps": self.recipes.steps(self.situation.product),
+                                                   "fuels": self.recipes.fuels}
