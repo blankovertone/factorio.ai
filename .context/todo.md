@@ -82,6 +82,11 @@ houdend met:
 - **plaats en organisatie:** ook belts en inserters tellen mee en nemen ruimte in
 - **doorvoer:** wat een belt aankan, en hoe items best bij het volgende station
   geraken
+- **bezetting:** machines draaien best continu en belts zijn goed gevuld
+- **buffers:** waar nuttig, met chests of wachtrijen op de belt
+
+Bezetting en buffers meten we, maar belonen we niet apart: de beloning is het
+eindresultaat. Anders gaat de AI volle belts maken in plaats van science.
 
 - [ ] 4B.1 Specs, recepten en bouwkost uit het spel zelf lezen, en nameten of de
       theorie klopt
@@ -107,7 +112,10 @@ regel: eerst script, dan netwerk.
 - [ ] 5.6 Red science: één lab dat continu werkt
 - [ ] 5.6b Green science erbij, in balans met wat het lab verbruikt
 - [ ] 5.6c 100.000 ore zo snel mogelijk verwerken tot de meeste red science.
-      Voorstel score: minstens 95% van het maximum halen, daarna telt de tijd
+      **Score (Koen):** eerst de hoeveelheid, tegenover het maximum als alle ore
+      naar science ging (33.333); elk gebouw en elke belt gaat daarvan af. Daarna
+      telt de snelheid. Grens voor de hoeveelheid: voorstel 95%, vast te leggen
+      na metingen
 - [ ] 5.7 Blueprints als versneller, van zaken die het zelf al kan bouwen
 - [ ] 5.8 Olie en vloeistoffen, blauwe science
 - [ ] 5.9 Alles tot en met de raket. Eindpunt (voorbeeld van Koen): 1 raket per
