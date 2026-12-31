@@ -1,67 +1,67 @@
-"""RCON: tekstcommando's sturen naar een draaiende Factorio-server."""
+"""RCON: send text commands to a running Factorio server."""
 
 from __future__ import annotations
 
 import socket
 import struct
 
-LOGIN, COMMANDO = 3, 2
+LOGIN, COMMAND = 3, 2
 
 
-class RconFout(Exception):
+class RconError(Exception):
     pass
 
 
 class Rcon:
-    def __init__(self, poort: int, wachtwoord: str, host: str = "127.0.0.1", timeout: float = 30.0):
-        self._nummer = 0
+    def __init__(self, port: int, password: str, host: str = "127.0.0.1", timeout: float = 30.0):
+        self._request_id = 0
         try:
-            self._sock = socket.create_connection((host, poort), timeout=timeout)
+            self._sock = socket.create_connection((host, port), timeout=timeout)
         except OSError as e:
-            raise RconFout(f"geen server op {host}:{poort} ({e})") from e
-        # Veel kleine berichten heen en weer: niet wachten om ze te bundelen.
+            raise RconError(f"no server at {host}:{port} ({e})") from e
+        # Many small messages back and forth: do not wait to bundle them.
         self._sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         try:
-            self._stuur(LOGIN, wachtwoord)
-            if self._lees()[0] != self._nummer:
-                raise RconFout("wachtwoord geweigerd")
+            self._send(LOGIN, password)
+            if self._read()[0] != self._request_id:
+                raise RconError("password rejected")
         except BaseException:
-            self.sluit()
+            self.close()
             raise
 
-    def commando(self, tekst: str) -> str:
-        self._stuur(COMMANDO, tekst)
-        nummer, antwoord = self._lees()
-        if nummer != self._nummer:
-            raise RconFout(f"antwoord {nummer} hoort niet bij vraag {self._nummer}")
-        return antwoord
+    def command(self, text: str) -> str:
+        self._send(COMMAND, text)
+        request_id, reply = self._read()
+        if request_id != self._request_id:
+            raise RconError(f"reply {request_id} does not belong to request {self._request_id}")
+        return reply
 
-    def sluit(self) -> None:
+    def close(self) -> None:
         self._sock.close()
 
-    def _stuur(self, soort: int, tekst: str) -> None:
-        self._nummer += 1
-        inhoud = struct.pack("<ii", self._nummer, soort) + tekst.encode() + b"\0\0"
+    def _send(self, kind: int, text: str) -> None:
+        self._request_id += 1
+        body = struct.pack("<ii", self._request_id, kind) + text.encode() + b"\0\0"
         try:
-            self._sock.sendall(struct.pack("<i", len(inhoud)) + inhoud)
+            self._sock.sendall(struct.pack("<i", len(body)) + body)
         except OSError as e:
-            raise RconFout(f"verbinding verbroken ({e})") from e
+            raise RconError(f"connection lost ({e})") from e
 
-    def _lees(self) -> tuple[int, str]:
-        (lengte,) = struct.unpack("<i", self._ontvang(4))
-        inhoud = self._ontvang(lengte)
-        (nummer,) = struct.unpack("<i", inhoud[:4])
-        return nummer, inhoud[8:-2].decode()
+    def _read(self) -> tuple[int, str]:
+        (length,) = struct.unpack("<i", self._receive(4))
+        body = self._receive(length)
+        (request_id,) = struct.unpack("<i", body[:4])
+        return request_id, body[8:-2].decode()
 
-    def _ontvang(self, n: int) -> bytes:
-        # recv geeft soms maar een deel: doorlezen tot alles er is.
-        stukken = b""
-        while len(stukken) < n:
+    def _receive(self, n: int) -> bytes:
+        # recv may return only part of the data: keep reading until complete.
+        data = b""
+        while len(data) < n:
             try:
-                stuk = self._sock.recv(n - len(stukken))
+                chunk = self._sock.recv(n - len(data))
             except OSError as e:
-                raise RconFout(f"geen antwoord van de server ({e})") from e
-            if not stuk:
-                raise RconFout("de server heeft de verbinding gesloten")
-            stukken += stuk
-        return stukken
+                raise RconError(f"no reply from the server ({e})") from e
+            if not chunk:
+                raise RconError("the server closed the connection")
+            data += chunk
+        return data

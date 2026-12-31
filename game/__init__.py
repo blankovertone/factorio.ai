@@ -1,1 +1,1 @@
-"""Verbinding met het echte Factorio 1.1. Uitleg: docs/SPELVERBINDING.md."""
+"""Connection to the real Factorio 1.1. Explained in docs/SPELVERBINDING.md."""

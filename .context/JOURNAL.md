@@ -12,6 +12,8 @@ Nieuwste bovenaan. Augustus 2026: `archief/2026-08/.context/JOURNAL.md`.
 - `game/` gebouwd: servers, bouwacties, reset en drie basisketens als script
 - 40 tests groen; metingen in F59 en F60
 
+- Alle code naar het Engels; documenten blijven Nederlands (vraag van Koen)
+
 **Liep mis en opgelost**
 - De server stierf bij het opstarten omdat WSL het startscript te vroeg afsloot
 

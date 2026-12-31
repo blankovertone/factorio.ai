@@ -1,11 +1,12 @@
 ## Code-afspraken
 
-- **Taal:** Nederlands in uitleg en commentaar. Spelbegrippen en vaktermen
-  blijven Engels: belt, drill, furnace, chest, reward, policy, seed
+- **Alle code is Engels** (Koen, 2026-12-31): namen, commentaar, meldingen,
+  tests en bestandsnamen. Documenten en gesprekken blijven Nederlands, met
+  Engelse spelbegrippen zoals belt, drill en furnace
 - **Commentaar zegt waarom**, niet wat
 - **Weinig dependencies.** `game/` gebruikt alleen de standaardbibliotheek
-- **Elke bouwactie geeft een duidelijke reden als ze mislukt** ("bezet",
-  "geen erts"). Nooit stil falen: een lerend systeem vindt zo'n fout niet
+- **Elke bouwactie geeft een duidelijke reden als ze mislukt** ("occupied",
+  "no ore"). Nooit stil falen: een lerend systeem vindt zo'n fout niet
 - **Niets uit `archief/` importeren**
 - **Elke wijziging in `game/` heeft een test.** Bij een fout: eerst een test
   die de fout toont

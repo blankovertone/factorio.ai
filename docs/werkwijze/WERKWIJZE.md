@@ -108,7 +108,7 @@ vastleggen in een commit en wachten tot de teller opnieuw begint. Bij een volle 
 
 ## 8. Waar je hier op moet letten
 - **OneDrive:** zet werkmappen van helpers erbuiten, bijvoorbeeld
-  `git worktree add C:\werk\factorio-<taak> -b <taak> main`. Anders synchroniseert OneDrive elke kopie, en kan het
+  `git worktree add %USERPROFILE%\worktrees\factorio-<taak> -b <taak> main`. Anders synchroniseert OneDrive elke kopie, en kan het
   bestanden vastzetten terwijl git ermee bezig is. Een venv reist niet mee: gebruik in een werkmap de Python van de hoofdmap.
 - **Twee computers:** het bord en de branches gelden per computer. Leg werk vast voor je van computer wisselt.
 - **Trainen en meten:** hoogstens één training of benchmark tegelijk, want een tweede maakt de meting onbetrouwbaar.

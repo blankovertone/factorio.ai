@@ -5,7 +5,7 @@ bij. F1 t/m F58 (augustus): `archief/2026-08/docs/FINDINGS.md`.
 
 ## F59 — Snelheid van het echte spel met één kleine keten
 
-**2026-12-31** · vaste pc, één server · `python -m game.meet`
+**2026-12-31** · vaste pc, één server · `python -m game.benchmark`
 
 | Wat | Tijd |
 |---|---|
@@ -21,7 +21,7 @@ gemeten:** grotere fabrieken en meerdere servers tegelijk (todo stap 3).
 
 ## F60 — Dezelfde acties geven hetzelfde resultaat
 
-**2026-12-31** · `tests/spel/test_ketens.py`
+**2026-12-31** · `tests/ingame/test_chains.py`
 
 Twee ketens, elk 50 keer gereset, gebouwd en 900 ticks gedraaid: de toestand
 was telkens exact gelijk.
@@ -36,7 +36,7 @@ toetsen moeten echt nieuw zijn.
 
 ## F62 — Het script haalt de plaatketen op tien echte kaarten
 
-**2026-12-31** · `tests/spel/test_kaarten.py`
+**2026-12-31** · `tests/ingame/test_maps.py`
 
 10 van 10 gelukt, telkens 12 tot 14 platen in één minuut. Het script zoekt
 zelf een vrije plek op het ijzererts. **Beperking:** er is maar één drill nodig

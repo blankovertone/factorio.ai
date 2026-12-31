@@ -1,4 +1,4 @@
-"""Factorio-servers starten en stoppen in Ubuntu (WSL)."""
+"""Start and stop Factorio servers in Ubuntu (WSL)."""
 
 from __future__ import annotations
 
@@ -7,55 +7,55 @@ import subprocess
 import time
 from pathlib import Path
 
-from game.rcon import Rcon, RconFout
+from game.rcon import Rcon, RconError
 
-HIER = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent
 
 
-class ServerFout(Exception):
+class ServerError(Exception):
     pass
 
 
-def _wsl_pad(pad: Path) -> str:
-    return f"/mnt/{pad.drive[0].lower()}{pad.as_posix()[2:]}"
+def _wsl_path(path: Path) -> str:
+    return f"/mnt/{path.drive[0].lower()}{path.as_posix()[2:]}"
 
 
 class Server:
-    """Eén server. `naam` bepaalt de map in Ubuntu: ~/factorio-ai/<naam>."""
+    """One server. `name` sets its directory in Ubuntu: ~/factorio-ai/<name>."""
 
-    def __init__(self, naam: str, spelpoort: int, rconpoort: int):
-        self.naam, self.spelpoort, self.rconpoort = naam, spelpoort, rconpoort
+    def __init__(self, name: str, game_port: int, rcon_port: int):
+        self.name, self.game_port, self.rcon_port = name, game_port, rcon_port
 
     def start(self) -> Rcon:
-        # Elke start een nieuw wachtwoord: er staat er nooit een in de code.
-        wachtwoord = secrets.token_hex(16)
-        self._script("start", str(self.spelpoort), str(self.rconpoort), wachtwoord,
-                     _wsl_pad(HIER / "config"))
-        einde = time.monotonic() + 30
+        # A new password on every start, so there is never one in the code.
+        password = secrets.token_hex(16)
+        self._script("start", str(self.game_port), str(self.rcon_port), password,
+                     _wsl_path(HERE / "config"))
+        deadline = time.monotonic() + 30
         while True:
             try:
-                return Rcon(self.rconpoort, wachtwoord)
-            except RconFout as e:
-                if not self.draait() or time.monotonic() > einde:
+                return Rcon(self.rcon_port, password)
+            except RconError as e:
+                if not self.is_running() or time.monotonic() > deadline:
                     log = self._script("log")
                     self.stop()
-                    raise ServerFout(f"server {self.naam} start niet: {e}\n{log}") from e
+                    raise ServerError(f"server {self.name} does not start: {e}\n{log}") from e
                 time.sleep(0.2)
 
-    def verbind(self) -> Rcon:
-        """Aansluiten op een server die al draait."""
-        return Rcon(self.rconpoort, self._script("wachtwoord"))
+    def connect(self) -> Rcon:
+        """Connect to a server that is already running."""
+        return Rcon(self.rcon_port, self._script("password"))
 
-    def draait(self) -> bool:
-        return self._script("status") == "draait"
+    def is_running(self) -> bool:
+        return self._script("status") == "running"
 
     def stop(self) -> None:
         self._script("stop")
 
-    def _script(self, actie: str, *rest: str) -> str:
-        # --exec: geen shell ertussen, dus geen gedoe met spaties in het pad.
-        r = subprocess.run(["wsl.exe", "--exec", "bash", _wsl_pad(HIER / "server.sh"), actie, self.naam, *rest],
+    def _script(self, action: str, *args: str) -> str:
+        # --exec: no shell in between, so spaces in the path are harmless.
+        r = subprocess.run(["wsl.exe", "--exec", "bash", _wsl_path(HERE / "server.sh"), action, self.name, *args],
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
         if r.returncode:
-            raise ServerFout(f"{actie} {self.naam}: {r.stderr.strip() or r.stdout.strip()}")
+            raise ServerError(f"{action} {self.name}: {r.stderr.strip() or r.stdout.strip()}")
         return r.stdout.strip()

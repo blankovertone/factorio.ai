@@ -98,8 +98,6 @@ Volgorde is een voorstel. Elke regel: eerst script, dan netwerk.
 
 ## Weten voor je verder gaat
 
-- De meekijkserver draait nog op de oude startmanier en bewaart haar wereld bij
-  het stoppen. Wis daarna eenmalig `~/factorio-ai/kijk/saves/begin.zip`
 - De tien kaarten hebben geen water dicht bij het gekozen ijzererts
 - **Steam heeft 2.1.28**, de testserver is 1.1.110. Die twee kunnen niet samen
 - `auto_pause` moet uit, anders staat de server stil zonder spelers

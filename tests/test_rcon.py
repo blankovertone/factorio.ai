@@ -1,4 +1,4 @@
-"""De verbinding zelf, tegen een nagebootste server. Heeft Factorio niet nodig."""
+"""The connection itself, against a fake server. Does not need Factorio."""
 
 import socket
 import struct
@@ -6,69 +6,69 @@ import threading
 
 import pytest
 
-from game.rcon import Rcon, RconFout
+from game.rcon import Rcon, RconError
 
 
-def pakket(nummer, tekst):
-    inhoud = struct.pack("<ii", nummer, 0) + tekst.encode() + b"\0\0"
-    return struct.pack("<i", len(inhoud)) + inhoud
+def packet(request_id, text):
+    body = struct.pack("<ii", request_id, 0) + text.encode() + b"\0\0"
+    return struct.pack("<i", len(body)) + body
 
 
 @pytest.fixture
-def nepserver():
-    """Geeft de n-de vraag aan antwoord(n, nummer), dat stukken bytes teruggeeft."""
-    luister = socket.create_server(("127.0.0.1", 0))
+def fake_server():
+    """Answers the n-th request with reply(n, request_id), a list of byte chunks."""
+    listener = socket.create_server(("127.0.0.1", 0))
 
-    def start(antwoord):
-        def werk():
-            sock, _ = luister.accept()
+    def start(reply):
+        def work():
+            sock, _ = listener.accept()
             with sock:
                 n = 0
-                while kop := sock.recv(4):
-                    vraag = sock.recv(struct.unpack("<i", kop)[0])
-                    stukken = antwoord(n, struct.unpack("<i", vraag[:4])[0])
-                    if stukken is None:
+                while head := sock.recv(4):
+                    request = sock.recv(struct.unpack("<i", head)[0])
+                    chunks = reply(n, struct.unpack("<i", request[:4])[0])
+                    if chunks is None:
                         return
-                    for s in stukken:
-                        sock.sendall(s)
+                    for c in chunks:
+                        sock.sendall(c)
                     n += 1
-        threading.Thread(target=werk, daemon=True).start()
-        return luister.getsockname()[1]
+        threading.Thread(target=work, daemon=True).start()
+        return listener.getsockname()[1]
 
     yield start
-    luister.close()
+    listener.close()
 
 
-def test_antwoord_in_losse_stukken_wordt_samengevoegd(nepserver):
-    def antwoord(n, nummer):
-        p = pakket(nummer, "é" * 5000 if n else "")
+def test_reply_in_chunks_is_joined(fake_server):
+    def reply(n, request_id):
+        p = packet(request_id, "é" * 5000 if n else "")
         return [p[i:i + 700] for i in range(0, len(p), 700)]
-    r = Rcon(nepserver(antwoord), "x")
-    assert r.commando("vraag") == "é" * 5000
-    r.sluit()
+    r = Rcon(fake_server(reply), "x")
+    assert r.command("question") == "é" * 5000
+    r.close()
 
 
-def test_fout_wachtwoord(nepserver):
-    with pytest.raises(RconFout, match="wachtwoord"):
-        Rcon(nepserver(lambda n, nummer: [pakket(-1, "")]), "fout")
+def test_wrong_password(fake_server):
+    with pytest.raises(RconError, match="password"):
+        Rcon(fake_server(lambda n, request_id: [packet(-1, "")]), "wrong")
 
 
-def test_server_die_wegvalt(nepserver):
-    r = Rcon(nepserver(lambda n, nummer: [pakket(nummer, "")] if n == 0 else None), "x")
-    with pytest.raises(RconFout):
-        r.commando("vraag")
-    r.sluit()
+def test_server_that_disappears(fake_server):
+    r = Rcon(fake_server(lambda n, request_id: [packet(request_id, "")] if n == 0 else None), "x")
+    with pytest.raises(RconError):
+        r.command("question")
+    r.close()
 
 
-def test_antwoord_op_een_andere_vraag(nepserver):
-    r = Rcon(nepserver(lambda n, nummer: [pakket(nummer if n == 0 else 99, "")]), "x")
-    with pytest.raises(RconFout, match="hoort niet bij"):
-        r.commando("vraag")
-    r.sluit()
+def test_reply_to_another_request(fake_server):
+    r = Rcon(fake_server(lambda n, request_id: [packet(request_id if n == 0 else 99, "")]), "x")
+    with pytest.raises(RconError, match="does not belong"):
+        r.command("question")
+    r.close()
 
 
-def test_geen_server():
+def test_no_server():
     with socket.create_server(("127.0.0.1", 0)) as s:
-        poort = s.getsockname()[1]
-    with pytest.raises(RconFout, match="geen server"):
-        Rcon(poort, "x", timeout=5)
+        port = s.getsockname()[1]
+    with pytest.raises(RconError, match="no server"):
+        Rcon(port, "x", timeout=5)

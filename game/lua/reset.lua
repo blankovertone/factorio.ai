@@ -1,21 +1,21 @@
--- Maakt het bouwveld leeg en legt de ertsvelden neer.
-local g = a.gebied
-local vak = {{g.x, g.y}, {g.x + g.b, g.y + g.h}}
-f.request_to_generate_chunks({g.x + g.b / 2, g.y + g.h / 2}, math.ceil(math.max(g.b, g.h) / 32) + 1)
-f.force_generate_chunk_requests()
-local tegels = {}
-for x = g.x, g.x + g.b - 1 do for y = g.y, g.y + g.h - 1 do
-  tegels[#tegels + 1] = {name = 'grass-1', position = {x, y}}
+-- Clears the building area and lays down the ore patches.
+local r = a.area
+local box = {{r.x, r.y}, {r.x + r.w, r.y + r.h}}
+surface.request_to_generate_chunks({r.x + r.w / 2, r.y + r.h / 2}, math.ceil(math.max(r.w, r.h) / 32) + 1)
+surface.force_generate_chunk_requests()
+local tiles = {}
+for x = r.x, r.x + r.w - 1 do for y = r.y, r.y + r.h - 1 do
+  tiles[#tiles + 1] = {name = 'grass-1', position = {x, y}}
 end end
-f.set_tiles(tegels)
-for _, e in pairs(f.find_entities_filtered{area = vak}) do
+surface.set_tiles(tiles)
+for _, e in pairs(surface.find_entities_filtered{area = box}) do
   if e.valid and e.type ~= 'character' then e.destroy() end
 end
-f.destroy_decoratives{area = vak}
-for _, v in pairs(a.erts) do
-  if not binnen(g, v.x, v.y, v.b, v.h) then return fout('erts buiten het veld') end
-  for x = v.x, v.x + v.b - 1 do for y = v.y, v.y + v.h - 1 do
-    f.create_entity{name = v.soort, position = {x + 0.5, y + 0.5}, amount = v.aantal}
+surface.destroy_decoratives{area = box}
+for _, p in pairs(a.ore) do
+  if not inside(r, p.x, p.y, p.w, p.h) then return fail('ore outside the area') end
+  for x = p.x, p.x + p.w - 1 do for y = p.y, p.y + p.h - 1 do
+    surface.create_entity{name = p.name, position = {x + 0.5, y + 0.5}, amount = p.amount}
   end end
 end
 return {ok = true}

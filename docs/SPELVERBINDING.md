@@ -6,21 +6,21 @@
 |---|---|
 | `game/rcon.py` | berichten sturen en ontvangen |
 | `game/server.py`, `server.sh` | servers starten en stoppen in Ubuntu |
-| `game/wereld.py`, `game/lua/` | bouwen, tijd laten lopen, toestand lezen |
-| `game/ketens.py` | de basisketens als script, zonder AI |
-| `game/kijk.py` | server waarop Koen meekijkt |
-| `game/meet.py` | snelheid meten |
+| `game/world.py`, `game/lua/` | bouwen, tijd laten lopen, toestand lezen |
+| `game/chains.py` | de basisketens als script, zonder AI |
+| `game/watch.py` | server waarop Koen meekijkt |
+| `game/benchmark.py` | snelheid meten |
 
 ## Gebruik
 
 ```powershell
-.\.venv-x64\Scripts\python.exe -m game.kijk start         # server + drie ketens
-.\.venv-x64\Scripts\python.exe -m game.kijk toeschouwer   # vrije camera
-.\.venv-x64\Scripts\python.exe -m game.kijk bouw          # opnieuw bouwen
-.\.venv-x64\Scripts\python.exe -m game.kijk kaarten       # tien echte kaarten
-.\.venv-x64\Scripts\python.exe -m game.kijk ga 3          # toeschouwers naar kaart 3
-.\.venv-x64\Scripts\python.exe -m game.kijk rondleiding   # alle kaarten na elkaar
-.\.venv-x64\Scripts\python.exe -m game.kijk stop
+.\.venv-x64\Scripts\python.exe -m game.watch start        # server + drie ketens
+.\.venv-x64\Scripts\python.exe -m game.watch spectate      # vrije camera
+.\.venv-x64\Scripts\python.exe -m game.watch build         # opnieuw bouwen
+.\.venv-x64\Scripts\python.exe -m game.watch maps          # tien echte kaarten
+.\.venv-x64\Scripts\python.exe -m game.watch go 3         # toeschouwers naar kaart 3
+.\.venv-x64\Scripts\python.exe -m game.watch tour         # alle kaarten na elkaar
+.\.venv-x64\Scripts\python.exe -m game.watch stop
 .\.venv-x64\Scripts\python.exe -m pytest                  # alle tests
 ```
 
@@ -33,15 +33,15 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
   een entiteit staat op haar tegel linksboven
 - **Richting** is waar iets naartoe gaat, ook bij een inserter. Factorio zelf
   draait dat bij inserters om
-- **Een mislukte actie geeft een reden:** `bezet`, `geen erts`,
-  `buiten het veld`, `past niet`, `leeg`, `onbekend`, `geblokkeerd`
-- **De tijd staat stil** tot je `wacht(ticks)` vraagt. Zo geven dezelfde acties
+- **Een mislukte actie geeft een reden:** `occupied`, `no ore`,
+  `outside the area`, `does not fit`, `empty`, `unknown`, `blocked`
+- **De tijd staat stil** tot je `run(ticks)` vraagt. Zo geven dezelfde acties
   hetzelfde resultaat
-- **Kaarten:** `Wereld(rcon)` is een plat grasveld, `Wereld.kaart(rcon, 3)` een
-  echte Factorio-kaart van 64×64 rond het dichtste ijzererts. `terrein()` geeft
+- **Kaarten:** `World(rcon)` is een plat grasveld, `World.map(rcon, 3)` een
+  echte Factorio-kaart van 64×64 rond het dichtste ijzererts. `terrain()` geeft
   wat vrij is en waar erts ligt
 - **Elke start begint met een schone wereld**
-- **Servers** hebben elk een eigen map in `~/factorio-ai/<naam>`, een eigen
+- **Servers** hebben elk een eigen map in `~/factorio-ai/<name>`, een eigen
   poort en elke start een nieuw wachtwoord. Ze luisteren alleen op deze pc
 
 ## Bewust nog vereenvoudigd
