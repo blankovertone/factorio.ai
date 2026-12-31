@@ -160,3 +160,25 @@ huidige regels ·
 **Beperkingen:** enkel het grasveld, één fout tegelijk. Een inserter die alleen
 coal naar een machine brengt, telt nu als nutteloos. Dat moet anders zodra de AI
 zelf coal aanvoert (stap 5.2).
+
+## F71 — Proef: het netwerk doet het script bijna perfect na
+
+**2026-12-31** · één seed, oude regels (vóór F70), grasveld zonder hindernissen en
+zonder volle chest · 200 nieuwe situaties per fout · branch `task1-network`
+
+| Speler | Geslaagd (van 2000) | Na 5 willekeurige acties (van 900) |
+|---|---|---|
+| Willekeurig | 102, allemaal "geen fout" | niet gemeten |
+| Script | 2000 | 898 |
+| Netwerk | 1991 | 868 |
+| Netwerk na één ronde verbeteren door het script | 1996 | 871 |
+
+- **Zwakste punt:** een nieuwe plaats kiezen voor een drill als de ore op is: 192
+  van 200, en 90 van 100 na willekeurige acties
+- Het herhaalde soms een geweigerde actie. Daarom ziet de AI voortaan ook waar
+  een actie mislukte
+- De winst van de verbeterronde kan toeval zijn
+
+**Beperkingen:** een tussenstand, geen 3 seeds. Ongeveer 2,4% van de
+validatie-opstellingen kwam ook in de training voor; voor de testseeds is dat niet
+gemeten.
