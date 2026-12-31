@@ -307,3 +307,23 @@ De ontwerpen zijn zelf getekend, niet opgezocht. **Niet getest:** rode en blauwe
   op items" in plaats van "geen brandstof". Apart rapporteren in het examen
 
 **Niet getest:** een netwerk op deze producten, en deze producten op echte kaarten.
+
+## F77 — Twee volle belts door een splitter mengen niet, ook zonder filter
+
+**2026-12-31** · gezien door Koen op de kijkserver (4 naar 4, small) · 1.1.110, enkel
+`base` · losse splitter zonder filter of voorrang, losse scripts
+
+| Aanvoer | Uitgang 1 (iron + copper) | Uitgang 2 |
+|---|---|---|
+| twee volle belts, 0 tot 8 ticks na elkaar gestart | 900 + 0 | 0 + 900 |
+| twee volle belts, 9 tot 16 ticks na elkaar | 0 + 900 | 900 + 0 |
+| 62 en 62 burner drills (beide vol) | 900 + 0 | 0 + 900 |
+| 40 en 40 burner drills | 299 + 300 | 301 + 300 |
+| 64 en 40 burner drills | 538 + 210 | 362 + 390 |
+
+- **Verklaring** (past bij de metingen, niet in de spelcode nagekeken): de splitter
+  legt items om de beurt links en rechts. Komen ze exact om en om binnen, dan gaat
+  alles van één belt telkens naar dezelfde kant. Welke kant hangt af van het moment
+- **Een balancer verdeelt hoeveelheid, geen soorten**
+- **Vier volle belts bewijzen niets** over een 4 naar 4: er valt niets te verdelen.
+  Toon en beoordeel balancers met ongelijke aanvoer
