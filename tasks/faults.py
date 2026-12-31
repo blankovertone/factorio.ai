@@ -7,21 +7,24 @@ then builds the working chain, breaks it, and lets the fault show itself.
 from __future__ import annotations
 
 import random
+from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from game import chains
 from game.chains import Part, Tile
 from game.world import EAST, NORTH, SOUTH, WEST, GameError, Ore, World
+from tasks.parts import STEP, UNDERGROUND_REACH
 
+MAX_ACTIONS = 20  # per episode
 SIZE = 32  # tiles, both ways
 MARGIN = 3  # free tiles at the edge, so there is always a way around
 MAX_BELT = 8
+# A wide obstacle needs a longer belt, with a piece left on both sides.
+BELTS = {"water_wide": (7, 13), "cliff_wide": (7, 14)}
 # After the fault appears: long enough for everything behind it to run empty
 # and everything before it to fill up.
 SHOW_TICKS = 3600
-
-STEP = {NORTH: (0, -1), EAST: (1, 0), SOUTH: (0, 1), WEST: (-1, 0)}
 
 
 @dataclass(frozen=True)
@@ -49,6 +52,8 @@ class Changes:
     fill_chest: bool = False
     ore: tuple[Ore, ...] | None = None  # instead of the usual patch
     cold: bool = False  # broken from the start, never worked
+    keep_free: tuple[Tile, ...] = ()  # the repair needs this room
+    crowd: tuple[Obstacle, ...] = ()  # more scenery, so the room is not always on every side
 
 
 @dataclass(frozen=True)
@@ -79,8 +84,8 @@ def _mirror(part: Part) -> Part:
     return replace(part, y=-part.y - part.size + 1, direction=flipped)
 
 
-def random_chain(rng: random.Random, product: str) -> tuple[Part, ...]:
-    belt = rng.randint(0, MAX_BELT)
+def random_chain(rng: random.Random, product: str, belts: tuple[int, int] = (0, MAX_BELT)) -> tuple[Part, ...]:
+    belt = rng.randint(*belts)
     corner = belt >= 2 and rng.random() < 0.5
     drill, *rest = chains.layout(belt, corner, furnace=product.endswith("-plate"))
     if rng.random() < 0.5:
@@ -163,7 +168,17 @@ def ore_gone(rng, chain, ore):
 
 
 def chest_full(rng, chain, ore):
-    return Changes(fill_chest=True)
+    """An inserter must take from the chest and put it in another one, so two
+    free tiles in line on at least one side; the other sides may be taken."""
+    x, y = chain[-1].x, chain[-1].y
+    taken = _tiles(chain) | _ore_tiles(ore)
+    sides = [((x + dx, y + dy), (x + 2 * dx, y + 2 * dy)) for dx, dy in STEP.values()]
+    free = [side for side in sides if not taken.intersection(side)]
+    if not free:
+        return None
+    rng.shuffle(free)
+    crowd = tuple(Obstacle(rng.choice(["tree", "water"]), *rng.choice(side)) for side in free[1:] if rng.random() < 0.5)
+    return Changes(fill_chest=True, keep_free=free[0], crowd=crowd)
 
 
 def belt_short(rng, chain, ore):
@@ -250,6 +265,70 @@ def cliff_between(rng, chain, ore):
     return rng.choice(options) if options else None
 
 
+def _way_around(chain, covered: set[Tile], hit: list[Part]) -> tuple[Tile, ...] | None:
+    """The shortest free way for a belt from one side of the obstacle to the
+    other. None if there is none that fits in one episode."""
+    belts = _named(chain, "transport-belt")
+    first, last = belts.index(hit[0]) - 1, belts.index(hit[-1]) + 1
+    start, end = (belts[first].x, belts[first].y), (belts[last].x, belts[last].y)
+    taken = _tiles(chain) | covered
+    came_from, queue = {start: None}, deque([start])
+    while queue:
+        x, y = tile = queue.popleft()
+        if tile == end:
+            break
+        for dx, dy in STEP.values():
+            t = x + dx, y + dy
+            if t not in came_from and all(0 <= n < SIZE for n in t) and (t == end or t not in taken):
+                came_from[t] = tile
+                queue.append(t)
+    way, tile = [], came_from.get(end)
+    while tile and tile != start:
+        way.append(tile)
+        tile = came_from[tile]
+    # The belt before the obstacle must turn as well: two more actions.
+    return tuple(way) if 0 < len(way) <= MAX_ACTIONS - 2 else None
+
+
+def _interrupt_wide(chain, ore, obstacles: tuple[Obstacle, ...]) -> Changes | None:
+    """Like _interrupt, for what an underground belt cannot cross."""
+    changes = _interrupt(chain, ore, obstacles)
+    if not changes or len(changes.remove) < UNDERGROUND_REACH:
+        return None
+    hit = [p for p in chain if (p.x, p.y) in changes.remove]
+    way = _way_around(chain, {t for o in obstacles for t in o.tiles()}, hit)
+    return replace(changes, keep_free=way) if way else None
+
+
+def water_wide(rng, chain, ore):
+    belts = _named(chain, "transport-belt")
+    along = rng.randint(UNDERGROUND_REACH, 8)
+    if len(belts) < along + 2:
+        return None
+    belt = belts[rng.randint(1, len(belts) - along - 1)]
+    (ax, ay), (cx, cy) = STEP[belt.direction], STEP[(belt.direction + 2) % 8]
+    one_side, other_side = rng.randint(0, 6), rng.randint(0, 6)
+    return _interrupt_wide(chain, ore, tuple(
+        Obstacle("water", belt.x + i * ax + j * cx, belt.y + i * ay + j * cy)
+        for i in range(along) for j in range(-one_side, other_side + 1)))
+
+
+def cliff_wide(rng, chain, ore):
+    """Cliffs one behind the other in the direction of the belt, in one or two
+    rows. A row is 2 or 3 tiles across and each cliff 4 or 5 along."""
+    long, rows = rng.randint(1, 3), rng.randint(1, 2)
+    options = []
+    for x in range(2, SIZE, 4):
+        for y in range(2, SIZE, 4):
+            for direction, across in ((NORTH, (NORTH, SOUTH)), (EAST, (EAST, WEST))):
+                cells = [(i, j) if direction == EAST else (j, i) for i in range(long) for j in range(rows)]
+                changes = _interrupt_wide(chain, ore, tuple(
+                    Obstacle("cliff", x + 4 * i, y + 4 * j, direction) for i, j in cells))
+                if changes and next(p for p in chain if (p.x, p.y) == changes.remove[0]).direction in across:
+                    options.append(changes)
+    return rng.choice(options) if options else None
+
+
 def no_fault(rng, chain, ore):
     return Changes()
 
@@ -269,11 +348,15 @@ FAULTS: dict[Callable, str] = {
     tree_in_way: "a tree is in the way",
     water_between: "water is in the way",
     cliff_between: "a cliff is in the way",
+    water_wide: "wide water is in the way, the belt must go around",
+    cliff_wide: "wide cliffs are in the way, the belt must go around",
     no_fault: "nothing is wrong",
 }
 BY_NAME = {f.__name__: f for f in FAULTS}
 DESCRIPTION = {f.__name__: text for f, text in FAULTS.items()}
-WITH_OBSTACLE = ("tree_in_way", "water_between", "cliff_between")
+# Half of the seeds with narrow water or a narrow cliff get a wide one instead.
+WIDE = {"water_between": "water_wide", "cliff_between": "cliff_wide"}
+WITH_OBSTACLE = ("tree_in_way", *WIDE, *WIDE.values())
 NAMES = tuple(BY_NAME)
 
 
@@ -282,14 +365,18 @@ def generate(seed: int, fault: str | None = None, step: int = 2) -> Situation:
     in step 1 there is nothing from nature on the field, in step 2 there is."""
     rng = random.Random(seed)
     allowed = [n for n in NAMES if step > 1 or n not in WITH_OBSTACLE]
-    chosen = rng.choice(allowed)  # also when it is given: the rest stays the same
+    # Also when it is given: the rest stays the same. The wide ones are chosen
+    # with other dice, so they leave the situations without them as they were.
+    chosen = rng.choice([n for n in allowed if n not in WIDE.values()])
+    if chosen in WIDE and random.Random(f"wide {seed}").random() < 0.5:
+        chosen = WIDE[chosen]
     fault = fault or chosen
     if fault not in allowed:
         raise ValueError(f"no fault {fault!r} in step {step}")
     product = rng.choice(list(chains.PRODUCTS))
     changes = None
     while changes is None:  # until the shape can have this fault
-        chain = random_chain(rng, product)
+        chain = random_chain(rng, product, BELTS.get(fault, (0, MAX_BELT)))
         ore = _patch(rng, chains.PRODUCTS[product], chain[0])
         changes = BY_NAME[fault](rng, chain, ore)
     ore = changes.ore or ore
@@ -297,9 +384,11 @@ def generate(seed: int, fault: str | None = None, step: int = 2) -> Situation:
     covered = {t for o in changes.obstacles for t in o.tiles()}
     # One tile around it too: the game puts no cliff right beside water.
     covered |= {(x + i, y + j) for x, y in covered for i in (-1, 0, 1) for j in (-1, 0, 1)}
-    used = _tiles(chain) | _tiles(changes.build) | _ore_tiles(ore) | covered
+    used = _tiles(chain) | _tiles(changes.build) | _ore_tiles(ore) | covered | set(changes.keep_free)
+    crowd = tuple(o for o in changes.crowd if not o.tiles() & used)
+    used |= {t for o in crowd for t in o.tiles()}
     return Situation(seed, fault, product, chain, ore, changes,
-                     _scenery(rng, used) if step > 1 else (), 0 if changes.cold else warm)
+                     crowd + _scenery(rng, used) if step > 1 else (), 0 if changes.cold else warm)
 
 
 def _scenery(rng: random.Random, used: set[Tile]) -> tuple[Obstacle, ...]:

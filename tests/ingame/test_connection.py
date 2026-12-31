@@ -22,6 +22,9 @@ def test_run_lets_exactly_enough_ticks_pass(w):
 @pytest.mark.parametrize("ticks", [1, 7, 60, 3600, 36_000])
 def test_waiting_changes_nothing_about_the_ticks_and_rarely_asks(w, monkeypatch, ticks):
     """Every question slows the server down (F63)."""
+    # The usual speed. At 10000 it expects to be done much sooner than a busy pc
+    # can manage, and then it does ask more often.
+    monkeypatch.setattr(World, "speed", 1000)
     asked, slept, sleep = [], [], time.sleep
     command = w.rcon.command
     monkeypatch.setattr(w.rcon, "command", lambda text: asked.append(text) or command(text))

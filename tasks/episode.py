@@ -9,13 +9,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from game.chains import PRODUCTS
 from game.world import NORTH, Result, World
-from tasks.faults import SIZE, Situation, generate, stage
+from tasks.faults import MAX_ACTIONS, SIZE, Situation, generate, stage
+from tasks.flow import Flow, Look, is_full
 
-MAX_ACTIONS = 20
-ACTION_COST = 0.01  # all 20 together cost far less than a success is worth
-KINDS = ("place", "remove", "fill", "empty", "done")
+# The reward: 1 for a success, minus these. Whatever a player does, a success is
+# worth more than no success: 20 times the dearest useless building (a drill)
+# costs 0.88. See test_any_success_beats_any_failure.
+ACTION_COST = 0.01
+# Per ore, stone or wood in what is built; taking it away gives that back.
+MATERIAL_COST = 0.001
+# For each building that took no part in the delivery. More than removing it.
+WASTE_COST = 0.02
+KINDS = ("place", "remove", "fill", "done")
 BUILDINGS = ("burner-mining-drill", "transport-belt", "underground-belt", "burner-inserter",
              "stone-furnace", "wooden-chest")
 FILL = 20  # coal per fill action: a drill burns 4 in the whole test
@@ -49,6 +55,8 @@ class Repair:
         if (world.area["w"], world.area["h"]) != (SIZE, SIZE):
             raise ValueError(f"the task needs an area of {SIZE}x{SIZE}")
         self.w = world
+        raw = world.raw_material(BUILDINGS)
+        self.prices = {name: MATERIAL_COST * raw[name] for name in BUILDINGS}
         self.situation: Situation | None = None
         self.finished = True
 
@@ -59,7 +67,10 @@ class Repair:
         self.situation = situation
         stage(self.w, situation)
         self.actions, self.changed, self.finished = 0, False, False
-        return self._observe()
+        self.spent = 0.0  # on material, minus what came back
+        observation = self._observe()
+        self.built_at_start = len(self.state)
+        return observation
 
     def step(self, action: Action) -> tuple[dict, float, bool, dict]:
         if self.finished:
@@ -67,15 +78,32 @@ class Repair:
         info = {"fault": self.situation.fault}
         reward, failed = 0.0, None
         if action.kind != "done":
+            price = self._price(action)
             result = self._do(action)
             self.actions += 1
             self.changed |= result.ok
             reward, failed = -ACTION_COST, None if result.ok else result.reason
+            if result.ok:
+                self.spent += price
+                reward -= price
         if action.kind == "done" or self.actions == MAX_ACTIONS:
             self.finished = True
-            info |= self._test() | {"actions": self.actions, "changed": self.changed}
-            reward += info["success"]
+            info |= self._test() | {"actions": self.actions, "changed": self.changed, "material": self.spent}
+            reward += self._final_reward(info)
         return self._observe(failed), reward, self.finished, info
+
+    def _final_reward(self, info: dict) -> float:
+        reward = info["success"] - WASTE_COST * info["waste"]
+        # Without a success nothing is given back for the factory itself, or
+        # tearing it down would be better than leaving it.
+        return reward if info["success"] else reward + min(0.0, self.spent)
+
+    def _price(self, a: Action) -> float:
+        """What it costs in material if this action succeeds."""
+        if a.kind == "place":
+            return self.prices.get(a.name, 0.0)
+        target = entity_at(self.state, a.x, a.y) if a.kind == "remove" else None
+        return -self.prices[target["name"]] if target else 0.0
 
     def _do(self, a: Action) -> Result:
         if a.kind == "place":
@@ -83,12 +111,14 @@ class Repair:
                 return Result(False, "not available")
             return self.w.place(a.name, a.x, a.y, a.direction, a.underground)
         if a.kind == "remove":
+            target = entity_at(self.state, a.x, a.y)
+            if target and target["name"] == "wooden-chest" and target["contents"]:
+                # What is in it would vanish: emptying a chest by magic.
+                return Result(False, "not empty")
             return self.w.remove(a.x, a.y)
-        if a.kind == "empty":
-            return self.w.empty_chest(a.x, a.y)
         if a.kind == "fill":
             # Only what burns coal: coal in a chest would be a delivery by hand.
-            target = self.w.at(a.x, a.y)
+            target = entity_at(self.state, a.x, a.y)
             if target and "fuel" not in target:
                 return Result(False, "does not burn coal")
             return self.w.insert(a.x, a.y, "coal", FILL)
@@ -97,23 +127,18 @@ class Repair:
     def _observe(self, failed: str | None = None) -> dict:
         """Everything a player could see. The name of the fault is not in here."""
         s = self.situation
+        tiles = self.w.tiles()
+        self.state = self.w.state()
         return {
             "assignment": {"product": s.product, "chest": list(s.chest)},
-            "ground": self.w.terrain()[0],
+            "ground": tiles["ground"],
+            "blocked": tiles["blocked"],  # 1: nothing can ever stand here, whatever the reason
             "ores": self.w.ores(),
-            "state": self.w.state(),
+            "state": self.state,
             "ground_items": self.w.ground_items(),
             "failed": failed,
             "actions_left": MAX_ACTIONS - self.actions,
-        }
-
-    def _counts(self) -> dict[str, int]:
-        product = self.situation.product
-        chest = self.w.at(*self.situation.chest) or {"name": None}
-        return {
-            "chest": chest["contents"].get(product, 0) if chest["name"] == "wooden-chest" else 0,
-            "made": self.w.produced(product),
-            "mined": self.w.produced(PRODUCTS[product]),
+            "prices": dict(self.prices),  # reward it costs to place one, and what removing it gives back
         }
 
     def _test(self) -> dict:
@@ -121,15 +146,31 @@ class Repair:
         counted minute, or an old stock would pass for a repair:
           chest  what arrived in the chest of the assignment
           made   what the furnace made (or the drill, when ore is asked)
-          mined  the ore it takes
-        The chest must also have gained since "done": moving its old contents out
-        and back in brings nothing."""
-        start = self._counts()
+          mined  the ore from under the drills that are connected to that chest"""
+        product, chest = self.situation.product, self.situation.chest
+        start = entity_at(self.state, *chest)
         self.w.run(TRAVEL_TICKS)
-        before = self._counts()
-        self.w.run(COUNT_TICKS)
-        after = self._counts()
-        gained = {k: after[k] - before[k] for k in after}
-        works = min(*gained.values(), after["chest"] - start["chest"]) >= ENOUGH
-        untouched = self.situation.fault != "no_fault" or not self.changed
-        return {"success": works and untouched, "gained": gained}
+        before, made = Look(self.w.state(), self.w.ores()), self.w.produced(product)
+        left = self.w.run_and_count(COUNT_TICKS, *chest, product)
+        after, made = Look(self.w.state(), self.w.ores()), self.w.produced(product) - made
+        flow = Flow(product, chest, before, after, self.w.links())
+
+        in_chest = [_count(e, product) for e in (start, *(entity_at(look.state, *chest) for look in (before, after)))]
+        if left and not flow.goes_round:
+            arrived = in_chest[2] - in_chest[1] + left
+        else:
+            # Moving its old contents out and back in brings nothing, so the
+            # chest must also have gained since "done".
+            arrived = in_chest[2] - max(in_chest[:2])
+        gained = {"chest": arrived, "made": made, "mined": flow.mined}
+        works = min(gained.values()) >= ENOUGH
+        success = works and (self.situation.fault != "no_fault" or not self.changed)
+        useless = [(entity_at(after.state, *t)["name"], *t) for t in flow.useless(is_full(start, product))]
+        # Without a success everything was for nothing. Also what is no longer
+        # there: tearing down the factory does not make a failure any better.
+        waste = len(useless) if success else max(self.built_at_start, len(after.state))
+        return {"success": success, "gained": gained, "useless": useless, "waste": waste}
+
+
+def _count(chest: dict | None, product: str) -> int:
+    return chest["contents"].get(product, 0) if chest and chest["name"] == "wooden-chest" else 0
