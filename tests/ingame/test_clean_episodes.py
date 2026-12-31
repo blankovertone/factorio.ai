@@ -125,6 +125,21 @@ def test_removed_rocks_come_back(w, snapshot):
     assert snapshot(m) == fresh
 
 
+@pytest.mark.parametrize("number", [5, 9])
+def test_map_does_not_depend_on_what_the_server_did_before(w, lua, snapshot, number):
+    """The game throws dice for trees that ore lands on; the dice go on rolling
+    between two maps, so generating the same map again gave other trees. Only
+    which picture is drawn (the last column) still differs: nothing else in the
+    game depends on it."""
+    seen = set()
+    for _ in range(4):
+        m = World.map(w.rcon, number, size=60)  # a size no other test uses
+        seen.add("|".join(line.rsplit(" ", 1)[0] if " neutral " in line else line for line in snapshot(m)))
+        lua(m, "game.delete_surface(s) game.delete_surface(s.name .. '-original')")
+        w.run(2)  # a surface disappears at the end of the tick
+    assert len(seen) == 1
+
+
 def test_restored_map_equals_what_factorio_generated(w, snapshot):
     """Several times: new ore used to remove a few random trees every time."""
     m = World.map(w.rcon, 5, size=56, as_is=True)  # a size no other test uses
