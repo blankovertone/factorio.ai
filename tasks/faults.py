@@ -9,12 +9,16 @@ from __future__ import annotations
 import random
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING
 
 from game import chains
 from game.chains import Part, Tile
 from game.world import EAST, NORTH, SOUTH, WEST, GameError, Ore, World
 from tasks.parts import STEP, UNDERGROUND_REACH
+
+if TYPE_CHECKING:
+    from tasks.lands import Cut
 
 MAX_ACTIONS = 30  # per episode
 # Belts in the longest way around an obstacle. With the turn of the belt before it
@@ -69,6 +73,7 @@ class Situation:
     changes: Changes
     scenery: tuple[Obstacle, ...]  # trees and water that are in nobody's way
     warm_ticks: int  # how long the chain worked before it broke
+    cut: Cut | None = field(default=None, repr=False)  # step 3: the real terrain it stands on
 
     @property
     def chest(self) -> Tile:
@@ -364,15 +369,24 @@ DESCRIPTION = {f.__name__: text for f, text in FAULTS.items()}
 WIDE = {"water_between": "water_wide", "cliff_between": "cliff_wide"}
 WITH_OBSTACLE = ("tree_in_way", *WIDE, *WIDE.values())
 NAMES = tuple(BY_NAME)
+# Water that a belt could cross or go around lies next to the ore on almost no
+# real map: narrow in 6 of 240 cases (60 maps, 4 ores), wide in none.
+NOT_REAL = ("water_between", "water_wide")
+
+
+def faults_in(step: int) -> list[str]:
+    """What can go wrong in this step of L1."""
+    return [n for n in NAMES if not (step == 1 and n in WITH_OBSTACLE or step == 3 and n in NOT_REAL)]
 
 
 def generate(seed: int, fault: str | None = None, step: int = 2, product: str | None = None) -> Situation:
     """The same arguments always give the same situation. `step` follows L1:
-    in step 1 there is nothing from nature on the field, in step 2 there is.
+    in step 1 there is nothing from nature on the field, in step 2 there is,
+    and in step 3 it stands on a piece of a real map (see real.py).
     Without a `product` the seed picks one of PRODUCTS; steel and bricks only
     come when they are asked for."""
     rng = random.Random(seed)
-    allowed = [n for n in NAMES if step > 1 or n not in WITH_OBSTACLE]
+    allowed = faults_in(step)
     # Also when it is given: the rest stays the same. The wide ones are chosen
     # with other dice, so they leave the situations without them as they were.
     chosen = rng.choice([n for n in allowed if n not in WIDE.values()])
@@ -385,6 +399,9 @@ def generate(seed: int, fault: str | None = None, step: int = 2, product: str | 
     product = product or drawn
     if product not in chains.ORES:
         raise ValueError(f"no product {product!r}")
+    if step == 3:
+        from tasks import real  # it builds on this module
+        return real.generate(rng, seed, fault, product)
     changes = None
     while changes is None:  # until the shape can have this fault
         chain = random_chain(rng, product, BELTS.get(fault, (0, MAX_BELT)))
@@ -417,17 +434,42 @@ def _must(result, what: object) -> None:
         raise GameError(f"{what}: {result.reason}")
 
 
+def _clear_trees(w: World, parts: list[Part] | tuple[Part, ...]) -> None:
+    ground = w.tiles()["ground"]
+    for x, y in (t for p in parts for t in p.tiles()):
+        while ground[y][x] == "T" and w.remove(x, y).ok:  # trees can overlap
+            pass
+
+
+def _stage_on_land(w: World, s: Situation) -> None:
+    """The obstacle was there first, so what it covers was never built."""
+    s.cut.lay(w)
+    natural = bool(s.changes.obstacles)
+    parts = [p for p in s.chain if not natural or (p.x, p.y) not in s.changes.remove]
+    _clear_trees(w, [*parts, *s.changes.build])
+    chains.build(w, 0, 0, parts)
+    w.run(s.warm_ticks)
+    _break(w, s, () if natural else s.changes.remove)
+
+
 def stage(w: World, s: Situation) -> None:
     """Builds the chain, lets it work for a while, breaks it, and waits until the
     fault shows."""
+    if s.cut:
+        _stage_on_land(w, s)
+        return
     w.reset(list(s.ore))
     for o in s.scenery:
         _must(w.add_obstacle(o.kind, o.x, o.y, o.direction), o)
     chains.build(w, 0, 0, list(s.chain))
     w.run(s.warm_ticks)
-    for x, y in s.changes.remove:
+    _break(w, s, s.changes.remove, s.changes.obstacles)
+
+
+def _break(w: World, s: Situation, remove: tuple[Tile, ...], obstacles: tuple[Obstacle, ...] = ()) -> None:
+    for x, y in remove:
         _must(w.remove(x, y), (x, y))
-    for o in s.changes.obstacles:
+    for o in obstacles:
         _must(w.add_obstacle(o.kind, o.x, o.y, o.direction), o)
     if s.changes.build:
         chains.build(w, 0, 0, list(s.changes.build))

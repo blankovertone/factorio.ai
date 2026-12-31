@@ -1,7 +1,8 @@
 # L1 — Wat ontbreekt er?
 
 **Status:** goedgekeurd door Koen op 2026-12-31 (DEC-28). De
-oefening en het script zijn gebouwd voor het grasveld (`tasks/`, F72).
+oefening en het script zijn gebouwd voor het grasveld (`tasks/`, F72) en voor
+echte kaarten (trede 3).
 
 ## Doel
 
@@ -83,6 +84,32 @@ leegmaken met een omweg zijn. Na "klaar", of na 30 acties, loopt de tijd.
 4. Twee fouten tegelijk
 
 Per trede eerst willekeurig en het script meten, dan het script nadoen, dan RL.
+
+### Trede 3: echte kaarten
+
+`generate(seed, step=3)` kiest een echte kaart en zet de keten op een plaats waar
+het spel zelf het erts legde. Het veld van 32×32 is een exact stuk van die kaart,
+met ook de andere ertsen, bomen, rotsen, water en kliffen. Bomen onder de keten
+worden gekapt, zoals een speler doet. Fouten, acties, beloning en wat de AI ziet
+blijven dezelfde.
+
+- **Hindernissen zijn echt:** de boom of klif stond er al. **Water valt weg:** naast
+  het erts ligt bijna nooit smal water (6 van 240 gevallen: 60 kaarten, 4 ertsen), breed
+  water met een korte omweg vonden we nooit
+- **Weinig weggelaten:** op 9,5% van de drillplaatsen begint geen keten (minder dan 150
+  erts 7,7%, twee ertsen door elkaar 1,6%, water of klif 0,2%). Daarna valt nog 1 tot 2%
+  af door water of een klif onder de keten, en 4 tot 10% omdat het veld over de rand van de kaart valt
+- **Kaarten** (kaart n is Factorio-seed 1000 n) zijn gescheiden per soort seed:
+
+| Seeds | Voor | Kaarten |
+|---|---|---|
+| tot 1 miljoen | zelf meten | 1-60 |
+| 1 tot 3 miljoen | trainen | 1001-1160 |
+| 3 miljoen | kiezen tijdens het trainen | 3001-3030 |
+| 4 miljoen | de eindtoets | 4001-4060 |
+
+Eenmalig verzamelen: `python -m tasks.lands` (ongeveer 10 minuten, 14 MB in `runs/lands`).
+Meten: `python -m tasks.repair measure --step 3`.
 
 ## Wanneer is het gelukt?
 

@@ -48,6 +48,17 @@ local function put_ore(name, position, amount)
   return surface.create_entity{name = name, position = position, amount = amount,
                                enable_tree_removal = false, enable_cliff_removal = false}
 end
+-- The game removes a tree on which ore lands with a chance of 70 to 80%, and
+-- those dice depend on everything the server did before. Remove the few that
+-- are left as well, or the same number would not give the same map.
+local function remove_trees_on_ore()
+  for _, ore in pairs(surface.find_entities_filtered{type = 'resource'}) do
+    local b = ore.bounding_box
+    local tiles = {{math.floor(b.left_top.x) + 0.01, math.floor(b.left_top.y) + 0.01},
+                   {math.ceil(b.right_bottom.x) - 0.01, math.ceil(b.right_bottom.y) - 0.01}}
+    for _, tree in pairs(surface.find_entities_filtered{area = tiles, type = 'tree'}) do tree.destroy() end
+  end
+end
 local function generate(s, position, chunks)
   s.request_to_generate_chunks(position, chunks)
   s.force_generate_chunk_requests()

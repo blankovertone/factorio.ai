@@ -24,7 +24,9 @@ for _, e in pairs(surface.find_entities_filtered{area = {{r.x, r.y}, {r.x + r.w,
     for y = math.floor(b.left_top.y) - 1, math.ceil(b.right_bottom.y) do
       for x = math.floor(b.left_top.x) - 1, math.ceil(b.right_bottom.x) do
         local row = ground[y - r.y + 1]
-        if row and row[x - r.x + 1] == '.' and #on_tile(x, y, 'cliff') > 0 then
+        local here = row and row[x - r.x + 1]
+        -- A tree on a cliff can go, the cliff cannot: the cliff is what counts.
+        if (here == '.' or here == 'T') and #on_tile(x, y, 'cliff') > 0 then
           row[x - r.x + 1] = 'C'
           blocked[y - r.y + 1][x - r.x + 1] = '1'
         end
@@ -36,7 +38,7 @@ for _, e in pairs(surface.find_entities_filtered{area = {{r.x, r.y}, {r.x + r.w,
     for y = math.floor(box.left_top.y), math.ceil(box.right_bottom.y) - 1 do
       for x = math.floor(box.left_top.x), math.ceil(box.right_bottom.x) - 1 do
         local row = ground[y - r.y + 1]
-        if row and row[x - r.x + 1] then
+        if row and row[x - r.x + 1] and row[x - r.x + 1] ~= 'C' then
           row[x - r.x + 1] = mark
           if mark == 'T' and not REMOVABLE[e.type] then blocked[y - r.y + 1][x - r.x + 1] = '1' end
         end

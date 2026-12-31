@@ -24,15 +24,7 @@ if not original then
   -- The edge of the area must exist too when the ore is far away.
   local chunks = math.ceil(a.size / 64) + 1
   generate(surface, nearest, chunks)
-  -- The game removes a tree on which ore lands with a chance of 70 to 80%, and
-  -- those dice depend on everything the server did before. Remove the few that
-  -- are left as well, or the same number would not give the same map.
-  for _, ore in pairs(surface.find_entities_filtered{type = 'resource'}) do
-    local b = ore.bounding_box
-    local tiles = {{math.floor(b.left_top.x) + 0.01, math.floor(b.left_top.y) + 0.01},
-                   {math.ceil(b.right_bottom.x) - 0.01, math.ceil(b.right_bottom.y) - 0.01}}
-    for _, tree in pairs(surface.find_entities_filtered{area = tiles, type = 'tree'}) do tree.destroy() end
-  end
+  remove_trees_on_ore()
   original = game.create_surface(original_name, {default_enable_all_autoplace_controls = false})
   generate(original, {0, 0}, radius / 32)
   generate(original, nearest, chunks)

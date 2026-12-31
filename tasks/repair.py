@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 
 from game.chains import ORES
-from tasks.faults import NAMES
+from tasks.faults import NAMES, faults_in
 from tasks.measure import measure
 from tasks.players import PLAYERS
 from tasks.show import show
@@ -25,6 +25,7 @@ def main() -> None:
     m.add_argument("--players", nargs="+", choices=PLAYERS, default=list(PLAYERS))
     m.add_argument("--faults", nargs="+", choices=NAMES, default=list(NAMES))
     s = commands.add_parser("show")
+    m.add_argument("--step", type=int, choices=(1, 2, 3), default=2, help="of L1; 3 is real terrain, see tasks.lands")
     for command in (m, s):
         command.add_argument("--product", choices=ORES, help="ask for this one every time; otherwise the seed picks one, never steel or bricks")
     s.add_argument("--faults", nargs="+", choices=NAMES, default=list(NAMES))
@@ -33,7 +34,8 @@ def main() -> None:
     s.add_argument("--server", nargs=3, metavar=("NAME", "GAME_PORT", "RCON_PORT"), default=["watch", "34197", "27015"])
     args = parser.parse_args()
     if args.command == "measure":
-        measure(args.seeds, args.servers, args.first, args.players, args.faults, args.product)
+        measure(args.seeds, args.servers, args.first, args.players,
+                [f for f in args.faults if f in faults_in(args.step)], args.product, args.step)
     else:
         name, game_port, rcon_port = args.server
         show(name, int(game_port), int(rcon_port), args.faults, args.seed, args.pause, args.product)
