@@ -80,13 +80,17 @@ class World:
         return self.surface != "nauvis"
 
     @classmethod
-    def map(cls, rcon: Rcon, number: int, size: int = 64, as_is: bool = False) -> World:
-        """A real Factorio map, with the area around the nearest iron ore.
-        The same number always gives the same map, as if nobody ever built on
-        it. Only with `as_is` it keeps what is there."""
-        w = cls(rcon, width=size, height=size, surface=f"map-{number}-{size}", as_is=as_is)
+    def map(cls, rcon: Rcon, number: int, size: int = 64, as_is: bool = False,
+            resource: str = "iron-ore") -> World:
+        """A real Factorio map, with the area around the nearest ore of this
+        kind. The same number always gives the same map, whatever the kind, as if
+        nobody ever built on it. Only with `as_is` it keeps what is there."""
+        # Each kind has a surface of its own: areas of the same map can overlap,
+        # and one would not be fresh after building on the other.
+        surface = f"map-{number}-{size}" + ("" if resource == "iron-ore" else f"-{resource}")
+        w = cls(rcon, width=size, height=size, surface=surface, as_is=as_is)
         # Neighbouring seeds sometimes give the same map (F61).
-        r = w._lua("map", seed=number * 1000, size=size)
+        r = w._lua("map", seed=number * 1000, size=size, resource=resource)
         if not r["ok"]:
             raise GameError(f"map {number}: {r['reason']}")
         w.x0, w.y0 = r["x"], r["y"]

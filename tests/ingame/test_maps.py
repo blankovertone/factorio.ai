@@ -50,3 +50,16 @@ def test_clear_leaves_the_terrain_alone(w):
 def test_real_map_is_never_flattened(w):
     with pytest.raises(GameError, match="never flattened"):
         World.map(w.rcon, 1).reset()
+
+
+@pytest.mark.parametrize("resource", ["copper-ore", "coal", "stone"])
+def test_same_number_is_the_same_map_for_every_resource(w, resource):
+    iron, other = World.map(w.rcon, 4), World.map(w.rcon, 4, resource=resource)
+    same_place = World(w.rcon, other.x0, other.y0, 64, 64, iron.surface)
+    assert same_place.terrain() == other.terrain() and same_place.ores() == other.ores()
+    assert other.ores() != iron.ores()
+
+
+def test_unknown_resource(w):
+    with pytest.raises(GameError, match="unknown resource: wood"):
+        World.map(w.rcon, 1, resource="wood")
