@@ -30,6 +30,7 @@ Lees `.context/todo.md`, `.context/work_board.md` en de bovenste entry van
 |---|---|
 | `game/` | Verbinding met Factorio: server, commando's, bouwacties |
 | `tasks/` | Leertaken: oefening, script dat ze oplost, meten en tonen |
+| `learn/` | Het netwerk: wat het ziet, trainen, spelen en beoordelen |
 | `tests/` | Tests; die in `tests/ingame/` en `tests/tasks/` starten een eigen testserver |
 | `docs/` | Uitleg, metingen, werkwijze |
 | `.context/` | Todo, werkbord, journaal, beslissingen |

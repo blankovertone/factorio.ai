@@ -182,3 +182,27 @@ zonder volle chest · 200 nieuwe situaties per fout · branch `task1-network`
 **Beperkingen:** een tussenstand, geen 3 seeds. Ongeveer 2,4% van de
 validatie-opstellingen kwam ook in de training voor; voor de testseeds is dat niet
 gemeten.
+
+## F72 — Gewone belts rond een hindernis, en 30 acties
+
+**2026-12-31** · 300 nieuwe seeds per fout (50000 en verder), daarna 100 per fout
+met 30 acties (70000 en verder) · vervangt de getallen van F70 ·
+`python -m tasks.repair measure --first 50000 --seeds 300`
+
+| Speler | 15 fouten (4500 pogingen) | Geen fout (300) |
+|---|---|---|
+| Script | 4500 | 300 |
+| Willekeurig | 1 | 159 |
+| Willekeurig, enkel dicht bij de fabriek | 14 | 134 |
+
+- **Undergrounds op open grond:** 0 keer. Onder smal water door in 27% van de
+  gevallen, onder een smalle klif in 36%; anders is eromheen goedkoper
+- **Een omweg vraagt meer acties:** gemiddeld 13 bij breed water, hoogstens 19.
+  Daarom mag een poging nu 30 acties hebben. De oefeningen bleven gelijk (36 000
+  vergeleken)
+- **Ook met 30 acties** lukte alles: 1600 van 1600. Na 5 willekeurige acties
+  loste het script 300 van 300 brede hindernissen op, telkens opgeruimd
+- **Afbreken loonde even:** met goedkope acties en volledige teruggave wilde het
+  script een goede fabriek herbouwen. Wat er al stond, brengt daarom niets op
+
+**Beperkingen:** enkel het grasveld, één fout tegelijk.

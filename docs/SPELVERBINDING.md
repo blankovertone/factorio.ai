@@ -55,7 +55,7 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
   op het raster van 4×4 van het spel (`off the cliff grid`)
 - **`tiles()`** geeft ook `blocked`: 1 waar nooit iets kan staan, wat het ook is.
   **`links()`** zegt welk gebouw items aan welk doorgeeft, **`raw_material()`** hoeveel
-  grondstof iets kost, en **`run_and_count()`** telt wat inserters ergens uithalen
+  grondstof iets kost, **`recipes()`** wat waarvoor nodig is en wat brandt, en **`run_and_count()`** telt wat inserters ergens uithalen
 - **`empty_chest`** maakt een chest leeg zonder ze af te breken
 - **Elke start begint met een schone wereld**
 - **Servers** hebben elk een eigen map in `~/factorio-ai/<name>`, een eigen

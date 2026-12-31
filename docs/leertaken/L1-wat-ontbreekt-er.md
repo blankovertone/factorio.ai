@@ -1,7 +1,7 @@
 # L1 — Wat ontbreekt er?
 
 **Status:** goedgekeurd door Koen op 2026-12-31 (DEC-28). De
-oefening en het script zijn gebouwd voor het grasveld (`tasks/`, F70).
+oefening en het script zijn gebouwd voor het grasveld (`tasks/`, F72).
 
 ## Doel
 
@@ -38,7 +38,8 @@ weg; water en een klif in deze taak niet (landfill en cliff explosives komen
 later). De AI moet dus leren wat weg kan en waar ze omheen moet.
 
 Een underground belt raakt over één tegel water en over een klif die van noord
-naar zuid loopt (2 tegels breed). Bij een brede hindernis moet de belt eromheen.
+naar zuid loopt (2 tegels breed). Bij een brede hindernis moet de belt
+eromheen, met gewone belts (DEC-34).
 
 ## Wat de AI ziet
 
@@ -51,7 +52,7 @@ als een speler.
 
 Plaatsen (met richting), weghalen (ook bomen), vullen, of "klaar" zeggen. Draaien is
 weghalen en opnieuw plaatsen. Een chest met inhoud kan niet weg, want dat zou
-leegmaken met een omweg zijn. Na "klaar", of na 20 acties, loopt de tijd.
+leegmaken met een omweg zijn. Na "klaar", of na 30 acties, loopt de tijd.
 
 ## Beloning
 
@@ -65,8 +66,9 @@ leegmaken met een omweg zijn. Na "klaar", of na 20 acties, loopt de tijd.
 - **Minpunten voor verspilling** (Koen): wat er gebouwd wordt kost iets naargelang
   het materiaal, en wat op het einde nutteloos blijft staan kost meer dan het
   opruimen ervan. Zomaar overal iets neerzetten loont dus nooit
-- **De getallen:** geslaagd +1, elke actie -0,01, materiaal -0,001 per stuk
-  grondstof (weghalen geeft dat terug), elk nutteloos gebouw op het einde -0,02.
+- **De getallen:** geslaagd +1, elke actie -0,002, materiaal -0,001 per stuk
+  grondstof, elk nutteloos gebouw op het einde -0,015. Enkel wat de AI toevoegt
+  kost materiaal, en alleen dat geeft bij weghalen iets terug.
   Mislukt? Dan telt de hele fabriek als nutteloos. Slagen is altijd meer waard dan
   mislukken
 - **Geen beloning voor tussenstappen:** daar kan ze anders op gaan mikken

@@ -15,7 +15,8 @@ lijnen elkaar kruisen. Eén tegel overbruggen is duur, maar soms nodig.
 
 **Uitwerking:** het script koos undergrounds omdat een actie veel zwaarder telde
 dan materiaal. We verlagen de prijs van een actie, zodat het uit de beloning
-volgt en geen aparte regel is.
+volgt en geen aparte regel is. Een poging krijgt 30 acties in plaats van 20, en
+alleen wat de AI toevoegt kost materiaal of brengt iets op (F72).
 
 ### DEC-33 · 2026-12-31 · Tussenstap: een keten bouwen vanaf nul
 

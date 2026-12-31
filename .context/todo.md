@@ -74,13 +74,14 @@ en hebben we een bovengrens.
 - [x] 4.2 Willekeurige keuzes en het script meten (vloer en plafond)
 - [x] 4.2b Verspilling kost punten, en brede hindernissen (DEC-31); script en meting
       aangepast (F70). Koen kijkt nog na op de kijkserver
-- [ ] 4.2b2 Omweg met gewone belts (Koen, DEC-34); underground enkel om ergens
-      onderdoor te gaan. Daarna opnieuw meten en tonen
+- [x] 4.2b2 Omweg met gewone belts (Koen, DEC-34); underground enkel om ergens
+      onderdoor te gaan. Opnieuw gemeten (F72); Koen kijkt nog na
 - [ ] 4.2c Staal als opdracht (Koen): ijzer gaat twee keer door een furnace. Eerst
       de keten als script, dan in de leertaak. Vraagt een langere telling, want
       er komen maar ongeveer 3 staal per minuut uit, en staal moet onderzocht zijn
 - [ ] 4.2d Recepten, snelheden en bouwkost uit het spel lezen en aan de AI tonen
-      (DEC-32). Dezelfde gegevens dienen voor 4B.1
+      (DEC-32). De AI ziet al hoeveel stappen iets van het product af is; machine,
+      aantallen en tijd nog niet. Dezelfde gegevens dienen voor 4B.1
 - [ ] 4.3 Netwerk eerst het script laten nadoen
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds
 - [ ] 4.5 Begrip toetsen op situaties die het nooit zag: al genoeg ijzer,
