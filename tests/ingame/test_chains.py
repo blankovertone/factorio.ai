@@ -115,6 +115,17 @@ def test_ore_never_gets_past_the_first_furnace(w, belt, corner):
     assert held == {"coal", "iron-plate", "steel-plate"}
 
 
+@pytest.mark.parametrize("belt, corner", STEEL)
+def test_bricks_arrive_in_the_chest(w, belt, corner):
+    """Two stone each, so half of the 15 a minute."""
+    w.reset([Ore("stone", 2, 3, 6, 4)])
+    chest = chains.build(w, 4, 4, chains.layout(belt, corner, chains.SMELTED["stone-brick"]))
+    w.run(3 * MINUTE)
+    contents = w.at(*chest)["contents"]
+    assert set(contents) == {"stone-brick"}
+    assert 19 <= contents["stone-brick"] <= 22
+
+
 def test_steel_chain_does_not_run_out_of_fuel(w):
     w.reset(IRON)
     chest = chains.build(w, 4, 4, chains.layout(4, furnace=2))

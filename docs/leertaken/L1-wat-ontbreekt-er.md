@@ -95,6 +95,18 @@ Per trede eerst willekeurig en het script meten, dan het script nadoen, dan RL.
 
 Telkens 3 seeds, naast willekeurig en script.
 
+## Examenproducten
+
+Staal (twee furnaces na elkaar) en stone bricks (2 stone per brick) komen nooit
+vanzelf voor, enkel als je erom vraagt (`--product steel-plate`). De AI traint er
+niet op: ze dienen als examen (Koen, 2026-12-31).
+
+| Opdracht | Reistijd | Telling | In de chest en gemaakt | Ore gedolven |
+|---|---|---|---|---|
+| De zes gewone | 30 s | 1 min | 13 | 13 |
+| Staal | 1 min | 2 min | 5 | 25 |
+| Stone bricks | 30 s | 1 min | 6 | 13 |
+
 ## Wat deze taak niet leert
 
 Zelf een fabriek ontwerpen, materiaal verzamelen of plannen. Dat komt in stap 5.

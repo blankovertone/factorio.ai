@@ -90,7 +90,7 @@ def _mirror(part: Part) -> Part:
 def random_chain(rng: random.Random, product: str, belts: tuple[int, int] = (0, MAX_BELT)) -> tuple[Part, ...]:
     belt = rng.randint(*belts)
     corner = belt >= 2 and rng.random() < 0.5
-    drill, *rest = chains.layout(belt, corner, furnace=product.endswith("-plate"))
+    drill, *rest = chains.layout(belt, corner, chains.SMELTED.get(product, 0))
     if rng.random() < 0.5:
         rest = [_mirror(p) for p in rest]  # not the drill: it always drops on its left
     parts = [drill, *rest]
@@ -208,6 +208,10 @@ def inserter_moved(rng, chain, ore):
     aside = rng.choice([-2, -1, 1, 2])
     x, y = inserter.x + aside * dx, inserter.y + aside * dy
     if (x, y) in _tiles(chain):
+        return None
+    # Two furnaces face each other over two tiles: on the other one it still works.
+    i, (ax, ay) = chain.index(inserter), STEP[inserter.direction]
+    if (x - ax, y - ay) in chain[i - 1].tiles() and (x + ax, y + ay) in chain[i + 1].tiles():
         return None
     return _swap(inserter, replace(inserter, x=x, y=y))
 
@@ -362,9 +366,11 @@ WITH_OBSTACLE = ("tree_in_way", *WIDE, *WIDE.values())
 NAMES = tuple(BY_NAME)
 
 
-def generate(seed: int, fault: str | None = None, step: int = 2) -> Situation:
+def generate(seed: int, fault: str | None = None, step: int = 2, product: str | None = None) -> Situation:
     """The same arguments always give the same situation. `step` follows L1:
-    in step 1 there is nothing from nature on the field, in step 2 there is."""
+    in step 1 there is nothing from nature on the field, in step 2 there is.
+    Without a `product` the seed picks one of PRODUCTS; steel and bricks only
+    come when they are asked for."""
     rng = random.Random(seed)
     allowed = [n for n in NAMES if step > 1 or n not in WITH_OBSTACLE]
     # Also when it is given: the rest stays the same. The wide ones are chosen
@@ -375,11 +381,14 @@ def generate(seed: int, fault: str | None = None, step: int = 2) -> Situation:
     fault = fault or chosen
     if fault not in allowed:
         raise ValueError(f"no fault {fault!r} in step {step}")
-    product = rng.choice(list(chains.PRODUCTS))
+    drawn = rng.choice(list(chains.PRODUCTS))  # also when it is given: the other dice stay the same
+    product = product or drawn
+    if product not in chains.ORES:
+        raise ValueError(f"no product {product!r}")
     changes = None
     while changes is None:  # until the shape can have this fault
         chain = random_chain(rng, product, BELTS.get(fault, (0, MAX_BELT)))
-        ore = _patch(rng, chains.PRODUCTS[product], chain[0])
+        ore = _patch(rng, chains.ORES[product], chain[0])
         changes = BY_NAME[fault](rng, chain, ore)
     ore = changes.ore or ore
     warm = rng.choice([0, 1800, 3600, 5400])

@@ -10,10 +10,14 @@ DRILL_DROP = {NORTH: (0, -1), EAST: (2, 0), SOUTH: (1, 2), WEST: (-1, 1)}
 UNDERGROUND_REACH = 5  # tiles from entrance to exit
 BURNS = ("burner-mining-drill", "burner-inserter", "stone-furnace")
 CHEST_SLOTS = 16
-STACK = {"iron-plate": 100, "copper-plate": 100}  # everything else here: 50
+STACK = {"iron-plate": 100, "copper-plate": 100, "steel-plate": 100, "stone-brick": 100}  # everything else here: 50
 # A chain delivers 23 items in the whole test. With less room than this in the
 # chest it needs a way out.
 ROOM = 30
+
+# What a furnace makes of each thing that is on its way to a product.
+SMELTS_INTO = {"iron-ore": "iron-plate", "copper-ore": "copper-plate", "iron-plate": "steel-plate",
+               "stone": "stone-brick"}
 
 
 def room(contents: dict[str, int], item: str) -> int:

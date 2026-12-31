@@ -12,8 +12,8 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import NamedTuple
 
-from game.chains import PRODUCTS, Tile
-from tasks.parts import BURNS, ROOM, room
+from game.chains import ORES, Tile
+from tasks.parts import BURNS, ROOM, SMELTS_INTO, room
 
 Stop = tuple[Tile, str]  # a building and what passes through it
 
@@ -30,7 +30,7 @@ def _fire(e: dict) -> tuple:
 
 class Flow:
     def __init__(self, product: str, chest: Tile, before: Look, after: Look, links: list[tuple[Tile, Tile]]):
-        self.product, self.ore, self.chest = product, PRODUCTS[product], chest
+        self.product, self.ore, self.chest = product, ORES[product], chest
         self.at = {(e["x"], e["y"]): e for e in after.state}
         old = {(e["x"], e["y"]): e for e in before.state}
         self.worked = {t for t, e in self.at.items() if e["name"] not in BURNS or _fire(e) != _fire(old[t])}
@@ -61,8 +61,8 @@ class Flow:
                 continue
             if self.at[t]["name"] != "stone-furnace":
                 found.append((t, item))
-            elif item == self.ore != self.product:
-                found.append((t, self.product))
+            elif item != self.product and item in SMELTS_INTO:
+                found.append((t, SMELTS_INTO[item]))
         return found
 
     def _find_route(self) -> set[Tile]:

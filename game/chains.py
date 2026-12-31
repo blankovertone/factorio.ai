@@ -18,11 +18,12 @@ COAL_INSERTER = 10
 # What a chain can deliver, and the ore it takes.
 PRODUCTS = {"iron-ore": "iron-ore", "copper-ore": "copper-ore", "coal": "coal", "stone": "stone",
             "iron-plate": "iron-ore", "copper-plate": "copper-ore"}
-# Steel is not in PRODUCTS: learning task 1 draws from that list, so one more
-# would change every situation it ever made.
-ORES = PRODUCTS | {"steel-plate": "iron-ore"}
+# Steel and bricks are not in PRODUCTS: learning task 1 draws from that list, so
+# one more would change every situation it ever made. They are kept as an exam
+# (Koen, 2026-12-31): a network never trains on them.
+ORES = PRODUCTS | {"steel-plate": "iron-ore", "stone-brick": "stone"}
 # How many furnaces the ore goes through, one after the other.
-SMELTED = {"iron-plate": 1, "copper-plate": 1, "steel-plate": 2}
+SMELTED = {"iron-plate": 1, "copper-plate": 1, "steel-plate": 2, "stone-brick": 1}
 # How World.terrain() draws each ore.
 ORE_LETTERS = {"iron-ore": "i", "copper-ore": "c", "coal": "k", "stone": "s"}
 
@@ -47,7 +48,8 @@ def layout(belt: int = 0, corner: bool = False, furnace: int = 0) -> list[Part]:
 
     `belt` is the number of belt tiles. It runs east; with a corner it turns
     south halfway, and everything after it continues south.
-    `furnace` is how many furnaces follow each other: 1 for plates, 2 for steel."""
+    `furnace` is how many furnaces follow each other: 1 for plates
+    and bricks, 2 for steel."""
     if corner and belt < 2:
         raise ValueError("a corner takes at least 2 belts")
     parts = [Part("burner-mining-drill", 0, 0, size=2, coal=COAL)]

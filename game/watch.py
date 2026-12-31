@@ -34,6 +34,8 @@ CHAINS = [
       for belt in ("belt", "corner belt") for metal in ("iron", "copper")),
     ("drill -> furnace -> furnace -> chest: steel", "iron-ore", "steel-plate", chains.layout(furnace=2)),
     ("drill -> belt -> furnace -> furnace -> chest: steel", "iron-ore", "steel-plate", chains.layout(belt=4, furnace=2)),
+    ("drill -> furnace -> chest: stone bricks", "stone", "stone-brick", chains.layout(furnace=1)),
+    ("drill -> belt -> furnace -> chest: stone bricks", "stone", "stone-brick", chains.layout(belt=4, furnace=1)),
 ]
 COLUMNS = 2
 ROWS = -(-len(CHAINS) // COLUMNS)
