@@ -94,13 +94,13 @@ def test_the_script_finds_the_cheapest_way(env, monkeypatch):
     cases = [(f, s) for f in ("ore_gone", "chest_full", "belt_reversed", "cliff_between", "water_wide", "cliff_wide")
              for s in range(3)]
     views = [teacher.View(env.reset(s, f)) for f, s in cases]
-    found = [teacher._best_way(v, 20).cost for v in views]
+    found = [teacher._best_way(v, MAX_ACTIONS).cost for v in views]
 
     class Nothing(dict):
         def get(self, key, default=None):
             return 0.0
     monkeypatch.setattr(teacher, "_at_least", lambda view: Nothing())
-    assert found == pytest.approx([teacher._best_way(v, 20).cost for v in views])
+    assert found == pytest.approx([teacher._best_way(v, MAX_ACTIONS).cost for v in views])
 
 
 def test_the_script_ignores_what_failed(env):

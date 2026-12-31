@@ -72,7 +72,7 @@ def test_reward_only_comes_at_the_end(env):
         env.step(DONE)
 
 
-def test_the_20th_action_ends_the_episode(env):
+def test_the_last_action_ends_the_episode(env):
     env.start(situation("iron-ore", chains.layout(4)))
     results = [env.step(Action("remove", 0, 0)) for _ in range(MAX_ACTIONS)]
     assert [r[2] for r in results] == [False] * (MAX_ACTIONS - 1) + [True]

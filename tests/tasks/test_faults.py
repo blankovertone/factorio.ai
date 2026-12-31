@@ -3,7 +3,7 @@
 import pytest
 
 from game.world import EAST, NORTH, SOUTH, WEST
-from tasks.faults import MAX_ACTIONS, NAMES, SIZE, WITH_OBSTACLE, _tiles, generate
+from tasks.faults import LONGEST_WAY, MAX_ACTIONS, NAMES, SIZE, WITH_OBSTACLE, _tiles, generate
 from tasks.parts import STEP, UNDERGROUND_REACH, room
 
 SEEDS = range(200)
@@ -53,7 +53,7 @@ def test_a_wide_obstacle_leaves_only_the_way_around(fault):
         assert set(gone) <= covered
         way = s.changes.keep_free
         nature = covered | {t for o in s.scenery for t in o.tiles()}
-        assert not set(way) & (nature | _tiles(s.chain)) and len(way) + 2 <= MAX_ACTIONS
+        assert not set(way) & (nature | _tiles(s.chain)) and len(way) <= LONGEST_WAY <= MAX_ACTIONS - 10
         steps = [(gone[-1][0] + dx, gone[-1][1] + dy), *way, (gone[0][0] - dx, gone[0][1] - dy)]
         assert all(abs(a - c) + abs(b - d) == 1 for (a, b), (c, d) in zip(steps, steps[1:]))
         widths.add(len(gone))

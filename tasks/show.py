@@ -36,7 +36,7 @@ def show_one(w: World, frame: World, fault: str, seed: int, pause: float) -> boo
     env = Repair(w)
     observation, finished, total = env.reset(seed, fault), False, 0.0
     product = env.situation.product
-    line = iter(range(1, SIZE))
+    line = iter(range(1, SIZE + FRAME))  # room for every action and the result
     w.label(f"Asked: {product} in the chest. Fault: {DESCRIPTION[fault]}", 0, -2)
     w.say(f"[AI] {DESCRIPTION[fault]}")
     w.resume()

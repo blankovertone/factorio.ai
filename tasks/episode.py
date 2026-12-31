@@ -14,8 +14,8 @@ from tasks.faults import MAX_ACTIONS, SIZE, Situation, generate, stage
 from tasks.flow import Flow, Look, is_full
 
 # The reward: 1 for a success, minus these. Whatever a player does, a success is
-# worth more than no success: 20 times the dearest useless building (a drill)
-# costs 0.72. See test_any_success_beats_any_failure.
+# worth more than no success: 30 times the dearest useless building (a drill)
+# costs 0.93. See test_any_success_beats_any_failure.
 # Two underground ends must cost more than the six belts they can replace, or
 # they would be the best way over open ground too: 2 x (0.002 + 0.00875) against
 # 6 x (0.002 + 0.0015). That holds below 0.0021.
@@ -25,7 +25,7 @@ ACTION_COST = 0.002
 # back, and brings nothing in: tearing down never pays.
 MATERIAL_COST = 0.001
 # For each building that took no part in the delivery. More than removing it.
-WASTE_COST = 0.02
+WASTE_COST = 0.015
 KINDS = ("place", "remove", "fill", "done")
 BUILDINGS = ("burner-mining-drill", "transport-belt", "underground-belt", "burner-inserter",
              "stone-furnace", "wooden-chest")
