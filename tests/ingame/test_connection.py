@@ -22,9 +22,9 @@ def test_large_reply_arrives_completely(w):
     assert text == "x" * 200000
 
 
-def test_starting_twice_is_refused(w):
+def test_starting_twice_is_refused(w, server):
     with pytest.raises(ServerError, match="already running"):
-        Server("test", 34297, 27115).start()
+        server.start()
 
 
 def test_invalid_name():
@@ -32,8 +32,8 @@ def test_invalid_name():
         Server("../outside", 1, 2).is_running()
 
 
-def test_connecting_to_a_running_server(w):
-    rcon = Server("test", 34297, 27115).connect()
+def test_connecting_to_a_running_server(w, server):
+    rcon = server.connect()
     assert rcon.command("/silent-command rcon.print('hello')").strip() == "hello"
     rcon.close()
 
@@ -43,23 +43,19 @@ def test_connecting_without_a_server():
         Server("does-not-exist", 1, 2).connect()
 
 
-def test_every_start_has_a_new_password_and_a_clean_world():
-    s = Server("test-restart", 34298, 27116)
-    s.stop()
+def test_every_start_has_a_new_password_and_a_clean_world(restart_server):
+    s = restart_server
     seen = set()
-    try:
-        for _ in range(2):
-            rcon = s.start()
-            seen.add(s._script("password"))
-            w = World(rcon)
-            assert w.state() == []  # Factorio saves the world on shutdown
-            assert w.rcon.command("/silent-command rcon.print(#game.surfaces)").strip() == "1"
-            w.reset()
-            assert w.place("wooden-chest", 1, 1).ok
-            World.map(rcon, 1)
-            rcon.close()
-            s.stop()
-            assert not s.is_running()
-    finally:
+    for _ in range(2):
+        rcon = s.start()
+        seen.add(s._script("password"))
+        w = World(rcon)
+        assert w.state() == []  # Factorio saves the world on shutdown
+        assert w.rcon.command("/silent-command rcon.print(#game.surfaces)").strip() == "1"
+        w.reset()
+        assert w.place("wooden-chest", 1, 1).ok
+        World.map(rcon, 1)
+        rcon.close()
         s.stop()
+        assert not s.is_running()
     assert len(seen) == 2

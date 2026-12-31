@@ -45,10 +45,13 @@ def _read_lua(name: str) -> str:
 
 class World:
     """Rectangular building area starting at (x0, y0). Positions in actions are
-    tiles inside the area; (0, 0) is the top-left one."""
+    tiles inside the area; (0, 0) is the top-left one.
+
+    Connecting freezes time. With `as_is` everything stays as it is, time
+    included: for looking at a server where somebody is watching."""
 
     def __init__(self, rcon: Rcon, x0: int = 8, y0: int = -16, width: int = 32, height: int = 32,
-                 surface: str = "nauvis"):
+                 surface: str = "nauvis", as_is: bool = False):
         self.rcon = rcon
         self.surface = surface
         self.x0, self.y0 = x0, y0
@@ -56,7 +59,7 @@ class World:
         # Factorio answers the first Lua command on a map with nothing but a
         # warning, so we let that first one go to waste.
         rcon.command("/silent-command rcon.print('')")
-        version = self._lua("setup")["version"]
+        version = self._lua("setup", as_is=as_is)["version"]
         if version != EXPECTED_VERSION:
             raise GameError(f"Factorio {version} instead of {EXPECTED_VERSION}")
 
@@ -65,16 +68,19 @@ class World:
         return self.surface != "nauvis"
 
     @classmethod
-    def map(cls, rcon: Rcon, number: int, size: int = 64) -> World:
+    def map(cls, rcon: Rcon, number: int, size: int = 64, as_is: bool = False) -> World:
         """A real Factorio map, with the area around the nearest iron ore.
-        The same number always gives the same map."""
-        w = cls(rcon, width=size, height=size, surface=f"map-{number}")
+        The same number always gives the same map, as if nobody ever built on
+        it. Only with `as_is` it keeps what is there."""
+        w = cls(rcon, width=size, height=size, surface=f"map-{number}-{size}", as_is=as_is)
         # Neighbouring seeds sometimes give the same map (F61).
         r = w._lua("map", seed=number * 1000, size=size)
         if not r["ok"]:
             raise GameError(f"map {number}: {r['reason']}")
         w.x0, w.y0 = r["x"] - size // 2, r["y"] - size // 2
         w.area |= {"x": w.x0, "y": w.y0}
+        if not as_is:
+            w.clear()
         return w
 
     def terrain(self) -> tuple[list[str], list[str]]:
@@ -85,12 +91,15 @@ class World:
         return r["ground"], r["ore"]
 
     def clear(self) -> None:
-        """Removes what was built; the terrain stays as it is."""
+        """Removes what was built, items on the ground and pollution. A real map
+        becomes exactly as it was; on the grass field mined ore stays mined, so
+        use reset() there."""
         self._lua("run_ticks", ticks=0, speed=1000)
         self._lua("clear", area=self.area)
 
     def reset(self, ore: list[Ore] = ()) -> None:
-        """Flattens the area to empty grass with only the given ore patches."""
+        """Flattens the area to empty grass with only the given ore patches.
+        A wrong ore list raises a GameError and changes nothing."""
         if self.is_natural:
             raise GameError("a real map is never flattened; use clear()")
         self._lua("run_ticks", ticks=0, speed=1000)

@@ -21,3 +21,24 @@ local function fail(reason) return {ok = false, reason = reason} end
 local function inside(area, x, y, w, h)
   return x >= area.x and y >= area.y and x + w <= area.x + area.w and y + h <= area.y + area.h
 end
+local function box(area, margin)
+  margin = margin or 0
+  return {{area.x - margin, area.y - margin}, {area.x + area.w + margin, area.y + area.h + margin}}
+end
+-- Machines at the edge drop and mine a few tiles outside the area.
+local MARGIN = 5
+local function remove_ground_items(area)
+  for _, e in pairs(surface.find_entities_filtered{area = box(area, MARGIN), type = 'item-entity'}) do e.destroy() end
+end
+-- New ore removes random trees and cliffs around it, unless told not to.
+local function put_ore(name, position, amount)
+  return surface.create_entity{name = name, position = position, amount = amount,
+                               enable_tree_removal = false, enable_cliff_removal = false}
+end
+local function generate(s, position, chunks)
+  s.request_to_generate_chunks(position, chunks)
+  s.force_generate_chunk_requests()
+end
+-- Real maps only: a surface with a copy of the ore as it was at the start.
+local original_name = a.surface .. '-original'
+local original = game.surfaces[original_name]

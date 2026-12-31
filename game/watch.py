@@ -45,7 +45,6 @@ def build_maps(rcon: Rcon) -> None:
     built = []
     for n in MAPS:
         w = World.map(rcon, n)
-        w.clear()
         built.append((n, w, chains.build_on_map(w)))
     w.resume()
     time.sleep(30)
@@ -54,7 +53,7 @@ def build_maps(rcon: Rcon) -> None:
 
 
 def go(rcon: Rcon, n: int) -> None:
-    w = World.map(rcon, n) if n else World(rcon)
+    w = World.map(rcon, n, as_is=True) if n else World(rcon, as_is=True)
     chest = next((e for e in w.state() if e["name"] == "wooden-chest"), None)
     w.spectate(*((chest["x"], chest["y"]) if chest else ()))
     w.say(f"[AI] Map {n}" if n else "[AI] Grass field")
@@ -74,7 +73,7 @@ def main(args: list[str]) -> None:
         case ["build"]:
             build_field(SERVER.connect())
         case ["spectate"]:
-            print("spectators:", World(SERVER.connect()).spectate())
+            print("spectators:", World(SERVER.connect(), as_is=True).spectate())
         case ["maps"]:
             build_maps(SERVER.connect())
         case ["go", n] if n.isdecimal() and int(n) <= len(MAPS):
