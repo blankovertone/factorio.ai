@@ -1,5 +1,7 @@
 import subprocess
+import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -108,6 +110,38 @@ def test_core_that_does_not_exist(restart_server):
     restart_server.core = 999
     with pytest.raises(ServerError, match="affinity"):
         restart_server.start()
+
+
+def holders(pid):
+    """How many sessions keep Ubuntu awake for the server with this pid."""
+    return int(ubuntu(f"pgrep -fxc 'tail --pid={pid} -f /dev/null' || true"))
+
+
+def wait_until_gone(pid):
+    deadline = time.monotonic() + 10
+    while holders(pid) and time.monotonic() < deadline:
+        time.sleep(0.2)
+    return holders(pid) == 0
+
+
+def test_ubuntu_is_kept_awake_after_the_starting_program_ended(restart_server):
+    """WSL shuts Ubuntu down, servers included, when no session is open."""
+    s = restart_server
+    subprocess.run([sys.executable, "-c", "from game.server import Server; "
+                    f"Server('{s.name}', {s.game_port}, {s.rcon_port}).start().close()"],
+                   cwd=Path(__file__).parents[2], check=True, timeout=60)
+    pid = ubuntu(f"cat $HOME/factorio-ai/{s.name}/pid")
+    assert s.is_running() and holders(pid) == 1
+    s.stop()
+    assert wait_until_gone(pid)
+
+
+def test_nothing_is_left_behind_after_a_crash(restart_server):
+    restart_server.start().close()
+    pid = ubuntu(f"cat $HOME/factorio-ai/{restart_server.name}/pid")
+    assert holders(pid) == 1
+    ubuntu(f"kill -9 {pid}")
+    assert wait_until_gone(pid)
 
 
 def test_every_start_has_a_new_password_and_a_clean_world(restart_server):

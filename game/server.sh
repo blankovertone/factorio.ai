@@ -1,7 +1,7 @@
 #!/bin/bash
 # Manages Factorio servers in Ubuntu. Called by game/server.py.
 #   server.sh start  <name> <game port> <rcon port> <password> <config dir> [core]
-#   server.sh status|stop|log|password <name>
+#   server.sh status|stop|log|password|hold <name>
 # Every server has its own directory, so several can run side by side.
 set -eu
 factorio="$HOME/factorio-1.1"
@@ -50,6 +50,12 @@ case "$action" in
     pid="$(cat "$dir/pid")"; kill "$pid"
     for _ in $(seq 50); do running || { rm -f "$dir/pid"; echo "stopped"; exit 0; }; sleep 0.2; done
     echo "server $name (pid $pid) does not stop" >&2; exit 6
+    ;;
+  hold)
+    # Waits until this server is gone. exec: no shell stays behind that would
+    # read on in this file after somebody changed it.
+    running || exit 0
+    cd / && exec tail --pid="$(cat "$dir/pid")" -f /dev/null
     ;;
   password) running || { echo "server $name is not running" >&2; exit 8; }; cat "$dir/password" ;;
   log) tail -n 20 "$dir/server.log" ;;

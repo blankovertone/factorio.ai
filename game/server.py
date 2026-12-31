@@ -35,6 +35,7 @@ class Server:
         password = secrets.token_hex(16)
         self._script("start", str(self.game_port), str(self.rcon_port), password,
                      _wsl_path(HERE / "config"), "" if self.core is None else str(self.core))
+        self._keep_ubuntu_awake()
         deadline = time.monotonic() + 30
         while True:
             try:
@@ -56,10 +57,22 @@ class Server:
     def stop(self) -> None:
         self._script("stop")
 
-    def _script(self, action: str, *args: str) -> str:
+    def _keep_ubuntu_awake(self) -> None:
+        """WSL shuts Ubuntu down, with every server in it, once no wsl.exe
+        session is open; programs running inside do not count. This session
+        outlives us and ends by itself when the server is gone."""
+        flags = subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP
+        # Another directory, or the project could not be moved while it runs.
+        subprocess.Popen(self._command("hold"), cwd=Path.home(), creationflags=flags,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    def _command(self, action: str, *args: str) -> list[str]:
         # --exec: no shell in between, so spaces in the path are harmless.
-        r = subprocess.run(["wsl.exe", "--exec", "bash", _wsl_path(HERE / "server.sh"), action, self.name, *args],
-                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        return ["wsl.exe", "--exec", "bash", _wsl_path(HERE / "server.sh"), action, self.name, *args]
+
+    def _script(self, action: str, *args: str) -> str:
+        r = subprocess.run(self._command(action, *args), capture_output=True, text=True,
+                           encoding="utf-8", errors="replace", timeout=60)
         if r.returncode:
             raise ServerError(f"{action} {self.name}: {r.stderr.strip() or r.stdout.strip()}")
         return r.stdout.strip()
