@@ -1,5 +1,11 @@
 """Whole episodes: the players of tasks/ and a network, side by side."""
 
+import threading
+
+import pytest
+
+from game.server import ServerError
+from learn import play as playing
 from learn.evaluate import evaluate, faults_of, successes, table
 from learn.network import Network, Shape, save
 from learn.play import NOISE, Job, Played, Players, play
@@ -40,6 +46,24 @@ def test_a_disturbance_is_the_same_for_every_player(w):
     assert [t["did"] for t in first.trace[:3]] == [t["did"] for t in second.trace[:3]]
     assert [t["disturbed"] for t in first.trace[:4]] == [True] * 3 + [False]
     assert first.success and not second.success
+
+
+def test_a_lane_connects_again_after_a_hiccup(monkeypatch):
+    class Server:
+        def __init__(self, failures):
+            self.failures = failures
+
+        def connect(self):
+            self.failures -= 1
+            if self.failures >= 0:
+                raise ServerError("catastrophic failure")
+            return "rcon"
+
+    monkeypatch.setattr(playing, "World", lambda rcon: rcon)
+    monkeypatch.setattr(playing.time, "sleep", lambda _: None)
+    assert playing._connect(Server(2), threading.Lock()) == "rcon"
+    with pytest.raises(ServerError):
+        playing._connect(Server(3), threading.Lock())
 
 
 def test_step_1_has_no_obstacles():

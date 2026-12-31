@@ -13,11 +13,13 @@ import traceback
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
+from multiprocessing.synchronize import Lock
 from pathlib import Path
 from queue import Empty
 
 from game.benchmark import MIN_FREE_MB, free_mb
-from game.server import Server
+from game.rcon import RconError
+from game.server import Server, ServerError
 from game.world import World
 from learn.actions import same_effect
 from tasks.episode import Action, Repair
@@ -112,9 +114,22 @@ def play(env: Repair, player: Player, job: Job) -> Played:
     return played
 
 
-def _lane(server: Server, jobs: mp.Queue, results: mp.Queue) -> None:
+def _connect(server: Server, turn: Lock, tries: int = 3) -> World:
+    """One lane at a time, and again when it fails: Ubuntu once answered eight
+    questions at the same moment with "catastrophic failure"."""
+    for left in reversed(range(tries)):
+        try:
+            with turn:
+                return World(server.connect())
+        except (ServerError, RconError):
+            if not left:
+                raise
+            time.sleep(2)
+
+
+def _lane(server: Server, jobs: mp.Queue, results: mp.Queue, turn: Lock) -> None:
     try:
-        world = World(server.connect())
+        world = _connect(server, turn)
         world.speed = 10_000
         env, players = Repair(world), Players()
         while (job := jobs.get()) is not None:
@@ -126,8 +141,8 @@ def _lane(server: Server, jobs: mp.Queue, results: mp.Queue) -> None:
 class Lanes:
     def __init__(self, servers: list[Server]):
         context = mp.get_context("spawn")
-        self.jobs, self.results = context.Queue(), context.Queue()
-        self.processes = [context.Process(target=_lane, args=(s, self.jobs, self.results), daemon=True)
+        self.jobs, self.results, turn = context.Queue(), context.Queue(), context.Lock()
+        self.processes = [context.Process(target=_lane, args=(s, self.jobs, self.results, turn), daemon=True)
                           for s in servers]
         for p in self.processes:
             p.start()
