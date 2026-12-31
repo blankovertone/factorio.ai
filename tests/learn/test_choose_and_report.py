@@ -38,7 +38,7 @@ def test_a_seed_goes_through_every_stage_and_skips_what_is_finished(tmp_path, mo
     """Which data every stage learns from, and what it starts with."""
     calls = []
 
-    def train(samples, validation, out, seed, steps, rate, start):
+    def train(samples, validation, out, seed, steps, rate, start, gpu_share):
         calls.append((out.name, [p.parent.name for p in samples], start and start.parent.name, steps))
         out.mkdir(parents=True, exist_ok=True)
         (out / "step9.pt").write_text(out.name)
@@ -61,7 +61,7 @@ def test_a_seed_goes_through_every_stage_and_skips_what_is_finished(tmp_path, mo
     monkeypatch.setattr(data, "load", lambda files: files)
     for name, fake in (("train", train), ("corrected", corrected), ("choose", take_last), ("lanes", lanes)):
         monkeypatch.setattr(dagger, name, fake)
-    plan = dagger.Plan("l1", 2, 2, 100, 15, 8, 5e-4, 1, [], 1)
+    plan = dagger.Plan("l1", 2, 2, 100, 15, 8, 5e-4, 1, [], 1, 0.6)
     best = dagger.run(plan, 1)
     assert best == tmp_path / "l1" / "seed1" / "best.pt" and best.read_text() == "dagger2"
     assert calls == [("imitation", ["l1"], None, 15), ("play imitation", 200),

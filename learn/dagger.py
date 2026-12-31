@@ -23,6 +23,7 @@ from learn import data, seeds
 from learn.choose import DISTURB, choose
 from learn.collect import paths, say
 from learn.evaluate import faults_of
+from learn.pace import GPU_SHARE
 from learn.play import Job, Lanes, lanes
 from learn.train import train
 from tasks.faults import NAMES, generate
@@ -40,6 +41,7 @@ class Plan:
     check: int  # validation seeds per fault to choose a model with
     without: list[str]
     servers: int
+    gpu_share: float
 
 
 def corrected(playing: Lanes, model: Path, target: Path, step: int, first: int, episodes: int,
@@ -65,7 +67,8 @@ def learn_from(plan: Plan, seed: int, files: list[Path], out: Path, start: Path 
         say(f"{out}: done before")
         return out / "best.pt"
     steps, rate = (plan.round_steps, plan.round_rate) if start else (plan.first_steps, 1e-3)
-    candidates = train(data.load(files), data.load([paths(plan.name)["validation"]]), out, seed, steps, rate, start)
+    candidates = train(data.load(files), data.load([paths(plan.name)["validation"]]), out, seed, steps, rate, start,
+                       gpu_share=plan.gpu_share)
     with lanes(plan.servers) as playing:
         return choose(playing, [*([start] if start else []), *candidates], out, plan.step, plan.check,
                       faults_of(plan.step, plan.without))
@@ -101,6 +104,7 @@ def main() -> None:
     parser.add_argument("--check", type=int, default=40, help="validation seeds per fault to choose a model with")
     parser.add_argument("--without", nargs="*", choices=NAMES, default=[])
     parser.add_argument("--servers", type=int, default=8)
+    parser.add_argument("--gpu-share", type=float, default=GPU_SHARE, help="of the time; 1 is without a limit")
     args = vars(parser.parse_args())
     chosen = args.pop("seeds")
     plan = Plan(**args)

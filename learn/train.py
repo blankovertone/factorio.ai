@@ -22,6 +22,7 @@ from learn import data
 from learn.actions import DONE, TILES
 from learn.collect import say
 from learn.network import Network, Shape, choose, load, loss, save
+from learn.pace import GPU_SHARE, Pace
 
 BATCH = 256
 CANDIDATES = 4
@@ -29,7 +30,7 @@ DIFFERS = 10.0  # a situation where the network disagreed comes up this much mor
 
 
 @torch.inference_mode()
-def agreement(net: Network, samples: data.Samples) -> dict[str, float]:
+def agreement(net: Network, samples: data.Samples, pace: Pace) -> dict[str, float]:
     """How often the network gives exactly the answer of the script, and where
     it differs. Only a helper number: there can be more than one good answer."""
     net.eval()
@@ -43,11 +44,13 @@ def agreement(net: Network, samples: data.Samples) -> dict[str, float]:
         total["same"] += (found == label).all(1).sum().item()
         total["same_where"] += (found[:, 0] == label[:, 0]).sum().item()
         total["same_kind"] += (found[:, 0].clamp(max=DONE) // TILES == label[:, 0] // TILES).sum().item()
+        pace.step()
     return {k: v / len(samples) for k, v in total.items()}
 
 
 def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int, steps: int, rate: float = 1e-3,
-          start_from: Path | None = None, shape: Shape = Shape(), check_every: int = 500) -> list[Path]:
+          start_from: Path | None = None, shape: Shape = Shape(), check_every: int = 500,
+          gpu_share: float = GPU_SHARE) -> list[Path]:
     """Returns the candidates, all from the second half of the training."""
     torch.manual_seed(seed)
     out.mkdir(parents=True, exist_ok=True)
@@ -60,6 +63,7 @@ def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int,
     keep = {steps - i * (steps // 2 // CANDIDATES) for i in range(CANDIDATES)}
     candidates: list[Path] = []
     chance = torch.cumsum(torch.where(samples.differs, DIFFERS, 1.0).double(), 0)
+    pace = Pace(gpu_share)
     begin, summed = time.monotonic(), torch.zeros((), device="cuda")
     with open(out / "log.jsonl", "w", encoding="utf-8") as log:
         for step in range(1, steps + 1):
@@ -74,6 +78,7 @@ def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int,
             optimizer.step()
             schedule.step()
             summed += value.detach()
+            pace.step()
             if step in keep:
                 candidates.append(out / f"step{step}.pt")
                 save(net, candidates[-1], seed=seed, step=step)
@@ -81,7 +86,7 @@ def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int,
                 continue
             since = (step - 1) % check_every + 1
             line = {"step": step, "seconds": round(time.monotonic() - begin), "train_loss": summed.item() / since,
-                    **agreement(net, validation)}
+                    **agreement(net, validation, pace)}
             summed.zero_()
             if not np.isfinite(line["train_loss"]):
                 raise RuntimeError(f"the loss is {line['train_loss']} at step {step}")
@@ -106,6 +111,7 @@ def main() -> None:
     parser.add_argument("--steps", type=int, default=15_000)
     parser.add_argument("--start-from", type=Path)
     parser.add_argument("--tiny", type=int, help="only this many situations, also to validate")
+    parser.add_argument("--gpu-share", type=float, default=GPU_SHARE, help="of the time; 1 is without a limit")
     args = parser.parse_args()
     samples = data.load(args.data)
     if args.tiny:
@@ -113,7 +119,7 @@ def main() -> None:
     else:
         validation = data.load([args.validation])
     candidates = train(samples, validation, args.out, args.seed, args.steps, start_from=args.start_from,
-                 check_every=100 if args.tiny else 500)
+                 check_every=100 if args.tiny else 500, gpu_share=args.gpu_share)
     say(f"candidates: {', '.join(map(str, candidates))}")
 
 

@@ -69,6 +69,19 @@ def test_only_a_disagreement_of_the_network_itself_counts(situations, tmp_path):
         assert data.load([path]).differs.tolist() == expected
 
 
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="needs the graphics card")
+def test_waiting_changes_nothing_that_is_learned(file, tmp_path, monkeypatch):
+    samples, drawn = data.load([file]), []
+    monkeypatch.setattr("learn.train.draw", lambda *a: drawn.append(draw(*a)) or drawn[-1])
+    weights = []
+    for share in (1.0, 0.5):
+        path = train(samples, samples, tmp_path / str(share), seed=3, steps=60, shape=SMALL, check_every=30,
+                     gpu_share=share)[-1]
+        weights.append(load(path).state_dict())
+    assert len(drawn) == 120 and all(torch.equal(a, b) for a, b in zip(drawn[:60], drawn[60:], strict=True))
+    assert all(torch.equal(v, weights[1][k]) for k, v in weights[0].items())
+
+
 def test_draw_follows_the_weights():
     torch.manual_seed(0)
     drawn = draw(torch.cumsum(torch.tensor([1.0, 10.0, 1.0, 0.0]).double(), 0), 12_000)
