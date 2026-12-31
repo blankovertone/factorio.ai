@@ -9,6 +9,17 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-29 · 2026-12-31 · Elke opdracht is een eindpunt
+
+**Beslissing (Koen):** we zeggen wat er aan het einde nodig is, hoeveel en/of
+hoe snel. De AI werkt daarnaartoe en bepaalt zelf wat ervoor nodig is.
+
+- **Opbouw:** één lab continu laten werken op red science, dan green science
+  erbij in balans, uiteindelijk bv. 1 raket per 5 minuten
+- **Stroom is een aparte leertaak**, met een stoomcentrale
+- **Optimaal** telt ook bouwkost, plaats en doorvoer mee
+- **"Zoveel mogelijk" krijgt een tijdslimiet**, zodat er één score is
+
 ### DEC-28 · 2026-12-31 · Eerste leertaak: "Wat ontbreekt er?"
 
 **Beslissing (Koen):** de AI herstelt een kleine fabriek met een fout erin.

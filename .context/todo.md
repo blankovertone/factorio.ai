@@ -93,23 +93,24 @@ houdend met:
 **Klaar als:** het netwerk ook met machines of aantallen die het nooit zag dicht
 bij de berekende bovengrens komt.
 
-**Opdrachten van Koen voor later** (na stroom en assemblers, 5.5 en 5.6):
-- Maak 1 red science per seconde
-- Gebruik 100.000 ore volledig voor red science: zoveel en zo snel mogelijk
-
 ## Stap 5 — Telkens zwaarder
 
-Volgorde is een voorstel. Elke regel: eerst script, dan netwerk.
+Elke opdracht is een eindpunt met een hoeveelheid of snelheid (DEC-29). Elke
+regel: eerst script, dan netwerk.
 
 - [ ] 5.1 Beperkte voorraad in plaats van onbeperkt
 - [ ] 5.2 Zelf coal en erts zoeken en delven, in plaats van uit het niets
 - [ ] 5.3 Zelf machines craften
 - [ ] 5.4 Zelf lopen en binnen bereik bouwen
-- [ ] 5.5 Stroom
-- [ ] 5.6 Rode science, daarna groene
+- [ ] 5.5 Stroom, als aparte leertaak: een stoomcentrale bouwen en optimaal
+      uitbreiden. Vraagt een kaart met water dicht bij de fabriek
+- [ ] 5.6 Red science: één lab dat continu werkt
+- [ ] 5.6b Green science erbij, in balans met wat het lab verbruikt
+- [ ] 5.6c 100.000 ore: zoveel mogelijk red science binnen een vaste tijd
 - [ ] 5.7 Blueprints als versneller, van zaken die het zelf al kan bouwen
 - [ ] 5.8 Olie en vloeistoffen, blauwe science
-- [ ] 5.9 Alles tot en met de raket
+- [ ] 5.9 Alles tot en met de raket. Eindpunt (voorbeeld van Koen): 1 raket per
+      5 minuten
 
 ---
 
