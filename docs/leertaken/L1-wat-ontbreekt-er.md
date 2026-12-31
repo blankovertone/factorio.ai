@@ -60,12 +60,18 @@ weghalen en opnieuw plaatsen. Na "klaar", of na 20 acties, loopt de tijd.
 - **Alleen wat een inserter of drill aflevert telt**, niet wat er al lag of wat
   de AI er zelf in stopt
 - **Kleine aftrek per actie**, zodat alles afbreken en opnieuw bouwen niet loont
+- **Enkel de chest uit de opdracht telt** (Koen)
+- **Minpunten voor verspilling** (Koen): wat er gebouwd wordt kost iets naargelang
+  het materiaal, en wat op het einde nutteloos blijft staan kost meer dan het
+  opruimen ervan. Zomaar overal iets neerzetten loont dus nooit
 - **Geen beloning voor tussenstappen:** daar kan ze anders op gaan mikken
 
 ## Opbouw
 
 1. Eén fout, op het grasveld, nog zonder hindernissen
-2. Hindernissen erbij: eerst een boom, dan water en een klif
+2. Hindernissen erbij: eerst een boom, dan water en een klif. Ook brede, waar een
+   underground belt niet over raakt en de AI eromheen moet. Voor de AI telt dat er
+   niet gebouwd kan worden, zodat het later ook voor bv. lava werkt (Koen)
 3. Eén fout, op echte kaarten
 4. Twee fouten tegelijk
 

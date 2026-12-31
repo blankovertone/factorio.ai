@@ -7,6 +7,19 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-31 · 2026-12-31 · Leertaak 1: verspilling kost punten, en het plan voor het netwerk
+
+**Beslissing (Koen):**
+
+- **Enkel de chest uit de opdracht telt**
+- **Verspilling geeft minpunten.** Alles kost materiaal; je mag niet zomaar overal
+  iets zetten in de hoop dat het lukt. Een nutteloze drill mag blijven staan, maar
+  dat kost punten
+- **Er komen brede hindernissen bij** waar de AI omheen moet, water en kliffen
+- **Plan voor het netwerk:** het script speelt voor, het netwerk doet na op een
+  kaart van 32×32 tegels, speelt daarna zelf terwijl het script verbetert, en pas
+  dan RL. Toetsen op nieuwe situaties, per fout, 3 seeds
+
 ### DEC-30 · 2026-12-31 · Trainen in het echte spel
 
 **Beslissing (Koen):** zoveel mogelijk in het echte spel trainen, tenzij dat op

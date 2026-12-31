@@ -72,6 +72,8 @@ en hebben we een bovengrens.
 - [x] 4.1d Spelregels van de taak: fouten maken, opdracht, acties, beloning, met
       het script dat elke fout oplost
 - [x] 4.2 Willekeurige keuzes en het script meten (vloer en plafond)
+- [ ] 4.2b Verspilling kost punten, en brede hindernissen (DEC-31); script en meting
+      aanpassen
 - [ ] 4.3 Netwerk eerst het script laten nadoen
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds
 - [ ] 4.5 Begrip toetsen op situaties die het nooit zag: al genoeg ijzer,
