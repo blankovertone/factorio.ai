@@ -22,10 +22,20 @@ waar elk onderdeel voor dient.
 | | belt loopt tegen de chest, zonder inserter | inserter ertussen | Koen |
 | | inserter staat op de verkeerde plaats | inserter verplaatsen | Koen |
 | | gat in de belt | belt aanvullen | Claude |
+| **Hindernis** | boom staat in de weg | boom weghalen, of eromheen | Koen |
+| | water ligt ertussen | belt eromheen, of underground belt | Koen |
+| | klif ligt ertussen | belt eromheen, of underground belt | Koen |
 | **Geen fout** | alles werkt al | niets doen | Claude |
 
 "Geen fout" zit erbij omdat een AI die altijd iets verandert, niet begrijpt
 waarom iets nodig is.
+
+Bij een hindernis stopt de belt ervoor en gaat hij erachter verder. Een boom kan
+weg; water en een klif in deze taak niet (landfill en cliff explosives komen
+later). De AI moet dus leren wat weg kan en waar ze omheen moet.
+
+**Eerst nodig in `game/`:** `remove` kan nu geen bomen weghalen. Dat moet erbij,
+en `clear()` moet gekapte bomen daarna terugzetten.
 
 ## Wat de AI ziet
 
@@ -36,8 +46,8 @@ als een speler.
 
 ## Wat ze kan doen
 
-Plaatsen (met richting), weghalen, vullen, of "klaar" zeggen. Draaien is
-weghalen en opnieuw plaatsen. Na "klaar", of na 10 acties, loopt de tijd.
+Plaatsen (met richting), weghalen (ook bomen), vullen, of "klaar" zeggen. Draaien is
+weghalen en opnieuw plaatsen. Na "klaar", of na 20 acties, loopt de tijd.
 
 ## Beloning
 
@@ -47,9 +57,10 @@ weghalen en opnieuw plaatsen. Na "klaar", of na 10 acties, loopt de tijd.
 
 ## Opbouw
 
-1. Eén fout, op het lege grasveld
-2. Eén fout, op echte kaarten
-3. Twee fouten tegelijk
+1. Eén fout, op het grasveld, nog zonder hindernissen
+2. Hindernissen erbij: eerst een boom, dan water en een klif
+3. Eén fout, op echte kaarten
+4. Twee fouten tegelijk
 
 Per trede eerst willekeurig en het script meten, dan het script nadoen, dan RL.
 
