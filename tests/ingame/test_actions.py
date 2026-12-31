@@ -187,3 +187,39 @@ def test_rectangular_building_covers_exactly_its_tiles(w, name, long, short, dir
     assert w.place("wooden-chest", 9 + width, 9 + height).reason == "occupied"
     assert w.place("wooden-chest", 10 + width, 10).ok
     assert w.place("wooden-chest", 10, 10 + height).ok
+
+
+# --- emptying a chest -----------------------------------------------------------------
+
+def test_empty_chest_keeps_the_chest(w):
+    w.place("wooden-chest", 5, 5)
+    w.insert(5, 5, "coal", 60)
+    w.insert(5, 5, "iron-plate", 5)
+    r = w.empty_chest(5, 5)
+    assert (r.ok, r.count) == (True, 65)
+    assert (w.at(5, 5)["name"], w.at(5, 5)["contents"]) == ("wooden-chest", {})
+    assert w.ground_items() == []
+    r = w.empty_chest(5, 5)
+    assert (r.ok, r.reason, r.count) == (False, "nothing in it", None)
+
+
+def test_only_a_chest_can_be_emptied(w):
+    w.place("stone-furnace", 5, 5)
+    w.insert(5, 5, "coal", 5)
+    assert w.empty_chest(5, 5).reason == "no chest"
+    assert w.at(5, 5)["contents"] == {"coal": 5}
+    assert w.empty_chest(9, 9).reason == "no chest"
+    assert w.empty_chest(32, 0).reason == "outside the area"
+    assert w.empty_chest(5.0, 5).reason == "invalid position"
+
+
+def test_chain_continues_after_emptying_a_full_chest(w):
+    """The reason this action exists: a full chest stops everything before it."""
+    w.reset([Ore("iron-ore", 2, 3, 6, 4)])
+    chest = chains.drill_belt_chest(w, 4, 4)
+    w.insert(*chest, "wood", 16 * 100)
+    w.run(1200)
+    assert "iron-ore" not in w.at(*chest)["contents"]
+    assert w.empty_chest(*chest).count == 1600
+    w.run(600)
+    assert w.at(*chest)["contents"].get("iron-ore", 0) > 0

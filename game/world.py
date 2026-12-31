@@ -153,6 +153,11 @@ class World:
             return Result(False, "invalid count")
         return self._action("insert", x=x, y=y, item=item, count=count)
 
+    def empty_chest(self, x: int, y: int) -> Result:
+        """Makes a chest empty without taking it away; `count` is how many items
+        were in it. They disappear. Reasons: "no chest" or "nothing in it"."""
+        return self._action("empty_chest", x=x, y=y)
+
     def state(self) -> list[dict]:
         """Every building: name, x, y, w, h, direction, contents (everything in
         it together) and, where it applies:
