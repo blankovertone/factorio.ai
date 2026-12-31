@@ -59,7 +59,9 @@ en hebben we een bovengrens.
 
 ## Stap 4 — Eerste leertaak: "wat ontbreekt er?"
 
-- [ ] 4.1 Taak uitschrijven: doel, toestand, acties, beloning — **Koen keurt goed**
+- [x] 4.1 Taak uitgeschreven en goedgekeurd door Koen (DEC-28):
+      `docs/leertaken/L1-wat-ontbreekt-er.md`
+- [ ] 4.1b Acties erbij: boom weghalen, chest leegmaken
 - [ ] 4.2 Willekeurige keuzes en het script meten (vloer en plafond)
 - [ ] 4.3 Netwerk eerst het script laten nadoen
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds
@@ -69,19 +71,61 @@ en hebben we een bovengrens.
 **Klaar als:** het netwerk op nieuwe kaarten dicht bij het script komt en 4.5
 haalt. De grens leggen we vast in 4.1, vóór het trainen.
 
+## Stap 4B — Tweede leertaak: "bouw de beste opzet" (Koen, 2026-12-31)
+
+Eerst juist bouwen (stap 4), dan optimaal: de juiste verhouding van drills,
+belts, inserters en furnaces volgens hun snelheid.
+
+**Wat "optimaal" is (Koen):** zoveel mogelijk productie per minuut, rekening
+houdend met:
+- **bouwkost:** alles kost materiaal, en je begint met gele belts, niet blauwe
+- **plaats en organisatie:** ook belts en inserters tellen mee en nemen ruimte in
+- **doorvoer:** wat een belt aankan, en hoe items best bij het volgende station
+  geraken
+- **bezetting:** machines draaien best continu en belts zijn goed gevuld
+- **buffers:** waar nuttig, met chests of wachtrijen op de belt
+
+Bezetting en buffers meten we, maar belonen we niet apart: de beloning is het
+eindresultaat. Anders gaat de AI volle belts maken in plaats van science.
+
+- [ ] 4B.1 Specs, recepten en bouwkost uit het spel zelf lezen, en nameten of de
+      theorie klopt
+- [ ] 4B.2 Rekenscript: "ik wil X per seconde, hoeveel heb ik van alles nodig?"
+- [ ] 4B.3 Taak uitschrijven, eerst voor platen — **Koen keurt goed**
+- [ ] 4B.4 Script als plafond, willekeurig als vloer
+- [ ] 4B.5 Netwerk: script nadoen, dan verbeteren met RL, 3 seeds
+
+**Klaar als:** het netwerk ook met machines of aantallen die het nooit zag dicht
+bij de berekende bovengrens komt.
+
 ## Stap 5 — Telkens zwaarder
 
-Volgorde is een voorstel. Elke regel: eerst script, dan netwerk.
+Elke opdracht is een eindpunt met een hoeveelheid of snelheid (DEC-29). Elke
+regel: eerst script, dan netwerk.
 
 - [ ] 5.1 Beperkte voorraad in plaats van onbeperkt
 - [ ] 5.2 Zelf coal en erts zoeken en delven, in plaats van uit het niets
 - [ ] 5.3 Zelf machines craften
 - [ ] 5.4 Zelf lopen en binnen bereik bouwen
-- [ ] 5.5 Stroom
-- [ ] 5.6 Rode science, daarna groene
+- [ ] 5.5 Stroom, als aparte leertaak: een stoomcentrale bouwen en optimaal
+      uitbreiden. Vraagt een kaart met water dicht bij de fabriek
+- [ ] 5.6 Red science: één lab dat continu werkt
+- [ ] 5.6b Green science erbij, in balans met wat het lab verbruikt
+- [ ] 5.6c 100.000 ore zo snel mogelijk verwerken tot de meeste red science.
+      **Score (Koen):** eerst de hoeveelheid, tegenover het maximum als alle ore
+      naar science ging (33.333); elk gebouw en elke belt gaat daarvan af. Daarna
+      telt de snelheid. Grens voor de hoeveelheid: voorstel 95%, vast te leggen
+      na metingen
+- [ ] 5.6d 100.000 ore voor red én green science samen: een andere verdeling en
+      opbouw dan enkel red
+- [ ] 5.6e Ore op: de mijn verhuizen en de belts opnieuw aansluiten of opruimen
+- [ ] 5.6f Organisatie: gebieden met elk hun eigen product ("city blocks"), zodat
+      niet alles door elkaar loopt
+- [ ] 5.6g Treinen: ore van verder halen en de blocks verbinden
 - [ ] 5.7 Blueprints als versneller, van zaken die het zelf al kan bouwen
 - [ ] 5.8 Olie en vloeistoffen, blauwe science
-- [ ] 5.9 Alles tot en met de raket
+- [ ] 5.9 Alles tot en met de raket. Eindpunt (voorbeeld van Koen): 1 raket per
+      5 minuten
 
 ---
 
@@ -89,6 +133,9 @@ Volgorde is een voorstel. Elke regel: eerst script, dan netwerk.
 
 - [x] Inserters vielen stil door te weinig coal (2026-12-31). Alle machines
       hebben nu genoeg voor ruim 20 minuten, met een test van 20 minuten
+
+- [ ] Op kaart 6 en 7 stopte de drill omdat de ore op was (2026-12-31). Het
+      script koos de arme rand van het ertsveld. Het moet de rijkste plek kiezen
 
 ## Later / losse ideeën
 

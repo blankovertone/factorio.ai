@@ -1,0 +1,86 @@
+# L1 — Wat ontbreekt er?
+
+**Status:** goedgekeurd door Koen op 2026-12-31 (DEC-28). Nog niets gebouwd.
+
+## Doel
+
+De AI krijgt een opdracht (ijzererts of ijzerplaten in een chest) en een kleine
+fabriek die dat niet (meer) levert. Ze moet zien
+wat er mis is en het herstellen. Wie een fout herkent en oplost, moet weten
+waar elk onderdeel voor dient.
+
+## De fouten
+
+| Groep | Fout | Oplossing | Van |
+|---|---|---|---|
+| **Richting** | drill wijst de verkeerde kant uit | drill draaien | Koen |
+| | belt loopt omgekeerd | belt draaien | Koen |
+| | inserter staat omgekeerd | inserter draaien | Koen |
+| **Voorraad** | coal is op (drill, furnace of inserter) | coal bijvullen | Koen |
+| | erts onder de drill is op | drill verplaatsen naar erts | Koen |
+| | chest is vol | chest leegmaken | Claude, oplossing van Koen |
+| **Verbinding** | belt stopt te vroeg voor de inserter | belt verlengen | Koen |
+| | belt loopt tegen de chest, zonder inserter | inserter ertussen | Koen |
+| | inserter staat op de verkeerde plaats | inserter verplaatsen | Koen |
+| | gat in de belt | belt aanvullen | Claude |
+| **Hindernis** | boom staat in de weg | boom weghalen, of eromheen | Koen |
+| | water ligt ertussen | belt eromheen, of underground belt | Koen |
+| | klif ligt ertussen | belt eromheen, of underground belt | Koen |
+| **Geen fout** | alles werkt al | niets doen | Claude |
+
+"Geen fout" zit erbij omdat een AI die altijd iets verandert, niet begrijpt
+waarom iets nodig is.
+
+Bij een hindernis stopt de belt ervoor en gaat hij erachter verder. Een boom kan
+weg; water en een klif in deze taak niet (landfill en cliff explosives komen
+later). De AI moet dus leren wat weg kan en waar ze omheen moet.
+
+**Eerst nodig in `game/`:** bomen weghalen (en door `clear()` laten terugzetten),
+en een chest leegmaken zonder ze af te breken.
+
+## Wat de AI ziet
+
+De opdracht en het bouwveld: machines met richting, inhoud, brandstof en toestand, belts, erts
+met hoeveelheid, items op de grond en hindernissen. De naam van de fout krijgt
+ze **niet**. De toestand die het spel zelf toont ("no fuel") ziet ze wel, net
+als een speler.
+
+## Wat ze kan doen
+
+Plaatsen (met richting), weghalen (ook bomen), vullen, een chest leegmaken, of "klaar" zeggen. Draaien is
+weghalen en opnieuw plaatsen. Na "klaar", of na 20 acties, loopt de tijd.
+
+## Beloning
+
+- **Geslaagd:** in de minuut erna komt het gevraagde product **nieuw** in een chest
+  terecht. Is de opdracht erts, dan telt erts; is ze platen, dan telt erts niet.
+  Anders kan ze de furnace overslaan en toch beloond worden
+- **Alleen wat een inserter of drill aflevert telt**, niet wat er al lag of wat
+  de AI er zelf in stopt
+- **Kleine aftrek per actie**, zodat alles afbreken en opnieuw bouwen niet loont
+- **Geen beloning voor tussenstappen:** daar kan ze anders op gaan mikken
+
+## Opbouw
+
+1. Eén fout, op het grasveld, nog zonder hindernissen
+2. Hindernissen erbij: eerst een boom, dan water en een klif
+3. Eén fout, op echte kaarten
+4. Twee fouten tegelijk
+
+Per trede eerst willekeurig en het script meten, dan het script nadoen, dan RL.
+
+## Wanneer is het gelukt?
+
+| Toets | Voorstel |
+|---|---|
+| Nieuwe opstellingen en kaarten | minstens 95% van wat het script haalt |
+| Elke fout apart | minstens 90%, zodat een zwakke fout niet wegvalt in het gemiddelde |
+| "Geen fout" | in minstens 95% van de gevallen niets veranderen |
+| Combinatie van twee fouten die nooit samen getraind zijn | rapporteren, nog geen grens |
+
+Telkens 3 seeds, naast willekeurig en script.
+
+## Wat deze taak niet leert
+
+Zelf een fabriek ontwerpen, materiaal verzamelen of plannen. Dat komt in stap 5.
+Coal en machines komen hier nog uit het niets.
