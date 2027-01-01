@@ -1,5 +1,6 @@
 """Choosing a model, the whole way through the seeds, and the final report."""
 
+import json
 from collections import Counter
 from contextlib import contextmanager
 
@@ -59,6 +60,18 @@ def test_a_model_that_got_clearly_worse_at_one_fault_cannot_win(tmp_path, lost, 
     assert choose.choose(Playing(), models, tmp_path, faults, 60, base).read_text() == winner
     (tmp_path / "choice_step3.jsonl").unlink()
     assert choose.choose(Playing(), models, tmp_path, faults, 60).read_text() == "better.pt"
+
+
+@pytest.mark.parametrize("wins, winner, below", [((0.9, 0.9, 1.0), "c.pt", False), ((1.0, 0.5, 0.8), "c.pt", True)])
+def test_a_network_that_plays_the_old_way_is_only_there_to_compare(tmp_path, wins, winner, below, capsys):
+    models = [tmp_path / n for n in ("old.pt", "b.pt", "c.pt")]
+    for m in models:
+        m.write_text(m.name)
+    lanes = Lanes(dict(zip(map(str, models), wins, strict=True)))
+    best = choose.choose(lanes, models, tmp_path, {2: ["belt_gap"]}, 20, models[0], floor_can_win=False)
+    assert best.read_text() == winner
+    assert json.loads((tmp_path / "choice.json").read_text())["below_floor"] == below
+    assert ("WARNING" in capsys.readouterr().out) == below
 
 
 def test_a_seed_goes_through_every_stage_and_skips_what_is_finished(tmp_path, monkeypatch):

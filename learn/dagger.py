@@ -44,10 +44,11 @@ class Plan:
 
 
 def corrected(playing: Lanes, model: Path, target: Path, step: int, first: int, episodes: int,
-              without: list[str]) -> None:
-    """The network plays; every situation gets the answer of the script."""
+              without: list[str], chosen: list[int] | None = None) -> None:
+    """The network plays; every situation gets the answer of the script. `chosen`:
+    these seeds, instead of `episodes` seeds from `first`."""
     jobs = [Job(str(model), seed, step, test=False, keep=True, disturb=seed % 2 * DISTURB)
-            for seed in seeds.take(seeds.DAGGER, first, episodes) if is_wanted(seed, step, without)]
+            for seed in chosen or seeds.take(seeds.DAGGER, first, episodes) if is_wanted(seed, step, without)]
     jobs = data.left(target, jobs)
     differ = decisions = 0
 
