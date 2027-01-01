@@ -7,6 +7,18 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-44 · 2027-01-01 · Eén drill staat op de beste plek, en L2 trainen mag
+
+**Beslissing (Koen):**
+
+- **Zet je maar één drill, dan komt hij op de plaats met de hoogste opbrengst.** Belts sparen is
+  daar geen reden voor minder erts. Later, als je een heel erts-veld zo efficiënt mogelijk vult, mag een
+  drill wel half op erts staan
+- **Onder een hindernis door in een rechte lijn heeft de voorkeur**, ook als een even korte lijn
+  ernaast kan. Enkel als het er niet onderdoor kan, gaat het er langs (bevestigt DEC-41)
+- **L2 trede 1 tot 4 mag één netwerk trainen**, maar alleen als de metingen van netwerk 1
+  goed zijn. Anders eerst dat oplossen
+
 ### DEC-43 · 2027-01-01 · Bouwen zoals een printplaat
 
 **Beslissing (Koen), vaste regels voor belts:**

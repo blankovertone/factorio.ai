@@ -105,8 +105,9 @@ Start pas als het herstellen in stap 4 goed lukt. Telkens moeilijker:
 - [x] 4A.2 Script lost elke trede op (900 van 900); willekeurig haalt 0 (F94)
 - [ ] 4A.2a Vóór het trainen: `learn/` kent de namen van L2 nog niet, en
       `seeds.test_of(6..9)` geeft stil de testseeds van L1
-- [ ] 4A.2b Vraag aan Koen: drill half op erts als dat belts spaart? En onder een
-      hindernis door als een even korte lijn ernaast kan? Advies: beide nee, samen in één wijziging
+- [ ] 4A.2b Eén drill komt altijd op de plaats met het meeste erts (DEC-44)
+- [ ] 4A.2c Eén netwerk trainen op trede 1 tot 4 als eerste indruk, alleen als netwerk 1
+      zijn grenzen haalt (DEC-44)
 - [ ] 4A.3 Er ontbreken twee of drie onderdelen
 - [ ] 4A.4 Alleen de miner en de chest staan er nog
 - [ ] 4A.5 Alleen de ore en de chest zijn er
