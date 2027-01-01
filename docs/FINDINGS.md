@@ -666,7 +666,10 @@ doet het één keer niets. Dit is een verkenning voor stap 4A, geen examen.
 |---|---|---|---|---|
 | 26 | 4 | 2 | 1 | 39 (19 met te weinig coal) |
 | 27 | 6 | 6 | 2 | 77 |
+| 27, uitgebreid met 2 splitters | 6 | 6 | 4 | **89** |
 
 - **Afgeleid:** één burner inserter van belt naar chest doet ± 39 per minuut. In 27 kunnen de drills 90 geven,
-  dus remmen waarschijnlijk de twee inserters. Een derde is niet getest
-- Gemeten over 60 en 55 seconden speltijd, telkens één keer
+  en met 4 inserters komt daar 89 van aan: de twee inserters remden
+- **Zo meten (Koen):** eerst chest, furnaces en belts leegmaken en de lijn laten vollopen. Zonder dat
+  gaf dezelfde opstelling 118, door opgespaarde platen
+- Gemeten over 60 en 55 seconden speltijd, de uitgebreide 27 over 120 seconden, telkens één keer
