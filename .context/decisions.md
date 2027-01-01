@@ -7,6 +7,16 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-41 · 2027-01-01 · Onder een hindernis door als het kan, in een rechte lijn
+
+**Beslissing (Koen):** kan je er in één keer onderdoor, dan ga je eronder en blijft de lijn
+recht. Is het te breed, dan ga je eromheen. Op lange stukken zo weinig mogelijk bochten.
+
+**Waarom nieuw:** dit verfijnt DEC-34, waar gewone belts op vrije grond altijd voorgingen.
+Aanleiding: in oefening 9 legde Koen 2 undergrounds, het script een omweg van 7 acties.
+
+**Later (Koen):** weinig bochten op lange stukken is voor een volgende testsessie.
+
 ### DEC-40 · 2027-01-01 · Een volle chest is geen probleem
 
 **Uitleg (Koen):** een chest is een buffer, of een ophaalplaats voor speler en robots. Is hij
