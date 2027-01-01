@@ -44,7 +44,7 @@ def test_removing_a_building_leaves_ore_alone(w):
     assert len(w.ores()) == 4
 
 
-@pytest.mark.parametrize("number", [2, 3, 5])  # many trees, rocks and cliffs
+@pytest.mark.parametrize("number", [2, 3, 5])  # many trees and rocks
 def test_every_tile_of_a_map_does_what_the_terrain_shows(w, number):
     m = World.map(w.rcon, number)
     ground = m.terrain()[0]
@@ -54,7 +54,7 @@ def test_every_tile_of_a_map_does_what_the_terrain_shows(w, number):
         if ground[y][x] == ".":
             assert r.reason == "empty", (x, y)
         elif not r.ok:  # a tree removed earlier may have covered this one too
-            assert r.reason in ("cliff", "water", "empty"), (x, y)
+            assert r.reason in ("water", "empty"), (x, y)
     after = m.terrain()[0]
     for x, y in tiles:
         # Two trees can share a tile; a second time takes the other one.

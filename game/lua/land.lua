@@ -1,10 +1,8 @@
 -- Opens a real map as the game generates it, and lists what lies on it in a
 -- square around the starting point. World.generated() throws the map away again.
-local settings = game.surfaces['nauvis'].map_gen_settings
-settings.seed = a.seed
-surface = surface or game.create_surface(a.surface, settings)
+surface = surface or create_map(a.seed)
 local r = a.area
--- One chunk more: trees and cliffs just outside can stick in.
+-- One chunk more: trees just outside can stick in.
 generate(surface, {r.x + r.w / 2, r.y + r.h / 2}, math.ceil(r.w / 64) + 1)
 remove_trees_on_ore()
 local LETTERS = {water = 'w', deepwater = 'd', ['water-green'] = 'g', ['deepwater-green'] = 'e'}
@@ -23,8 +21,7 @@ for _, e in pairs(surface.find_entities_filtered{area = box(r)}) do
   if e.type == 'resource' then
     found[4] = e.amount
     ores[#ores + 1] = found
-  elseif e.type == 'cliff' or e.type == 'tree' or e.type == 'simple-entity' then
-    if e.type == 'cliff' then found[4] = e.cliff_orientation end
+  elseif e.type == 'tree' or e.type == 'simple-entity' then
     things[#things + 1] = found
   end
 end

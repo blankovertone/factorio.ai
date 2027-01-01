@@ -42,7 +42,7 @@ def test_same_seed_same_situation():
 
 
 @pytest.mark.parametrize("fault", NOT_REAL)
-def test_no_water_is_made_up(fault):
+def test_no_water_or_cliff_is_made_up(fault):
     with pytest.raises(ValueError, match="step 3"):
         generate(1, fault, 3)
 
@@ -58,15 +58,13 @@ def test_the_chain_stands_where_it_can_stand(fault):
         built = [t for p in (*s.chain, *s.changes.build) for t in p.tiles() if t not in s.changes.remove]
         assert not any(cut.blocked[y, x] for x, y in [*built, *s.changes.keep_free]), seed
         for o in s.changes.obstacles:
-            assert cut.ground[o.y][o.x] == real.OBSTACLES[fault]
-        assert bool(s.changes.obstacles) == (fault in real.OBSTACLES)
-        assert (len(s.changes.obstacles) >= 5) == fault.endswith("_wide")
+            assert cut.ground[o.y][o.x] == "T"
+        assert bool(s.changes.obstacles) == (fault == "tree_in_way")
 
 
 @pytest.mark.parametrize("seed", range(12))
 def test_the_field_is_exactly_that_piece_of_the_map(env, seed):
-    """Also at another place of the 4x4 grid on which cliffs stand."""
-    cut = generate(seed, "cliff_between" if seed % 2 else "tree_in_way", 3).cut
+    cut = generate(seed, "no_fault" if seed % 2 else "tree_in_way", 3).cut
     w, land = env.w.on_land(), load(cut.number)
     cut.lay(w)
     tiles = w.tiles()
@@ -82,6 +80,13 @@ def test_the_library_is_what_world_map_shows(w):
     x, y = m.x0 + lands.SIZE // 2, m.y0 + lands.SIZE // 2
     ground = ["".join(row) for row in land.ground[y:y + 64, x:x + 64]]
     assert m.terrain()[0] == ground
+
+
+def test_maps_have_no_cliffs(w, lua):
+    """DEC-38. With the settings of the game itself this map has them."""
+    count = "rcon.print(s.count_entities_filtered{type = 'cliff'})"
+    assert lua(World.map(w.rcon, 2), count) == "0"
+    assert not any("cliff" in thing[0] for n in MAPS for thing in load(n).found["things"])
 
 
 def test_only_real_land_is_laid(w):

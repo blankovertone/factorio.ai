@@ -70,7 +70,7 @@ def test_the_test_seeds_of_steps_3_and_4_were_never_used():
 
 
 def test_one_seed_fits_in_about_three_hours():
-    assert maps.Plan().played() == (18_000, 9_000) and 2.5 < maps.Plan().hours() < 3
+    assert maps.Plan().played() == (18_000, 8_400) and 2.5 < maps.Plan().hours() < 3
 
 
 @pytest.fixture
