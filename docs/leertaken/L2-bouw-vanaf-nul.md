@@ -1,6 +1,7 @@
 # L2 — Bouw vanaf nul
 
-**Status:** trede 1 tot 4 goedgekeurd door Koen (2027-01-01), trede 5 nog niet. Stap 4A van de todo (DEC-33), met een
+**Status:** trede 1 tot 4 goedgekeurd door Koen (2027-01-01) en gebouwd: het script haalt 900 van 900 (F94).
+Trainen en trede 5 nog niet goedgekeurd. Stap 4A van de todo (DEC-33), met een
 aanloop naar 4B.
 
 ## Doel
@@ -37,7 +38,7 @@ Koen keurt ze dan apart goed.
 
 - **Bouwen zoals Koen** (DEC-39 tot 43): drill volledig op erts, korte undergrounds, weinig
   bochten, geen inserter tussen belts
-- **Furnace vlak achter de drill mag** (oefening 23): dat spaart een inserter uit
+- **Furnace vlak achter de drill of bij de chest:** allebei goed, even duur (F94)
 - **Recepten (DEC-32):** de AI ziet al hoeveel stappen iets van het product af is. Volstaat dat niet
   voor de furnace, dan tonen we haar ook welk gebouw de stap doet. Eén wijziging per keer
 - **Beloning** zoals L1. Nieuw gebouwd kost materiaal, ook voor wat je niet anders kan. Zo wint de

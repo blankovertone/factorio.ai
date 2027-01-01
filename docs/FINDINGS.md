@@ -660,7 +660,7 @@ doet het één keer niets. Dit is een verkenning voor stap 4A, geen examen.
 - **21-25, één drill:** Koen 5 van 5, script 5 van 5, netwerk (seed 0) 1 van 5. Het netwerk vergat de furnace of
   deed niets
 - **21:** Koen zet de drill op 4 tegels erts, het script op 2. Zo gaat hij twee keer zo lang mee voor één belt
-- **23:** furnace vlak achter de drill, dus een inserter minder
+- **23:** furnace vlak achter de drill. Rechtgezet in F94: dat spaart geen inserter uit, zijn eindlijn heeft er 2
 
 | Veld | Drills | Furnaces | Inserters naar de chest | Platen per minuut |
 |---|---|---|---|---|
@@ -684,3 +684,25 @@ doet het één keer niets. Dit is een verkenning voor stap 4A, geen examen.
 - **Volle chest:** niets doen is juist. De test maakt hem eerst leeg
 - **Niet meer vergelijkbaar:** alle beloningen van vóór deze meting, en elk slaagpercentage met
   `chest_full` erin
+
+## F94 — L2 trede 1 tot 4: het script bouwt alles vanaf nul, het netwerk mist de furnace
+
+**2027-01-01** · `python -m tasks.build measure --step 1..4`, seeds vanaf 600.000, zelfde velden voor iedereen ·
+netwerk = `l1-assemblers` seed 0, nooit op L2 geoefend, op de oude regels getraind (één seed, dus een aanwijzing)
+
+| Trede | Velden | Script | Willekeurig | Niets doen | Netwerk: erts, coal, stone | Netwerk: platen |
+|---|---|---|---|---|---|---|
+| 1 | 200 | 200 | 0 | 0 | 121 van 124 | 34 van 76 |
+| 2 | 200 | 200 | 0 | 0 | 122 van 133 | 0 van 67 |
+| 3 | 200 | 200 | 0 | 0 | 128 van 133 | 0 van 67 |
+| 4 | 300 | 300 | 0 | 0 | 96 van 198 | 0 van 102 |
+
+- Het script had geen aanpassing nodig. Gemiddeld 3,4 / 7,2 / 7,1 / 12,9 acties, geen nutteloze gebouwen.
+  Nagemeten op 60 andere velden van trede 4 (vanaf 700.000): 60 van 60
+- **Platen:** in trede 1 verloor het netwerk alle 42 velden waar de furnace ontbrak, en won het alle 34 waar
+  ze er nog stond
+- **Koens 21 tot 25:** zelfde plaats voor de drill in 4 van 5. Script 1 tot 2 belts zuiniger in 22, 24 en 25, gelijk in 21
+  en 23. In 23 heeft Koens eindlijn 2 inserters, net als het script: de furnace achter de drill spaart er geen uit
+- **Wijkt nog af van Koens regels:** drill half op erts in 4 van 60 velden (spaart drie belts), en onder een
+  hindernis door in 17 van 120 velden waar een even korte lijn ernaast kon
+- **Niet getest:** echte kaarten, andere seeds van het netwerk
