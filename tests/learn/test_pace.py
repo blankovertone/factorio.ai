@@ -31,7 +31,7 @@ def paced(share, steps, seconds=0.06):
 def test_the_card_is_busy_for_its_share_in_short_groups(share):
     t = paced(share, 400)
     assert t.busy / t.now == pytest.approx(share)
-    assert len(t.waits) == 100 and max(t.waits) < 1
+    assert len(t.waits) == 400 and max(t.waits) < 1
 
 
 def test_without_a_limit_it_never_waits():

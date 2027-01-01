@@ -1,7 +1,7 @@
 """Leaves the graphics card some room (Koen, 2026-12-31: about 60% on average).
 
-After every few steps it waits in proportion to how long the card was busy. The
-groups are short, so the load is level and not minutes at full power and then a
+After every step it waits in proportion to how long the card was busy. The
+pieces are short, so the load is level and not minutes at full power and then a
 pause. Waiting changes nothing in what is computed.
 """
 
@@ -13,7 +13,7 @@ from collections.abc import Callable
 import torch
 
 GPU_SHARE = 0.6
-GROUP = 4  # steps; together about a quarter of a second
+GROUP = 1  # steps, of about 0.06 s each. With 4 the load still jumped between 0 and 98%
 
 
 class Pace:
