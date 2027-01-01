@@ -4,7 +4,8 @@
 
 | Wie | Taak | Bestanden of map | Branch | Sinds |
 |---|---|---|---|---|
-| Agent belts | Zes verbeteringen uit Koens oefeningen (DEC-39 tot 43) in script en beloning | `tasks/`, `tests/` | `koen-rules` | 2027-01-01 |
+| Training (loopt vannacht) | Netwerk 1 opnieuw, 3 seeds, met de regels van Koen | `runs/l1-rules` in `factorio-relabel` | `relabel` | 2027-01-01 |
+| Agent vanaf nul | L2 trede 1 tot 4: oefening, script, meting | `tasks/`, `tests/` | `from-zero` | 2027-01-01 |
 
 1. Vóór je iets wijzigt: lees dit bord. Bestanden van een ander? Vraag het eerst aan de coördinator.
 2. Commit bestanden bij naam, nooit `git add -A`. Geen `git stash`: alle werkmappen delen die.

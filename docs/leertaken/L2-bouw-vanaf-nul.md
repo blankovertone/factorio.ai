@@ -1,6 +1,6 @@
 # L2 — Bouw vanaf nul
 
-**Status:** voorstel, wacht op Koen (2027-01-01). Stap 4A van de todo (DEC-33), met een
+**Status:** trede 1 tot 4 goedgekeurd door Koen (2027-01-01), trede 5 nog niet. Stap 4A van de todo (DEC-33), met een
 aanloop naar 4B.
 
 ## Doel

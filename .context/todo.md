@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2027-01-01 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** zes verbeteringen uit Koens oefeningen in het script (F88, F90), dan netwerk 1 opnieuw trainen, 3 seeds (Koen: ja)
+**Volgende actie:** hertraining netwerk 1 (loopt) meten naast script en willekeurig, en L2 trede 1 tot 4 nakijken
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
@@ -100,7 +100,8 @@ haalt. De grens leggen we vast in 4.1, vóór het trainen.
 
 Start pas als het herstellen in stap 4 goed lukt. Telkens moeilijker:
 
-- [ ] 4A.1 Taak uitgeschreven: `docs/leertaken/L2-bouw-vanaf-nul.md` — **Koen keurt goed**
+- [x] 4A.1 Taak uitgeschreven: `docs/leertaken/L2-bouw-vanaf-nul.md`; Koen keurde trede 1 tot 4 goed
+      (2027-01-01). Trede 5 apart
 - [ ] 4A.2 Script lost elke trede op; willekeurig als vloer
 - [ ] 4A.3 Er ontbreken twee of drie onderdelen
 - [ ] 4A.4 Alleen de miner en de chest staan er nog

@@ -673,3 +673,14 @@ doet het één keer niets. Dit is een verkenning voor stap 4A, geen examen.
 - **Zo meten (Koen):** eerst chest, furnaces en belts leegmaken en de lijn laten vollopen. Zonder dat
   gaf dezelfde opstelling 118, door opgespaarde platen
 - Gemeten over 60 en 55 seconden speltijd, de uitgebreide 27 over 120 seconden, telkens één keer
+
+## F93 — Het script bouwt volgens de regels van Koen (DEC-39 tot 43)
+
+**2027-01-01** · script voor en na op dezelfde seeds, 1371 tests geslaagd · prijzen in `tasks/line.py`
+
+- Alle 2.620 opdrachten opgelost, in L1 trede 1 tot 5, staal, bricks en 180 moeilijke. Minder acties, bijvoorbeeld 4,95 → 4,27 in trede 5
+- **Koens oefeningen:** 9, 10, 12, 13, 14 en 17 op exact zijn tegels; 4 doet niets. Nog anders: 5 heeft
+  meer bochten, 15 gaat bovenlangs, 16 herstelt de oude lijn met 4 bochten
+- **Volle chest:** niets doen is juist. De test maakt hem eerst leeg
+- **Niet meer vergelijkbaar:** alle beloningen van vóór deze meting, en elk slaagpercentage met
+  `chest_full` erin
