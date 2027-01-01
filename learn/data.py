@@ -153,11 +153,21 @@ def join(parts: list[tuple[np.ndarray, ...]]) -> Samples:
     return Samples(*map(torch.from_numpy, (index, value, start, globals_, label, differs)))
 
 
-def load(paths: list[Path]) -> Samples:
-    """Encodes the files, and keeps the result beside each for the next time."""
+def _cache(path: Path, caches: Path | None) -> Path:
+    name = path.name.removesuffix(".jsonl.gz")
+    if not caches:
+        return path.with_name(name + ".npz")
+    return caches / f"{name}-{hashlib.sha256(str(path.resolve()).encode()).hexdigest()[:12]}.npz"
+
+
+def load(paths: list[Path], caches: Path | None = None) -> Samples:
+    """Encodes the files, and keeps the result for the next time: beside each, or in
+    the directory `caches`, for files that belong to another run."""
+    if caches:
+        caches.mkdir(parents=True, exist_ok=True)
     parts = []
     for path in paths:
-        cache = path.with_name(path.name.removesuffix(".jsonl.gz") + ".npz")
+        cache = _cache(path, caches)
         saved = np.load(cache) if cache.exists() and cache.stat().st_mtime > path.stat().st_mtime else None
         if saved is None or str(saved["encoding"]) != ENCODING:
             part = tuple(np.concatenate(p) for p in zip(*_spread(_encode_lines, path), strict=True))

@@ -18,9 +18,9 @@ from pathlib import Path
 
 from learn import data, seeds
 from learn.play import MAX_SERVERS, NOISE, Job, lanes
-from tasks.faults import ASSEMBLERS, NAMES, faults_in, generate
+from tasks.faults import ASSEMBLERS, L2, NAMES, faults_in, generate
 
-EVERY_FAULT = (*NAMES, *ASSEMBLERS, *faults_in(4))
+EVERY_FAULT = (*NAMES, *ASSEMBLERS, *faults_in(4), *(f for step in L2.values() for f in faults_in(step)))
 
 
 def say(text: str) -> None:
@@ -38,7 +38,7 @@ def is_wanted(seed: int, step: int, without: list[str]) -> bool:
 
 
 def collect(name: str, step: int, episodes: dict[str, int], servers: int, without: list[str]) -> None:
-    ranges = {"train": seeds.TRAIN, "validation": seeds.VALIDATION}
+    ranges = {"train": seeds.TRAIN, "validation": seeds.validation_of(step)}
     with lanes(servers) as playing:
         for part, count in episodes.items():
             path = paths(name)[part]
@@ -71,6 +71,8 @@ def main() -> None:
     parser.add_argument("--without", nargs="*", choices=EVERY_FAULT, metavar="FAULT", default=[], help="skip seeds with these faults")
     parser.add_argument("--relabel", action="store_true")
     args = parser.parse_args()
+    if args.step in L2.values():
+        parser.error("for learning task 2 there is learn.nothing")
     if args.relabel:
         relabel(args.name)
     else:

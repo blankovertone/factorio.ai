@@ -30,14 +30,14 @@ DIFFERS = 10.0  # a situation where the network disagreed comes up this much mor
 
 
 @torch.inference_mode()
-def agreement(net: Network, samples: data.Samples, pace: Pace) -> dict[str, float]:
+def agreement(net: Network, samples: data.Samples, pace: Pace, device: str = "cuda") -> dict[str, float]:
     """How often the network gives exactly the answer of the script, and where
     it differs. Only a helper number: there can be more than one good answer."""
     net.eval()
     total = {"loss": 0.0, "same": 0, "same_kind": 0, "same_where": 0}
     for chosen in torch.arange(len(samples), device=samples.label.device).split(1024):
         field, globals_, label = samples.batch(chosen)
-        with torch.autocast("cuda", torch.bfloat16):
+        with torch.autocast(device, torch.bfloat16, enabled=device == "cuda"):
             answer = net(field, globals_)
         found = choose(answer)
         total["loss"] += loss(answer, label).item() * len(label)
@@ -50,13 +50,14 @@ def agreement(net: Network, samples: data.Samples, pace: Pace) -> dict[str, floa
 
 def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int, steps: int, rate: float = 1e-3,
           start_from: Path | None = None, shape: Shape = Shape(), check_every: int = 500,
-          gpu_share: float = GPU_SHARE, groups: list[int] | None = None) -> list[Path]:
+          gpu_share: float = GPU_SHARE, groups: list[int] | None = None, device: str = "cuda") -> list[Path]:
     """Returns the candidates, all from the second half of the training. `groups`:
-    how many samples belong together; every group then comes up equally often."""
+    how many samples belong together; every group then comes up equally often. `device` "cpu" is far too slow for more
+    than a trial."""
     torch.manual_seed(seed)
     out.mkdir(parents=True, exist_ok=True)
-    samples, validation = samples.to("cuda"), validation.to("cuda")
-    net = load(start_from) if start_from else Network(shape).to("cuda")
+    samples, validation = samples.to(device), validation.to(device)
+    net = load(start_from, device) if start_from else Network(shape).to(device)
     optimizer = torch.optim.AdamW(net.parameters(), rate, weight_decay=0.01)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, rate, total_steps=steps, pct_start=0.05)
     say(f"{sum(p.numel() for p in net.parameters())} weights, {len(samples)} situations, "
@@ -64,13 +65,13 @@ def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int,
     keep = {steps - i * (steps // 2 // CANDIDATES) for i in range(CANDIDATES)}
     candidates: list[Path] = []
     chance = chances(samples.differs, groups or [len(samples)])
-    pace = Pace(gpu_share)
-    begin, summed = time.monotonic(), torch.zeros((), device="cuda")
+    pace = Pace(gpu_share) if device == "cuda" else Pace(1)
+    begin, summed = time.monotonic(), torch.zeros((), device=device)
     with open(out / "log.jsonl", "w", encoding="utf-8") as log:
         for step in range(1, steps + 1):
             net.train()
             field, globals_, label = samples.batch(draw(chance, BATCH))
-            with torch.autocast("cuda", torch.bfloat16):
+            with torch.autocast(device, torch.bfloat16, enabled=device == "cuda"):
                 answer = net(field, globals_)
             value = loss(answer, label)
             optimizer.zero_grad(set_to_none=True)
@@ -87,7 +88,7 @@ def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int,
                 continue
             since = (step - 1) % check_every + 1
             line = {"step": step, "seconds": round(time.monotonic() - begin), "train_loss": summed.item() / since,
-                    **agreement(net, validation, pace)}
+                    **agreement(net, validation, pace, device)}
             summed.zero_()
             if not np.isfinite(line["train_loss"]):
                 raise RuntimeError(f"the loss is {line['train_loss']} at step {step}")
