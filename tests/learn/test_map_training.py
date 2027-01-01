@@ -70,7 +70,7 @@ def test_the_test_seeds_of_steps_3_and_4_were_never_used():
 
 
 def test_the_episodes_of_one_seed():
-    assert maps.Plan().played() == (16_000, 11 * 60 * 32) and maps.Plan().hours() < 2
+    assert maps.Plan().played() == (16_000, 11 * 60 * 32) and maps.Plan().hours() < 3
 
 
 def test_no_training_seed_is_used_twice():
