@@ -397,3 +397,21 @@ bestaan.
 - De gewone oefening is byte voor byte gelijk gebleven
 
 **Niet getest:** een netwerk op echte kaarten, en staal of bricks daar.
+
+## F79 — Twee fouten tegelijk: het script lost alles op, willekeurig niets
+
+**2027-01-01** · echte kaarten, 74 combinaties, 20 seeds per combinatie ·
+`python -m tasks.repair measure --step 4` · `tests/tasks/test_pairs.py`
+
+| | Geslaagd | Acties |
+|---|---|---|
+| Script | 1480 van 1480, geen verspilling | gemiddeld 6,0, hoogstens 17 |
+| Willekeurig | 0 van 1480 | |
+
+- **Elke fout zit in een ander onderdeel**, zodat één herstelling nooit beide oplost
+- **30 acties volstaan**, grenzen en beloning zijn niet aangepast
+- **Het netwerk zakt op echte kaarten zonder extra training:** seed 0 haalt 387 van 420,
+  op het grasveld 419 van 420 met dezelfde seednummers. Zwak: brede klif 8 van 30, smalle klif
+  24 van 30, erts op 26 van 30. Eén netwerk, 30 seeds per fout: een eerste blik
+
+**Niet getest:** een netwerk op twee fouten tegelijk.

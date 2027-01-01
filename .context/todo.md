@@ -85,6 +85,7 @@ en hebben we een bovengrens.
       aantallen en tijd nog niet. Dezelfde gegevens dienen voor 4B.1
 - [ ] 4.3 Netwerk eerst het script laten nadoen
 - [x] 4.2e Oefening en script op echte kaarten, L1 trede 3 (F78)
+- [x] 4.2f Twee fouten tegelijk, L1 trede 4: oefening en script (F79)
 - [ ] 4.3c Netwerk op echte kaarten: eerst zonder extra training, dan eventueel bijtrainen
 - [ ] 4.3b Examen op bricks en staal, zonder erop te trainen (DEC-35)
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds
