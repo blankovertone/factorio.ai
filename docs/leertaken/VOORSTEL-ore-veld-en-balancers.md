@@ -14,7 +14,7 @@ burner drills en zonder tweede ronde (Koen): ore onder de belts mag blijven ligg
 | | Voorstel |
 |---|---|
 | **Ziet** | het veld met ore, wat er staat, de snelheid en prijs van elk onderdeel |
-| **Kan** | plaatsen, weghalen, vullen met coal, "klaar". Nieuw: een hele rij ineens |
+| **Kan** | plaatsen, weghalen, vullen met coal, "klaar". Nieuw: een hele rij als één actie (Koen: mag) |
 | **Eindpunt** | ore per minuut in de chests, 2 minuten geteld na 3 minuten aanlopen |
 | **Beloning** | ore per minuut tegenover het script op hetzelfde veld, min een deel van de bouwkost tegenover het script |
 
@@ -70,37 +70,40 @@ minuut (150 van 200 keer niets), het script 300. Eerst nadoen is dus nodig.
 
 **Test met meer dan alles open.** Een goedkope 2-3 haalde 1,00 met twee volle
 ingangen. Met één ingang bleef een uitgang leeg, en soms viel alles stil.
-*Advies: per poging alles open, elke ingang apart, en één uitgang dicht.*
+*Advies: per poging alles open, elke ingang apart, en één uitgang dicht. En telkens
+ook met ongelijke, niet volle belts:* vier volle belts bewijzen niets (F77).
 
-**Wat het script haalt** ("altijd vol" = volle doorvoer bij elke keuze van open en
-dichte belts):
+**Wat het script haalt.** Koen wil dat het ook gelijk blijft als er een belt dicht of
+leeg is. Dat lukt voor elke soort hieronder, met volle doorvoer, bij elke keuze van
+open, dichte, volle en lege belts, en ook met ongelijke aanvoer uit inserters:
 
-| Balancer | Tegels | Grondstof | Alles open | Altijd vol |
-|---|---|---|---|---|
-| 2-2, 2-1, 1-2 | 2×1 | 24 | gelijk | ja |
-| 4-4 klein / groot | 4×8 / 4×15 | 158 / 268 | gelijk | nee (tot 50%) / ja |
-| 3-1 zonder / met lus | 3×2 / 5×4 | 48 / 87 | ongelijk (1:1:2) / gelijk | ja / ja |
-| 1-3 | 5×4 | 87 | gelijk | ja |
-| 1-4 | 4×2 | 70 | gelijk | ja |
-| 2-3 en 3-2 | 5×10 | 183 | gelijk | ja |
-| 4-2 en 2-4 klein / groot | 4×2 / 4×8 | 70 / 158 | gelijk | nee (tot 50%) / ja |
-| Lanes van één belt | 3×3 | 32 | gelijk | ja |
+| Balancer | Enkel gelijk als alles open is | Altijd gelijk |
+|---|---|---|
+| 2-2, 2-1, 1-2 | | 2×1, 24 grondstof |
+| 1-3 / 3-1 | 5×4, 87 | 5×10, 234 / 236 |
+| 2-3 / 3-2 | 5×10, 183 | 6×12, 272 / 280 |
+| 1-4 | 4×2, 70 | 7×12, 331 |
+| 2-4 / 4-2 | 4×8, 158 | 8×14, 382 / 374 |
+| 4-4 | 4×15, 268 | 13×20, 788 |
+| Lanes van één belt | | 3×3, 32 |
 
-- **Bij 3 belts is een lus nodig:** wat overblijft gaat terug naar het begin. Zonder
-  voorrang op de splitter verliest de lus tot de helft. Met voorrang liep ze niet
-  vast, ook niet na 10 minuten dicht en een uur draaien
-- **Met een belt dicht of leeg** verdelen 4-4 en alles met een 3 of 4 niet altijd
-  perfect: soms krijgt één belt het dubbele. Er staat er nooit een stil
+- **Hoe het werkt:** achter elke uitgang staat een splitter met voorrang voor die
+  uitgang. Wat een dichte belt weigert, gaat terug naar het begin en wordt opnieuw
+  verdeeld. Een lege ingang wordt op dezelfde manier aangevuld
+- **Altijd gelijk kost anderhalf tot vijf keer zoveel** (F75). *Advies: de goedkope waar
+  alle belts lopen, de dure waar er één kan stilvallen*
 
-**Opbouw:** 1-2 en 2-1, dan 2-2, 1-4, de lanes, 3-1, 4-4 en 2-3.
+**Opbouw:** 2-2 (met 1-2 en 2-1), dan 1-4, de lanes, 3-1, 2-3 en 4-4. Eerst enkel met
+alles open, daarna altijd gelijk.
 **Vloer:** 12 willekeurige onderdelen lieten in 400 pogingen 1 keer iets door.
 
 **Zwakke plekken:** het script is een vaste tekening per soort, geen denkwerk; het
 netwerk kan die vanbuiten leren. Toets daarom ook op een soort die het nooit zag.
-Een lus is moeilijk te ontdekken.
+Een lus is moeilijk te ontdekken, en de 4-4 die altijd gelijk blijft telt 165 stuks. Die is
+voor een netwerk misschien te groot; dan is een blueprint later logischer.
 
 **Rood en blauw:** een gele underground duikt onder 4 belts, een rode onder 6, een blauwe
-onder 8 (F75). Onze 4-4 gebruikt de gele reikwijdte helemaal. Richtlijn: geel tot 4
+onder 8 (F75). De kleine 4-4 gebruikt de gele reikwijdte helemaal. Richtlijn: geel tot 4
 breed, rood tot 6, blauw tot 8, dus 7-3 met blauw. Dit is afgeleid, niet getest.
 
 ## Grens om te slagen
@@ -108,9 +111,10 @@ breed, rood tot 6, blauw tot 8, dus 7-3 met blauw. Dit is afgeleid, niet getest.
 Nog geen. Voorstel: eerst het netwerk het script laten nadoen en dan een grens kiezen
 tegenover het script, met 3 seeds.
 
-## Vragen aan Koen
+## Antwoorden van Koen (DEC-36)
 
-1. Mag de AI een hele rij plaatsen als één actie? *Advies: ja*
-2. Moet een balancer ook perfect gelijk blijven als er een belt dicht is? *Advies: nee,
-   wel dat er geen belt stilstaat*
-3. Wat eerst? *Advies: balancers tot 2-2, dan het ore-veld; dat gebruikt een splitter*
+1. Een hele rij plaatsen als één actie mag, ook als het één stuk per tick gaat
+2. Een balancer moet ook gelijk blijven als er een belt dicht is. Dat lukt nu
+3. Eerst 2-2, dan het ore-veld, dat zelf een splitter nodig heeft
+
+De leertaak zelf moet Koen nog goedkeuren.

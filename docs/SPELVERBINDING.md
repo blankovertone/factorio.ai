@@ -60,6 +60,9 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
   `produced(item)` hoeveel er al gemaakt is. Een klif is `C`, een boom of rots `T`
 - **Een echte kaart is na `clear()` weer als nieuw**, ook het ontgonnen erts en de bomen. Op
   het grasveld gebruik je `reset()`
+- **Een stuk echte kaart als oefenveld:** `generated(n)` leest een hele kaart uit,
+  `on_land()` geeft een apart veld en `lay(...)` legt er een stuk op, in 7 ms. Kliffen
+  passen enkel op het raster van 4×4, dus het veld schuift mee
 - **Na een verbindingsfout** moet je opnieuw verbinden
 - **Hindernissen:** `remove` haalt ook bomen en rotsen weg, water en kliffen
   niet. Op het grasveld zet `add_obstacle` er zelf een neer; een klif past enkel
@@ -69,8 +72,8 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
   grondstof iets kost, **`belt_specs()`** snelheid en reikwijdte van een belt, **`recipes()`** wat waarvoor nodig is en wat brandt, en **`run_and_count()`** telt wat inserters ergens uithalen
 - **`empty_chest`** maakt een chest leeg zonder ze af te breken
 - **Elke start begint met een schone wereld**
-- **Staal is overal al onderzocht.** Zonder `steel-processing` weigert een furnace
-  zelfs de iron plates. Elke gewone verbinding zet het aan, `as_is` niet
+- **Staal en splitters (`logistics`) zijn overal al onderzocht.** Zonder `steel-processing` weigert een furnace
+  zelfs de iron plates. Elke gewone verbinding zet ze aan, `as_is` niet
 - **Servers** hebben elk een eigen map in `~/factorio-ai/<name>`, een eigen
   poort en elke start een nieuw wachtwoord. Ze luisteren alleen op deze pc
 - **WSL sluit Ubuntu af als er geen venster mee verbonden is.** Daarom houdt elke

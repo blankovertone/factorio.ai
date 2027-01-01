@@ -84,6 +84,9 @@ en hebben we een bovengrens.
       (DEC-32). De AI ziet al hoeveel stappen iets van het product af is; machine,
       aantallen en tijd nog niet. Dezelfde gegevens dienen voor 4B.1
 - [ ] 4.3 Netwerk eerst het script laten nadoen
+- [x] 4.2e Oefening en script op echte kaarten, L1 trede 3 (F78)
+- [x] 4.2f Twee fouten tegelijk, L1 trede 4: oefening en script (F79)
+- [ ] 4.3c Netwerk op echte kaarten: eerst zonder extra training, dan eventueel bijtrainen
 - [ ] 4.3b Examen op bricks en staal, zonder erop te trainen (DEC-35)
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds
 - [ ] 4.5 Begrip toetsen op situaties die het nooit zag: al genoeg ijzer,
@@ -142,9 +145,11 @@ eindresultaat. Anders gaat de AI volle belts maken in plaats van science.
       grotere, zoals 7 naar 3, later met rood en blauw omdat die undergrounds
       verder reiken
       Beide gemeten (F74, F75)
-- [x] 4B.2e2 Demo op de kijkserver: 2 ore-velden en 21 balancers met meting
-      (`python -m game.showcase go 1` t.e.m. `23`); Koen kijkt nog na
-- [ ] 4B.2f Balancers die ook gelijk verdelen als er een belt dicht is (DEC-36);
+- [x] 4B.2e2 Demo op de kijkserver: 2 ore-velden en 31 balancers met meting
+      (`python -m game.showcase go 1` t.e.m. `33`); Koen kijkt nog na
+- [x] 4B.2e3 Research `logistics` standaard aan in `setup.lua` (gezien door Koen), en de
+      balancers in de demo ongelijke aanvoer geven (F77)
+- [x] 4B.2f Balancers die ook gelijk verdelen als er een belt dicht is (DEC-36);
       lukt het niet, dan samen met Koen bekijken
 - [ ] 4B.2g **Koen keurt het voorstel goed**
       `docs/leertaken/VOORSTEL-ore-veld-en-balancers.md`; de drie vragen zijn

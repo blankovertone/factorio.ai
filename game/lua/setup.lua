@@ -7,6 +7,8 @@ if not a.as_is then
   -- Before this research a furnace even refuses iron plates. The technology and
   -- not only its recipe: then the game is in a state a player can be in too.
   game.forces.player.technologies['steel-processing'].researched = true
+  -- In a real game there are no splitters or undergrounds before this one.
+  game.forces.player.technologies['logistics'].researched = true
   game.tick_paused = true
   game.ticks_to_run = 0
 end

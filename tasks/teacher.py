@@ -75,11 +75,15 @@ class View:
         self.entities = observation["state"]
         self.at = {(e["x"] + i, e["y"] + j): e for e in self.entities for j in range(e["h"]) for i in range(e["w"])}
         self.ore = {(o["x"], o["y"]): o["amount"] for o in observation["ores"] if o["name"] == ORES[self.product]}
+        self.other_ore = {(o["x"], o["y"]) for o in observation["ores"] if o["name"] != ORES[self.product]}
         self.chest_is_full = is_full(self.at.get(self.chest), self.product)
         self._work: dict[Need, Work | None] = {}
 
     def ore_under(self, x: int, y: int) -> int:
-        return sum(self.ore.get(t, 0) for t in Need("burner-mining-drill", x, y).tiles())
+        """Nothing when another ore lies there too: a drill mixes them, and the
+        chain gets stuck on what it cannot use."""
+        tiles = Need("burner-mining-drill", x, y).tiles()
+        return 0 if self.other_ore.intersection(tiles) else sum(self.ore.get(t, 0) for t in tiles)
 
     def is_free(self, x: int, y: int) -> bool:
         """Free, or something that can be taken away."""

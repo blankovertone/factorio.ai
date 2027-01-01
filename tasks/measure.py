@@ -14,7 +14,7 @@ from game.benchmark import MIN_FREE_MB, free_mb
 from game.server import Server
 from game.world import World
 from tasks.episode import Repair
-from tasks.faults import NAMES
+from tasks.faults import NAMES, faults_in
 from tasks.players import make
 
 
@@ -30,9 +30,9 @@ class Outcome:
     gained: dict[str, int]
 
 
-def play(env: Repair, player: str, fault: str, seed: int, product: str | None = None) -> Outcome:
+def play(env: Repair, player: str, fault: str, seed: int, product: str | None = None, step: int = 2) -> Outcome:
     choose = make(player, seed)
-    observation, finished, total = env.reset(seed, fault, product=product), False, 0.0
+    observation, finished, total = env.reset(seed, fault, step, product), False, 0.0
     while not finished:
         observation, reward, finished, info = env.step(choose(observation))
         total += reward
@@ -57,7 +57,7 @@ def worlds(n: int) -> Iterator[list[World]]:
             server.stop()
 
 
-def play_all(ready: list[World], jobs: list[tuple[str, str, int, str | None]]) -> list[Outcome]:
+def play_all(ready: list[World], jobs: list[tuple[str, str, int, str | None, int]]) -> list[Outcome]:
     todo: SimpleQueue = SimpleQueue()
     for job in jobs:
         todo.put(job)
@@ -99,17 +99,19 @@ def report(outcomes: list[Outcome], players: list[str]) -> None:
     for o in outcomes:
         groups[o.fault, o.player].append(o)
         groups["all", o.player].append(o)
-    print(f"{'':<16}" + "".join(f" | {p:^35}" for p in players))
-    print(f"{'fault':<16}" + f" | {'success':>9}{'reward':>8}{'actions':>10}{'waste':>8}" * len(players))
-    for fault in [*(n for n in NAMES if (n, players[0]) in groups), "all"]:
-        print(f"{fault:<16}" + "".join(" | " + _cell(groups[fault, p]) for p in players))
+    faults = [n for n in (*NAMES, *faults_in(4)) if (n, players[0]) in groups]
+    wide = max(map(len, [*faults, " " * 16]))
+    print(f"{'':<{wide}}" + "".join(f" | {p:^35}" for p in players))
+    print(f"{'fault':<{wide}}" + f" | {'success':>9}{'reward':>8}{'actions':>10}{'waste':>8}" * len(players))
+    for fault in [*faults, "all"]:
+        print(f"{fault:<{wide}}" + "".join(" | " + _cell(groups[fault, p]) for p in players))
     for o in sorted((o for o in outcomes if o.player == "script" and not o.success), key=lambda o: (o.fault, o.seed)):
         print(f"script failed: {o.fault}, seed {o.seed}, {o.actions} actions, {o.gained}")
 
 
 def measure(seeds: int, servers: int, first: int, players: list[str], faults: list[str],
-            product: str | None = None) -> list[Outcome]:
-    jobs = [(p, f, s, product) for s in range(first, first + seeds) for f in faults for p in players]
+            product: str | None = None, step: int = 2) -> list[Outcome]:
+    jobs = [(p, f, s, product, step) for s in range(first, first + seeds) for f in faults for p in players]
     with worlds(servers) as ready:
         start = time.perf_counter()
         outcomes = play_all(ready, jobs)
