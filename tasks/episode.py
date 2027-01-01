@@ -22,7 +22,7 @@ from tasks.flow import Flow, Look, is_full
 # 6 x (0.002 + 0.0015). That holds below 0.0021.
 ACTION_COST = 0.002
 # Per ore, stone or wood in what the player adds to the factory. Taking that away
-# again gives it back. What stood there at the start costs nothing to turn or put
+# again, or replacing it, gives it back. What stood there at the start costs nothing to turn or put
 # back, and brings nothing in: tearing down never pays.
 MATERIAL_COST = 0.001
 # For each building that took no part in the delivery. More than removing it.
@@ -119,11 +119,15 @@ class Repair:
         return self._observe(failed, action), reward, self.finished, info
 
     def _price(self, a: Action) -> float:
-        """What it costs in material if this action succeeds."""
-        if a.kind == "place":
-            return 0.0 if (a.name, a.x, a.y) in self.at_start else self.prices.get(a.name, 0.0)
-        e = entity_at(self.state, a.x, a.y) if a.kind == "remove" else None
-        return -self.prices[e["name"]] if e and (e["name"], e["x"], e["y"]) not in self.at_start else 0.0
+        """What it costs in material if this action succeeds: what comes, minus
+        what goes. Placing only succeeds on a building when it replaces that one."""
+        comes = self._added(a.name, a.x, a.y) if a.kind == "place" else 0.0
+        e = entity_at(self.state, a.x, a.y) if a.kind in ("place", "remove") else None
+        return comes - (self._added(e["name"], e["x"], e["y"]) if e else 0.0)
+
+    def _added(self, name: str, x: int, y: int) -> float:
+        """The material for this one, when it was not there at the start."""
+        return 0.0 if (name, x, y) in self.at_start else self.prices.get(name, 0.0)
 
     def _do(self, a: Action) -> Result:
         if a.kind == "place":

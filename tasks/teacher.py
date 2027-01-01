@@ -29,6 +29,8 @@ ENOUGH_ORE_FOR = {"steel-plate": 100}  # its test takes twice as long
 # What the product is on its way: how many furnaces it still has to go through.
 # After those it is ready to be delivered, or taken out of the full chest again.
 READY, OUT = 0, -1
+NO_DIRECTION = ("stone-furnace", "wooden-chest")
+BELTS = ("transport-belt", "underground-belt")
 CLOSE = 1e-9  # two costs that differ less are equal
 
 
@@ -54,6 +56,12 @@ class Work(NamedTuple):
 
 def _opposite(direction: int) -> int:
     return (direction + 4) % 8
+
+
+def _straight_first(direction: int) -> list[int]:
+    """The search keeps the first of two ways that cost the same, and a belt that
+    goes straight on looks better (Koen)."""
+    return sorted(DIRECTIONS, key=lambda d: d != direction)
 
 
 def _spot(e: dict) -> Tile:
@@ -116,6 +124,12 @@ class View:
             fill = [] if here.get("fuel") else fill
             cleaning, cost = self.cleaning(here), len(fill) * ACTION_COST
             return Work(fill, cost - cleaning, cost + max(0.0, -cleaning))
+        place = Action("place", need.x, need.y, need.name, need.direction, need.underground)
+        if here and _spot(here) == (need.x, need.y) and self._gives_way(here, need):
+            fill = [] if here.get("fuel") else fill
+            # Cleaning up what stands here is no action of its own any more.
+            cost = len(fill) * ACTION_COST + self.price(need.name, need.x, need.y)
+            return Work([place, *fill], cost, cost + max(0.0, self.cleaning(here)))
         actions, trees, in_the_way = [], 0, []
         for x, y in need.tiles():
             if not self.is_free(x, y):
@@ -130,13 +144,21 @@ class View:
             trees += not e and self.ground[y][x] == "T"
             if e or self.ground[y][x] == "T":
                 actions.append(Action("remove", x, y))
-        place = Action("place", need.x, need.y, need.name, need.direction, need.underground)
         cost = (trees + 1 + len(fill)) * ACTION_COST + self.price(need.name, need.x, need.y)
         return Work([*actions, place, *fill], cost, cost + sum(max(0.0, self.cleaning(e)) for e in in_the_way))
 
+    def _gives_way(self, e: dict, need: Need) -> bool:
+        """Can it be placed right over this one? See World.place."""
+        if e["name"] != need.name:
+            return e["name"] in BELTS and need.name in BELTS
+        # It keeps what it holds, and a furnace does not take a plate back: then
+        # the inserter would wait forever.
+        holds = e["name"] == "burner-inserter" and e["contents"] != e["fuel"]
+        return need.underground is None and need.name not in NO_DIRECTION and not (holds and self.furnaces)
+
     @staticmethod
     def _is(e: dict, need: Need) -> bool:
-        turns = need.name not in ("stone-furnace", "wooden-chest")
+        turns = need.name not in NO_DIRECTION
         return ((e["name"], e["x"], e["y"], e.get("underground")) == (need.name, need.x, need.y, need.underground)
                 and (not turns or e["direction"] == need.direction))
 
@@ -150,10 +172,10 @@ def _after(view: View, need: Need, form: int) -> Iterator[Stop]:
     x, y, d = need.x, need.y, need.direction
     if need.name == "burner-mining-drill":
         dx, dy = DRILL_DROP[d]
-        yield from _dropped(view, x + dx, y + dy, form)
+        yield from _dropped(view, x + dx, y + dy, d, form)
     elif need.name == "burner-inserter":
         dx, dy = STEP[d]
-        yield from _dropped(view, x + dx, y + dy, form)
+        yield from _dropped(view, x + dx, y + dy, d, form)
     elif need.name == "wooden-chest":  # a full one
         for k, (dx, dy) in STEP.items():
             yield Need("burner-inserter", x + dx, y + dy, k), OUT
@@ -168,15 +190,16 @@ def _after(view: View, need: Need, form: int) -> Iterator[Stop]:
             yield Need("underground-belt", x + n * dx, y + n * dy, d, "exit"), form
     else:  # a belt, or the exit of an underground one
         dx, dy = STEP[d]
-        for turn in DIRECTIONS:
+        for turn in _straight_first(d):
             if turn != _opposite(d):
                 yield Need("transport-belt", x + dx, y + dy, turn), form
                 yield Need("burner-inserter", x + STEP[turn][0], y + STEP[turn][1], turn), form
         yield Need("underground-belt", x + dx, y + dy, d, "entrance"), form
 
 
-def _dropped(view: View, x: int, y: int, form: int) -> Iterator[Stop]:
-    """What can catch the product that a drill or inserter drops on this tile."""
+def _dropped(view: View, x: int, y: int, direction: int, form: int) -> Iterator[Stop]:
+    """What can catch the product that a drill or inserter in this direction drops
+    on this tile."""
     if (x, y) == view.chest:
         if form == READY:
             yield Need("wooden-chest", x, y), form
@@ -187,7 +210,7 @@ def _dropped(view: View, x: int, y: int, form: int) -> Iterator[Stop]:
         for i in (0, 1):
             for j in (0, 1):
                 yield Need("stone-furnace", x - i, y - j), form - 1
-    for d in DIRECTIONS:
+    for d in _straight_first(direction):
         yield Need("transport-belt", x, y, d), form
         yield Need("underground-belt", x, y, d, "entrance"), form
 
@@ -231,15 +254,22 @@ class Way(NamedTuple):
         return needs[::-1]
 
 
-def _best_way(view: View, limit: int) -> Way | None:
+def _from_belt(need: Need, before: Way | None) -> bool:
+    return need.name == "burner-inserter" and before is not None and before.stop[0].name in BELTS
+
+
+def _best_way(view: View, limit: int, between_belts: bool = False) -> Way | None:
     """The way to the chest with the lowest cost, that takes at most `limit`
-    actions. The search takes the way first that can still become the cheapest."""
+    actions. The search takes the way first that can still become the cheapest.
+    Only with `between_belts` an inserter may take from a belt and drop on one."""
     least = _at_least(view)
     # The bound counts a belt for every tile, but a new furnace covers two at once.
     furnace = 2 * (ACTION_COST + view.prices["transport-belt"])
     order = count()  # at equal cost: first come, first served
     queue: list[tuple[float, int, float, Way]] = []
-    cheapest: dict[Stop, float] = {}
+    # An inserter that takes from a belt may not go on everywhere, so it must not
+    # hide the same one behind a furnace.
+    cheapest: dict[tuple[Stop, bool], float] = {}
 
     def add(stop: Stop, before: Way | None, extra: float) -> None:
         need, form = stop
@@ -247,12 +277,15 @@ def _best_way(view: View, limit: int) -> Way | None:
         # One tile cannot be two things on the same way.
         if before and not before.taken.isdisjoint(tiles):
             return
+        if not between_belts and before and need.name in BELTS and _from_belt(before.stop[0], before.before):
+            return
         work = view.work(need)
         if work is None:
             return
         cost = work.cost + (before.cost if before else 0.0)
         actions = len(work.actions) + (before.actions if before else 0)
-        if actions > limit or cost > cheapest.get(stop, float("inf")) - CLOSE:
+        key = stop, _from_belt(need, before)
+        if actions > limit or cost > cheapest.get(key, float("inf")) - CLOSE:
             return
         rest = 0.0
         if form != OUT:
@@ -261,7 +294,7 @@ def _best_way(view: View, limit: int) -> Way | None:
                 rest = max(0.0, rest - form * furnace)
         if rest == float("inf"):
             return
-        cheapest[stop] = cost
+        cheapest[key] = cost
         extra += work.extra
         taken = before.taken.union(tiles) if before else frozenset(tiles)
         heapq.heappush(queue, (round(extra + rest, 9), next(order), extra, Way(cost, actions, stop, taken, before)))
@@ -279,7 +312,7 @@ def _best_way(view: View, limit: int) -> Way | None:
         bound, _, extra, way = heapq.heappop(queue)
         if best and unavoidable + bound >= everything + best.cost - CLOSE:
             break
-        if way.cost > cheapest[way.stop] + CLOSE:
+        if way.cost > cheapest[way.stop, _from_belt(way.stop[0], way.before)] + CLOSE:
             continue  # a cheaper way to the same place was found since
         need, form = way.stop
         if need.name == "wooden-chest" and (form == OUT or not view.chest_is_full):
@@ -295,7 +328,10 @@ def plan(observation: dict) -> list[tuple[Need | None, list[Action]]] | None:
     """What must still be done, from drill to chest, and then the cleaning up
     (without a need). None when nothing helps."""
     view = View(observation)
-    way = _best_way(view, observation["actions_left"])
+    limit = observation["actions_left"]
+    # A belt goes on as a belt (Koen, DEC-39). The price alone does not say so: an
+    # inserter that moves coal needs no fuel, and then costs less than a bend.
+    way = _best_way(view, limit) or _best_way(view, limit, between_belts=True)
     if way is None:
         return None
     needs = way.needs()

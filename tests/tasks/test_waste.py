@@ -1,5 +1,7 @@
 """What stands useless at the end, and what it costs."""
 
+import random
+
 import pytest
 from situations import DONE, finish, situation
 
@@ -42,6 +44,38 @@ def test_turning_and_putting_back_costs_no_material(env):
     # The same thing one tile further, or something else in its place, is an addition.
     for name, x, y in (("burner-mining-drill", 4, 11), ("wooden-chest", 4, 10)):
         assert env.step(Action("place", x, y, name))[1] == pytest.approx(-ACTION_COST - env.prices[name])
+
+
+def test_replacing_costs_the_new_one_minus_what_the_old_one_gives_back(env):
+    """What stood there at the start gives nothing back, and is free to put back."""
+    env.start(situation("iron-ore", chains.layout(4)))
+    belt, end = env.prices["transport-belt"], env.prices["underground-belt"]
+    under, back = Action("place", 7, 10, "underground-belt", EAST, "entrance"), Action("place", 7, 10, "transport-belt", EAST)
+    new = Action("place", 7, 12, "transport-belt", EAST)
+    for action, material in (
+            (Action("place", 7, 10, "transport-belt", SOUTH), 0), (under, end), (back, -end),  # there at the start
+            (Action("place", 4, 10, "burner-mining-drill", SOUTH), 0),
+            (new, belt), (Action("place", 7, 12, "transport-belt", SOUTH), 0),
+            (Action("place", 7, 12, "underground-belt", EAST, "exit"), end - belt), (new, belt - end),
+            (new, 0),  # occupied: nothing was used
+            (Action("remove", 7, 12), -belt)):
+        assert env.step(action)[1] == pytest.approx(-ACTION_COST - material), action
+    assert env.spent == pytest.approx(0)
+
+
+def test_replacing_back_and_forth_never_pays(env):
+    """Whatever the order: the material only depends on what stands there now."""
+    rng = random.Random(5)
+    for _ in range(5):
+        env.start(situation("iron-ore", chains.layout(4)))
+        total = 0.0
+        for n in range(1, MAX_ACTIONS):
+            name = rng.choice(["transport-belt", "underground-belt", "burner-inserter"])
+            action = rng.choice([Action("place", rng.randint(6, 9), 10, name, rng.choice([NORTH, EAST, SOUTH])),
+                                 Action("remove", rng.randint(6, 9), 10)])
+            total += env.step(action)[1]
+            added = sum(env.prices[e["name"]] for e in env.state if (e["name"], e["x"], e["y"]) not in env.at_start)
+            assert total == pytest.approx(-n * ACTION_COST - added)
 
 
 def test_belts_beat_an_underground_pair_on_open_ground(env):

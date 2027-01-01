@@ -6,7 +6,7 @@ import pytest
 from situations import DONE, finish, situation
 
 from game import chains
-from game.world import EAST
+from game.world import EAST, WEST
 from tasks import teacher
 from tasks.episode import ACTION_COST, MAX_ACTIONS, Action, entity_at
 from tasks.faults import NAMES, WITH_OBSTACLE, Changes
@@ -126,14 +126,78 @@ def test_an_old_drill_and_furnace_are_cleaned_up(env):
 
 
 def test_a_turned_drill_is_turned_back_where_it_stands(env):
-    """Not moved, and no belts laid to where it drops now."""
+    """In one action, with its coal. Not moved, and no belts laid to where it drops now."""
     for seed in range(1400, 1410):
         observation = env.reset(seed, "drill_turned")
         good = env.situation.chain[0]
         while (action := teacher.script(observation)) != DONE:
             observation, *_ = env.step(action)
-        assert env.actions == 3 and env.spent == 0
+        assert env.actions == 1 and env.spent == 0
         assert entity_at(env.state, good.x, good.y)["direction"] == good.direction
+
+
+def actions_of_the_script(env, observation):
+    actions = []
+    while (action := teacher.script(observation)) != DONE:
+        actions.append(action)
+        observation, *_ = env.step(action)
+        assert observation["failed"] is None, action
+    return actions
+
+
+def test_reversed_belts_are_turned_and_go_on_straight(env):
+    """The way Koen does it: over each of the three, in one action. The direction
+    of the last one makes no difference for the inserter, but it looks wrong."""
+    actions = actions_of_the_script(env, env.reset(2_900_001, "belt_reversed", 2, "copper-ore"))
+    assert actions == [Action("place", x, 4, "transport-belt", EAST) for x in (20, 21, 22)]
+    assert finish(env)[0] == 1 and env.spent == 0
+
+
+def test_an_inserter_with_a_plate_in_its_hand_is_not_turned_to_the_furnace(env):
+    """The furnace would not take it, and the inserter would wait forever."""
+    parts = chains.layout(4, furnace=True)
+    turned = chains.Part("burner-inserter", 10, 10, direction=WEST, coal=5)
+    observation = env.start(situation("iron-plate", parts, Changes(remove=((10, 10),), build=(turned,))))
+    place = Action("place", 10, 10, "burner-inserter", EAST)
+    assert [actions for _, actions in teacher.plan(observation)] == [[place]]
+    entity_at(observation["state"], 10, 10)["contents"]["iron-plate"] = 1
+    assert [actions for _, actions in teacher.plan(observation)] == [[Action("remove", 10, 10), place, Action("fill", 10, 10)]]
+
+
+BELTS = ("transport-belt", "underground-belt")
+
+
+def between_belts(env):
+    """Inserters that take from a belt and drop on a belt."""
+    links, name = env.w.links(), {(e["x"], e["y"]): e["name"] for e in env.w.state()}
+    return [b for a, b in links for c, d in links
+            if b == c and name[b] == "burner-inserter" and name[a] in BELTS and name[d] in BELTS]
+
+
+@pytest.mark.parametrize("step, fault, seed", [
+    (2, "water_wide", 3_011_000), (2, "water_wide", 3_011_011), (2, "cliff_wide", 3_011_013), (2, "cliff_between", 90_000),
+    (5, "assembler_row", 90_003)])
+def test_a_belt_goes_on_as_a_belt_and_not_through_an_inserter(env, step, fault, seed):
+    """Koen, DEC-39. The script did this in each of these: it was cheaper than
+    taking a belt away and laying it again."""
+    actions = actions_of_the_script(env, env.reset(seed, fault, step))
+    assert between_belts(env) == []
+    assert not [a for a in actions if a.kind == "remove" and Action("place", a.x, a.y, "transport-belt") in
+                [Action(b.kind, b.x, b.y, b.name) for b in actions]], "a belt was taken away to lay it again"
+    _, info = finish(env)
+    assert info["success"] and info["waste"] == 0
+
+
+def test_an_inserter_between_belts_is_the_last_resort(env):
+    """Two actions left and a gap of two tiles to the side: a coal inserter and
+    nothing else makes it. With more actions it lays belts."""
+    parts = [*chains.layout(1)[:1], *(chains.Part("transport-belt", x, 0) for x in (2, 3, 4)),
+             *(chains.Part("transport-belt", x, 2) for x in (4, 5, 6)),
+             chains.Part("burner-inserter", 7, 2, coal=5), chains.Part("wooden-chest", 8, 2)]
+    observation = env.start(situation("coal", parts))
+    kinds = {left: [a.name for _, actions in teacher.plan(observation | {"actions_left": left}) for a in actions]
+             for left in (1, 30)}
+    assert kinds == {1: ["burner-inserter"], 30: ["transport-belt", "transport-belt"]}
 
 
 @pytest.mark.parametrize("product, actions", [("iron-ore", 3), ("coal", 2), ("copper-plate", 3)])
