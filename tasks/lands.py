@@ -5,7 +5,7 @@ the game generates them, from which every situation cuts its own field.
 
 The library is not in git. Collecting it again, in another order, gave the same
 map for 308 of the 310; two differed in a tree and in the end of a cliff. Copy
-runs/lands when two computers must play exactly the same episodes."""
+runs/lands-no-cliffs when two computers must play exactly the same episodes."""
 
 from __future__ import annotations
 
@@ -21,7 +21,8 @@ from game.chains import ORE_LETTERS, Tile
 from game.server import Server
 from game.world import LAY_MARGIN, World
 
-LIBRARY = Path(__file__).resolve().parent.parent / "runs" / "lands"
+# "lands" holds the same maps with cliffs, on which F78 to F84 were measured.
+LIBRARY = Path(__file__).resolve().parent.parent / "runs" / "lands-no-cliffs"
 SIZE = 448
 # Which maps belong to which seeds. The borders are those of learn/seeds.py: a
 # network must be tested on maps it never saw a piece of. Map number n is

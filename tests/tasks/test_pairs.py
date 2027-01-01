@@ -18,7 +18,7 @@ PAIRS = faults_in(4)
 
 def test_pairs_are_two_different_faults():
     assert len(set(PAIRS)) == len(PAIRS) and all(len(set(p.split("+"))) == 2 for p in PAIRS)
-    assert not any("no_fault" in p or "water" in p for p in PAIRS)
+    assert not any("no_fault" in p or "water" in p or "cliff" in p for p in PAIRS)
     assert set(faults_in(3)).isdisjoint(PAIRS)
     assert [generate(s, step=4) for s in range(30)] == [generate(s, step=4) for s in range(30)]
 
@@ -51,9 +51,7 @@ def test_one_repair_is_not_enough_and_the_script_does_both(env, fault):
         assert generate(2000, fault, 4) == s
     finally:
         real._together = real_together
-    for name, changes in zip(sorted(names, key=lambda n: n not in real.OBSTACLES), found[-1], strict=True):
-        if "cliff" in fault and "cliff" not in name:
-            continue  # the chain without the cliff cannot be built there
+    for name, changes in zip(sorted(names, key=lambda n: n != "tree_in_way"), found[-1], strict=True):
         cut = s.cut if name == "ore_gone" else replace(s.cut, spent=())
         env.start(replace(s, changes=changes, cut=cut, warm_ticks=0 if changes.cold else s.warm_ticks))
         assert not env.step(Action("done"))[3]["success"], name

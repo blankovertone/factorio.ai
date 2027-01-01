@@ -42,6 +42,14 @@ local function remove_ground_items(area)
 end
 -- What a player can take away: trees and rocks.
 local NATURE = {'tree', 'simple-entity'}
+-- A real map, without cliffs: only explosives take those away, which come much
+-- later. Ore and water lie where they would lie with cliffs.
+local function create_map(seed)
+  local settings = game.surfaces['nauvis'].map_gen_settings
+  settings.seed = seed
+  settings.cliff_settings = {name = 'cliff', richness = 0}
+  return game.create_surface(a.surface, settings)
+end
 local function is_water(x, y) return surface.get_tile(x, y).collides_with('player-layer') end
 -- New ore removes random trees and cliffs around it, unless told not to.
 local function put_ore(name, position, amount)

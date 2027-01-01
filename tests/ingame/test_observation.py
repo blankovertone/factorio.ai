@@ -108,14 +108,18 @@ def test_items_on_the_ground(w):
 # --- terrain ------------------------------------------------------------------------------
 
 def cliff_area(w, lua, number):
-    """64x64 around a cliff of a real map."""
-    m = World.map(w.rcon, number)
-    x, y = map(int, lua(m, """
-        local all = s.find_entities_filtered{type = 'cliff'}
+    """64x64 around a cliff, on a map as the game itself makes it: ours have none."""
+    name = f"cliffs-{number}"
+    x, y = map(int, lua(w, f"""
+        local settings = game.surfaces['nauvis'].map_gen_settings
+        settings.seed = {number * 1000}
+        local s = game.create_surface('{name}', settings)
+        s.request_to_generate_chunks({{0, 0}}, 7) s.force_generate_chunk_requests()
+        local all = s.find_entities_filtered{{type = 'cliff'}}
         local p = all[math.ceil(#all / 2)].position
         s.request_to_generate_chunks(p, 3) s.force_generate_chunk_requests()
         rcon.print(math.floor(p.x) .. ' ' .. math.floor(p.y))""").split())
-    return World(w.rcon, x - 32, y - 32, 64, 64, m.surface)
+    return World(w.rcon, x - 32, y - 32, 64, 64, name)
 
 
 @pytest.mark.parametrize("number", [1, 2, 5])

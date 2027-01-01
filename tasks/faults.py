@@ -370,9 +370,10 @@ DESCRIPTION = {f.__name__: text for f, text in FAULTS.items()}
 WIDE = {"water_between": "water_wide", "cliff_between": "cliff_wide"}
 WITH_OBSTACLE = ("tree_in_way", *WIDE, *WIDE.values())
 NAMES = tuple(BY_NAME)
-# Water that a belt could cross or go around lies next to the ore on almost no
-# real map: narrow in 6 of 240 cases (60 maps, 4 ores), wide in none.
-NOT_REAL = ("water_between", "water_wide")
+# Real maps have no cliffs (DEC-38). Water that a belt could cross or go around
+# lies next to the ore on almost none: narrow in 6 of 240 cases (60 maps, 4
+# ores), wide in none.
+NOT_REAL = (*WIDE, *WIDE.values())
 # Moving the drill to other ore also turns it: that would be one repair. And two
 # obstacles in one belt leave hardly any place on a real map.
 NOT_TOGETHER = {frozenset(p) for p in (("drill_turned", "ore_gone"), *combinations(WITH_OBSTACLE, 2))}

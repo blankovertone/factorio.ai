@@ -1,12 +1,11 @@
 """Learning task 1, step 3: the same faults on real terrain. Step 4: two of them.
 
 A chain gets a random shape, and then a random place on a map where the game put
-the ore. Trees in its way are cut down, as a player would; water and cliffs are
-not. An obstacle is one that was already there, so that chain never worked."""
+the ore. Trees in its way are cut down, as a player would; water is
+not. An obstacle is a tree that was already there, so that chain never worked."""
 
 from __future__ import annotations
 
-import heapq
 import random
 from collections import Counter
 from dataclasses import replace
@@ -17,15 +16,12 @@ from game import chains
 from game.chains import Part, Tile
 from game.world import LAY_MARGIN, Ore
 from tasks import faults
-from tasks.faults import BY_NAME, LONGEST_WAY, MAX_BELT, SIZE, Changes, Obstacle, Situation
+from tasks.faults import BY_NAME, MAX_BELT, SIZE, Changes, Obstacle, Situation
 from tasks.lands import Cut, Land, load, maps_for
-from tasks.parts import STEP, UNDERGROUND_REACH
 
 # Under the drill of a chain that works. An episode mines less than 100.
 LEAST_ORE = 150
 SHAPES = 40  # tried on a map before another map gets its turn
-OBSTACLES = {"tree_in_way": "T", "cliff_between": "C", "cliff_wide": "C"}
-KINDS = {"T": "tree", "C": "cliff"}
 
 # Why a map or a place was passed over, for whoever wants to know (measuring).
 Tally = Counter
@@ -66,9 +62,8 @@ def generate(rng: random.Random, seed: int, fault: str, product: str, tally: Tal
 def _place(rng: random.Random, land: Land, drills: np.ndarray, fault: str, product: str, tally: Tally):
     """A random shape on a random place where it fits, or None."""
     names = fault.split("+")
-    natural = next((n for n in names if n in OBSTACLES), None)
-    obstacle, made = OBSTACLES.get(natural), [n for n in names if n != natural]
-    chain = faults.random_chain(rng, product, (3, MAX_BELT if obstacle == "T" else 14) if obstacle else (0, MAX_BELT))
+    tree, made = "tree_in_way" in names, [n for n in names if n != "tree_in_way"]
+    chain = faults.random_chain(rng, product, (3 if tree else 0, MAX_BELT))
     corner = drills - (chain[0].x, chain[0].y)  # the top-left of the field
     fits = ((corner >= LAY_MARGIN) & (corner + SIZE + LAY_MARGIN <= land.ground.shape[0])).all(axis=1)
     tally["places"] += len(corner)
@@ -78,21 +73,17 @@ def _place(rng: random.Random, land: Land, drills: np.ndarray, fault: str, produ
     others = [t for p in chain if p not in belts for t in p.tiles()]
     free = ~_at(land.blocked, corner, others).any(axis=1)
     on_belt = _at(land.ground, corner, [(p.x, p.y) for p in belts])
-    stopped = (on_belt == "~") | (on_belt == "C")
-    if not obstacle or obstacle == "T":
-        good = free & ~stopped.any(axis=1)
-        tally["place: water or cliff under the chain"] += int((~good).sum())
-        if obstacle:
-            good &= (on_belt[:, 1:-1] == "T").any(axis=1)
-    else:
-        good = free & (on_belt == obstacle).any(axis=1)
+    good = free & ~(on_belt == "~").any(axis=1)
+    tally["place: water under the chain"] += int((~good).sum())
+    if tree:
+        good &= (on_belt[:, 1:-1] == "T").any(axis=1)
     places = np.nonzero(good)[0]
     if not len(places):
         return None
-    for i in rng.sample(range(len(places)), min(len(places), 1 if not obstacle else 25)):
+    for i in rng.sample(range(len(places)), min(len(places), 25 if tree else 1)):
         place = places[i]
         cut = Cut(land.number, int(corner[place][0]), int(corner[place][1]), SIZE)
-        found = [_natural(rng, chain, belts, on_belt[place], obstacle, natural, cut)] if obstacle else []
+        found = [_tree(rng, belts, on_belt[place], cut)] if tree else []
         for name in made:
             if None in found:
                 break
@@ -148,7 +139,7 @@ def _made(rng, chain, fault: str, product: str, cut: Cut, tally: Tally):
         return None
     needed = [t for p in changes.build for t in p.tiles()] + list(changes.keep_free)
     if any(cut.blocked[y, x] for x, y in needed):
-        tally[f"{fault}: water or cliff where the fault or the repair must be"] += 1
+        tally[f"{fault}: water where the fault or the repair must be"] += 1
         return None
     return replace(changes, crowd=()), cut
 
@@ -161,41 +152,11 @@ def _ore_elsewhere(cut: Cut, chain: tuple[Part, ...], ore: str) -> bool:
     return any(taken.isdisjoint((i + dx, j + dy) for dx in (0, 1) for dy in (0, 1)) for i, j in zip(x[inside], y[inside]))
 
 
-def _natural(rng, chain, belts: list[Part], ground: np.ndarray, letter: str, fault: str, cut: Cut):
-    """The fault is what was already in the way: the chain stops before it and
-    goes on behind it. None when that is not in a straight piece of belt."""
-    if letter == "T":
-        hit = [rng.choice([i for i in range(1, len(belts) - 1) if ground[i] == "T"])]
-    else:
-        hit = [i for i, g in enumerate(ground) if g in "~C"]
-        if hit[-1] - hit[0] >= len(hit) or set(ground[hit]) != {letter}:
-            return None  # twice in the way, or two kinds
-        if (len(hit) >= UNDERGROUND_REACH) != fault.endswith("_wide"):
-            return None
-    if hit[0] == 0 or hit[-1] == len(belts) - 1 or len({b.direction for b in belts[hit[0] - 1:hit[-1] + 2]}) > 1:
+def _tree(rng, belts: list[Part], ground: np.ndarray, cut: Cut):
+    """The fault is a tree that was already in the way: the chain stops before it
+    and goes on behind it. None when that is not in a straight piece of belt."""
+    i = rng.choice([i for i in range(1, len(belts) - 1) if ground[i] == "T"])
+    if len({b.direction for b in belts[i - 1:i + 2]}) > 1:
         return None
-    if fault.endswith("_wide") and not _way_around(cut, chain, belts[hit[0] - 1], belts[hit[-1] + 1]):
-        return None
-    gone = tuple((belts[i].x, belts[i].y) for i in hit)
-    return Changes(remove=gone, obstacles=tuple(Obstacle(KINDS[letter], *t) for t in gone), cold=True), cut
-
-
-def _way_around(cut: Cut, chain, start: Part, end: Part) -> bool:
-    """Can a belt go around it in as few actions as on the grass field? A tree on
-    the way takes one more action than a free tile."""
-    taken = {t for p in chain for t in p.tiles()} - {(end.x, end.y)}
-    ground, blocked = cut.ground, cut.blocked
-    queue, best = [(0, start.x, start.y)], {(start.x, start.y): 0}
-    while queue:
-        cost, x, y = heapq.heappop(queue)
-        if (x, y) == (end.x, end.y):
-            return True
-        for dx, dy in STEP.values():
-            t = i, j = x + dx, y + dy
-            if not (0 <= i < SIZE and 0 <= j < SIZE) or t in taken or blocked[j, i]:
-                continue
-            new = cost + (t != (end.x, end.y)) * (1 + (ground[j][i] == "T"))
-            if new <= LONGEST_WAY and new < best.get(t, 99):
-                best[t] = new
-                heapq.heappush(queue, (new, *t))
-    return False
+    tile = belts[i].x, belts[i].y
+    return Changes(remove=(tile,), obstacles=(Obstacle("tree", *tile),), cold=True), cut

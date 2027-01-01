@@ -5,9 +5,7 @@ local kind = game.entity_prototypes[a.resource]
 if not kind or kind.type ~= 'resource' then return fail('unknown resource: ' .. a.resource) end
 local radius = 224
 if not original then
-  local settings = game.surfaces['nauvis'].map_gen_settings
-  settings.seed = a.seed
-  surface = surface or game.create_surface(a.surface, settings)
+  surface = surface or create_map(a.seed)
   generate(surface, {0, 0}, radius / 32)
 end
 local nearest, distance

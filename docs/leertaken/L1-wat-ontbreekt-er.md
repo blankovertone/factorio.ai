@@ -89,11 +89,11 @@ Per trede eerst willekeurig en het script meten, dan het script nadoen, dan RL.
 
 `generate(seed, step=3)` kiest een echte kaart en zet de keten op een plaats waar
 het spel zelf het erts legde. Het veld van 32×32 is een exact stuk van die kaart,
-met ook de andere ertsen, bomen, rotsen, water en kliffen. Bomen onder de keten
+met ook de andere ertsen, bomen, rotsen en water. Kliffen staan uit (DEC-38). Bomen onder de keten
 worden gekapt, zoals een speler doet. Fouten, acties, beloning en wat de AI ziet
 blijven dezelfde.
 
-- **Hindernissen zijn echt:** de boom of klif stond er al. **Water valt weg:** naast
+- **Hindernissen zijn echt:** de boom stond er al. **Kliffen en water vallen weg:** naast
   het erts ligt bijna nooit smal water (6 van 240 gevallen: 60 kaarten, 4 ertsen), breed
   water met een korte omweg vonden we nooit
 - **Weinig weggelaten:** op 9,5% van de drillplaatsen begint geen keten (minder dan 150

@@ -113,9 +113,9 @@ class World:
         """What the game generates on map `number` in a square around its start,
         and nothing stays open: many open maps slow a server down (F66). Has the
         "ground", "ore" and "blocked" of tiles(), "water" by kind, and "ores"
-        (name, x, y, amount) and "things": trees, rocks and cliffs (name, x, y,
-        orientation), with exact positions. The same number gives the map of
-        World.map(); rarely a single tree or the end of a cliff differs."""
+        (name, x, y, amount) and "things": trees and rocks (name, x, y),
+        with exact positions. The same number gives the map of
+        World.map(); rarely a single tree differs."""
         w = copy.copy(self)
         w.surface = f"generated-{number}"
         w.x0 = w.y0 = -size // 2
