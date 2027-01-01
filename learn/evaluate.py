@@ -5,40 +5,77 @@ player and the script.
 
     python -m learn.evaluate --product steel-plate --players random near script <models> --out runs/l1/steel.jsonl
 
-Every player gets the same situations. Episodes are written to --out, one line
-each, with every action and what the script would have done.
+Every player gets the same situations. Episodes are written to --out as they
+finish, one line each, with every action and what the script would have done. The
+same command again only plays what is not in there yet.
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from collections import Counter, defaultdict
-from collections.abc import Iterable
 from itertools import cycle
 from pathlib import Path
 
 from learn import seeds
-from learn.collect import say
+from learn.collect import EVERY_FAULT, say
 from learn.play import MAX_SERVERS, Job, Lanes, Played, is_model, lanes
-from tasks.faults import NAMES, WITH_OBSTACLE
+from tasks.faults import faults_in
 
 FAILURES = 5  # examples to show
 
 
-def faults_of(step: int, without: Iterable[str] = ()) -> list[str]:
-    return [f for f in NAMES if f not in without and (step > 1 or f not in WITH_OBSTACLE)]
+class Record:
+    """The episodes in a file, for these jobs. A model is known by its contents:
+    another one at the same place is another player."""
+
+    def __init__(self, path: Path, jobs: list[Job]):
+        self.path, self.done = path, {}
+        self.models = {p: hashlib.sha256(Path(p).read_bytes()).hexdigest()[:16] if is_model(p) else None
+                       for p in {j.player for j in jobs}}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not path.exists():
+            return
+        whole = path.read_bytes()
+        whole = whole[:whole.rfind(b"\n") + 1]  # an interruption can cut the last line in two
+        wanted = set(jobs)
+        for line in whole.splitlines():
+            r = json.loads(line)
+            job = Job(r["player"], r["seed"], r["step"], r["fault"], product=r["product"], disturb=r.get("disturb", -1))
+            if job not in wanted or r.get("model") != self.models[job.player]:
+                raise SystemExit(f"{path} has episodes of something else, such as {job}; remove it or choose another --out")
+            self.done[job] = Played(job, r["fault"], r["success"], r["reward"], r["actions"], r["useless"], r["trace"])
+        if len(whole) < path.stat().st_size:
+            path.write_bytes(whole)
+
+    def add(self, e: Played) -> None:
+        line = {"player": e.job.player, "fault": e.fault, "product": e.job.product, "seed": e.job.seed,
+                "step": e.job.step, "disturb": e.job.disturb, "model": self.models[e.job.player], "success": e.success,
+                "reward": e.reward, "actions": e.actions, "useless": e.useless, "trace": e.trace}
+        with open(self.path, "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(line) + "\n")
 
 
 def evaluate(playing: Lanes, players: list[str], step: int, which: range, count: int,
              faults: list[str], disturb: int = 0, first: int = 0,
-             product: str | None = None) -> list[Played]:
+             product: str | None = None, out: Path | None = None) -> list[Played]:
     """`count` seeds per fault, and different ones for every fault. After random
     actions "no fault" cannot succeed any more, so there it is played as it is."""
     chosen = seeds.take(which, first, count * len(faults))
     jobs = [Job(p, seed, step, fault, product=product, disturb=0 if fault == "no_fault" else disturb)
             for fault, seed in zip(cycle(faults), chosen) for p in players]
-    return sorted(playing.play(jobs, say), key=lambda e: (e.job.player, e.fault, e.job.seed))
+    record = Record(out, jobs) if out else None
+    episodes = list(record.done.values()) if record else []
+    todo = [j for j in jobs if j not in record.done] if record else jobs
+    if episodes:
+        say(f"{out}: {len(episodes)} of {len(jobs)} episodes were played before")
+    for e in playing.play(todo, say) if todo else ():
+        if record:
+            record.add(e)
+        episodes.append(e)
+    return sorted(episodes, key=lambda e: (e.job.player, e.fault, e.job.seed))
 
 
 def successes(episodes: list[Played]) -> dict[str, float]:
@@ -59,13 +96,15 @@ def table(episodes: list[Played], players: list[str]) -> str:
     for e in episodes:
         for fault in (e.fault, "all"):
             groups[fault, e.job.player].append(e)
-    lines = [f"{'fault':<16}" + "".join(f"{_short(p):>15}" for p in players)]
-    for fault in [n for n in (*NAMES, "all") if (n, players[0]) in groups]:
-        lines.append(f"{fault:<16}" + "".join(
+    shown = [n for n in (*EVERY_FAULT, "all") if (n, players[0]) in groups]
+    wide = max(16, 1 + max(map(len, shown)))
+    lines = [f"{'fault':<{wide}}" + "".join(f"{_short(p):>15}" for p in players)]
+    for fault in shown:
+        lines.append(f"{fault:<{wide}}" + "".join(
             f"{sum(e.success for e in groups[fault, p]):>8}/{len(groups[fault, p]):<6}" for p in players))
     for name, value in (("actions", lambda e: e.actions), ("reward", lambda e: e.reward),
                         ("useless", lambda e: e.useless)):
-        lines.append(f"{name:<16}" + "".join(
+        lines.append(f"{name:<{wide}}" + "".join(
             f"{sum(map(value, groups['all', p])) / len(groups['all', p]):>12.3f}   " for p in players))
     return "\n".join(lines)
 
@@ -87,15 +126,6 @@ def first_difference(e: Played) -> str:
     return f"{e.fault}, seed {e.job.seed}, {e.actions} actions; decision {n + 1}: did {did}, script {wanted}"
 
 
-def write(path: Path, episodes: list[Played]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        for e in episodes:
-            f.write(json.dumps({"player": e.job.player, "fault": e.fault, "product": e.job.product, "seed": e.job.seed, "step": e.job.step,
-                                "success": e.success, "reward": e.reward, "actions": e.actions,
-                                "useless": e.useless, "trace": e.trace}) + "\n")
-
-
 def show(episodes: list[Played], players: list[str]) -> None:
     print(table(episodes, players))
     for p in [p for p in players if is_model(p)]:
@@ -108,21 +138,21 @@ def show(episodes: list[Played], players: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--players", nargs="+", required=True, help="random, near, idle, script or a model file")
-    parser.add_argument("--step", type=int, default=2, help="of learning task L1")
+    parser.add_argument("--step", type=int, choices=(1, 2, 3, 4), default=2, help="of learning task L1")
     parser.add_argument("--seeds", type=int, default=100, help="per fault")
     parser.add_argument("--on", choices=["validation", "test"], default="validation",
                         help="test only for a final result")
     parser.add_argument("--product", choices=seeds.EXAM,
                         help="the exam: a product nobody trained on, on all of its own seeds; use it once")
     parser.add_argument("--first", type=int, default=0, help="skip this many seeds, used by an earlier result")
-    parser.add_argument("--without", nargs="*", choices=NAMES, default=[])
+    parser.add_argument("--without", nargs="*", choices=EVERY_FAULT, metavar="FAULT", default=[])
     parser.add_argument("--disturb", type=int, default=0,
                         help="random actions first, except for no_fault")
     parser.add_argument("--servers", type=int, default=MAX_SERVERS)
-    parser.add_argument("--out", type=Path)
+    parser.add_argument("--out", type=Path, help="episodes; what is in there already is not played again")
     args = parser.parse_args()
-    faults = faults_of(args.step, args.without)
-    which, count = seeds.TEST if args.on == "test" else seeds.VALIDATION, args.seeds
+    faults = [f for f in faults_in(args.step) if f not in args.without]
+    which, count = seeds.test_of(args.step) if args.on == "test" else seeds.VALIDATION, args.seeds
     if args.product:
         if args.first or args.without or args.step != 2:
             parser.error("the exam is always the whole of step 2")
@@ -130,10 +160,8 @@ def main() -> None:
         count = len(which) // len(faults)
     with lanes(args.servers) as playing:
         episodes = evaluate(playing, args.players, args.step, which, count, faults, args.disturb, args.first,
-                            args.product)
+                            args.product, args.out)
     show(episodes, args.players)
-    if args.out:
-        write(args.out, episodes)
 
 
 if __name__ == "__main__":

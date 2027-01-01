@@ -4,7 +4,7 @@
 
 Per fault: success, reward and useless buildings, for random, the script and
 every network; whether that meets the limits of L1; and the success on layouts
-that were not in the training data.
+that were not in the training data. Two faults at once have no limit yet.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from functools import cache
 from glob import glob
 from pathlib import Path
 
+from learn.collect import EVERY_FAULT
 from learn.play import is_model
 from tasks.faults import NAMES, Situation, generate
 
@@ -29,15 +30,15 @@ Case = tuple[int, str, int]  # seed, fault, step
 
 def layout(s: Situation, moved: bool) -> tuple:
     """What makes two situations the same exercise. Left out: amounts, iron or
-    copper, how long it ran before, and scenery that is in nobody's way. With
-    `moved` also where on the field it is."""
+    copper, how long it ran before, scenery that is in nobody's way, and the rest of
+    a real map. With `moved` also where on the field it is."""
     chain = [(p.name, p.x, p.y, p.direction, p.coal > 0) for p in s.chain]
     build = [(p.name, p.x, p.y, p.direction, p.coal > 0) for p in s.changes.build]
     remove = [("", *t) for t in s.changes.remove]
     obstacles = [(o.kind, o.x, o.y, o.direction) for o in (*s.changes.obstacles, *s.changes.crowd)]
     ore = [("", o.x, o.y, o.w, o.h) for o in s.changes.ore or ()]
     dx, dy = (min(p.x for p in s.chain), min(p.y for p in s.chain)) if moved else (0, 0)
-    return (s.fault, s.product.endswith("-plate"), s.product == "coal", s.changes.fill_chest, *(
+    return (s.fault, s.cut is not None, s.product.endswith("-plate"), s.product == "coal", s.changes.fill_chest, *(
         tuple((name, x - dx, y - dy, *more) for name, x, y, *more in part)
         for part in (chain, build, remove, obstacles, ore)))
 
@@ -45,7 +46,7 @@ def layout(s: Situation, moved: bool) -> tuple:
 def cases_in(path: Path) -> set[Case]:
     """The situations in a file of learn.data, read from the start of each line:
     the rest is long and not needed."""
-    start = re.compile(r'\{"seed": (\d+), "fault": "(\w+)", "step": (\d+),')
+    start = re.compile(r'\{"seed": (\d+), "fault": "([\w+]+)", "step": (\d+),')
     with gzip.open(path, "rt", encoding="utf-8") as f:
         found = [start.match(line) for line in f]
     if None in found:
@@ -88,7 +89,7 @@ class Result:
                 self.of[e["player"], fault].append(e)
         self.players = sorted({e["player"] for e in episodes}, key=lambda p: (is_model(p), p))
         self.networks = [p for p in self.players if is_model(p)]
-        self.faults = [f for f in NAMES if any(e["fault"] == f for e in episodes)]
+        self.faults = [f for f in EVERY_FAULT if any(e["fault"] == f for e in episodes)]
         played = {p: sorted(map(_case, self.of[p, "all"])) for p in self.players}
         if len({tuple(c) for c in played.values()}) != 1:
             raise ValueError("not every player played the same situations")
@@ -114,9 +115,16 @@ class Result:
             lines.append(f"{group:<{width}}" + "".join(cells))
         return "\n".join(lines).replace("nan", "  -")
 
+    def halves(self) -> dict[str, list[dict]]:
+        """Per fault all pairs it is in: of one pair there are only a few episodes."""
+        found = {f: [e for e in self.episodes if "+" in e["fault"] and f in e["fault"].split("+")] for f in NAMES}
+        return {f"with {f}": played for f, played in found.items() if played}
+
     def verdict(self) -> list[tuple[str, str, float, float, bool]]:
         """network, what, value, limit, met"""
         rows = []
+        if any("+" in f for f in self.faults):
+            return rows
         for p in self.networks:
             weakest = min((f for f in self.faults if f != "no_fault"), key=lambda f: rate(self.of[p, f]))
             checks = [("of what the script reaches", rate(self.of[p, "all"]) / rate(self.of["script", "all"]), OF_SCRIPT),
@@ -137,6 +145,10 @@ def report(episodes: list[dict], trained_on: set[Case]) -> str:
         raise ValueError("these episodes are from the exam; see learn.exam")
     result = Result(episodes)
     lines = [result.table(), ""]
+    if halves := result.halves():
+        lines += [result.rows(halves), ""]
+        lines += [f"{_name(p)}: {rate(result.of[p, 'all']):.1%}, the script {rate(result.of['script', 'all']):.1%}; no limit"
+                  for p in result.networks]
     for name, what, value, limit, met in result.verdict():
         lines.append(f"{name}: {what} {value:.1%}, limit {limit:.0%}: {'met' if met else 'NOT MET'}")
     if len(result.networks) > 1:

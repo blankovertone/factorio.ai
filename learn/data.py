@@ -10,6 +10,7 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
+import shutil
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
@@ -25,36 +26,63 @@ from learn import actions, encoding
 from learn.actions import same_effect, to_label
 from learn.encoding import encode
 from learn.network import NAMES, to_fields
-from learn.play import Played, is_model
+from learn.play import Job, Played, is_model
 from tasks import flow, parts
 from tasks.episode import Action
 from tasks.teacher import script
 
 RUNS = Path(__file__).resolve().parent.parent / "runs"
 CHUNK = 500  # lines per piece of work
+PIECE = 50  # episodes: an interruption loses no more than these, some 10 seconds
 PROCESSES = 8
 # What was encoded by other code is encoded again.
 ENCODING = hashlib.sha256(json.dumps(NAMES).encode() + b"".join(
     Path(m.__file__).read_bytes() for m in (encoding, actions, flow, parts))).hexdigest()
 
 
+def _lines(e: Played) -> Iterator[str]:
+    if e.job.product:  # steel and bricks are an exam (Koen)
+        raise ValueError(f"{e.job.product} was asked for: that is never trained on")
+    for observation, t in zip(e.observations, e.trace, strict=True):
+        # What a network did: where the script disagrees there is most to learn.
+        did = t["did"] if is_model(e.job.player) and not t["disturbed"] else None
+        yield json.dumps({"seed": e.job.seed, "fault": e.fault, "step": e.job.step, "player": e.job.player,
+                          "did": did, "answer": t["script"], "observation": observation}) + "\n"
+
+
+def _kept(path: Path) -> list[Path]:
+    """What an interrupted write() left: files of PIECE episodes, each complete."""
+    return sorted(path.with_suffix(".parts").glob("*.gz"))
+
+
+def left(path: Path, jobs: list[Job]) -> list[Job]:
+    """The jobs of which write() has no episode yet, after an interruption."""
+    done = {(r["player"], r["seed"], r["step"]) for piece in _kept(path) for r in read(piece)}
+    if strange := done - {(j.player, j.seed, j.step) for j in jobs}:
+        raise ValueError(f"{path.with_suffix('.parts')} is of another run, it has {min(strange)}; remove it to start again")
+    return [j for j in jobs if (j.player, j.seed, j.step) not in done]
+
+
 def write(path: Path, episodes: Iterable[Played]) -> int:
-    """One line per decision. Returns how many."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    unfinished = path.with_suffix(".part")  # a stopped run must not look complete
-    lines = 0
-    with gzip.open(unfinished, "wt", encoding="utf-8", compresslevel=3) as f:
-        for e in episodes:
-            if e.job.product:  # steel and bricks are an exam (Koen)
-                raise ValueError(f"{e.job.product} was asked for: that is never trained on")
-            for observation, t in zip(e.observations, e.trace, strict=True):
-                # What a network did: where the script disagrees there is most to learn.
-                did = t["did"] if is_model(e.job.player) and not t["disturbed"] else None
-                f.write(json.dumps({"seed": e.job.seed, "fault": e.fault, "step": e.job.step, "player": e.job.player,
-                                    "did": did, "answer": t["script"], "observation": observation}) + "\n")
-                lines += 1
-    unfinished.replace(path)
-    return lines
+    """One line per decision. Returns how many. After an interruption it goes on
+    with the episodes that were written already; left() tells which are missing."""
+    parts = path.with_suffix(".parts")  # a stopped run must not look complete
+    parts.mkdir(parents=True, exist_ok=True)
+    episodes, number = iter(episodes), len(_kept(path))
+    while piece := list(islice(episodes, PIECE)):
+        unfinished = parts / "unfinished"
+        with gzip.open(unfinished, "wt", encoding="utf-8", compresslevel=3) as f:
+            f.writelines(line for e in piece for line in _lines(e))
+        unfinished.replace(parts / f"{number:06}.gz")
+        number += 1
+    whole = path.with_suffix(".whole")
+    with open(whole, "wb") as f:  # gzip files behind each other are one gzip file
+        for piece in _kept(path):
+            f.write(piece.read_bytes())
+    whole.replace(path)
+    shutil.rmtree(parts)
+    with gzip.open(path, "rt", encoding="utf-8") as f:
+        return sum(1 for _ in f)
 
 
 def read(path: Path) -> Iterator[dict]:
@@ -143,6 +171,16 @@ def load(paths: list[Path]) -> Samples:
             part = tuple(saved[f"arr_{i}"] for i in range(6))
         parts.append(part)
     return join(parts)
+
+
+def together(groups: list[Samples]) -> Samples:
+    """All of them behind each other."""
+    starts, end = [groups[0].start[:1]], 0
+    for g in groups:
+        starts.append(g.start[1:] + end)
+        end += int(g.start[-1])
+    return Samples(**{k: torch.cat(starts if k == "start" else [getattr(g, k) for g in groups])
+                      for k in vars(groups[0])})
 
 
 def relabel(path: Path, target: Path) -> None:

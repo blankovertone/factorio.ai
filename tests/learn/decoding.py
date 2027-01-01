@@ -82,6 +82,8 @@ def decode(encoded: Encoded) -> dict:
                 state.append(_building(value, x, y, product))
             if value("ore"):
                 ores.append({"name": _input(product, value("ore_steps")), "x": x, "y": y, "amount": _number(value("ore"))})
+            if value("other_ore"):
+                ores.append({"name": ELSE, "x": x, "y": y, "amount": _number(value("other_ore"))})
             loose += [{"name": n, "x": x, "y": y, "count": c} for n, c in _contents(value, "loose", product).items()]
     return {"assignment": {"product": product, "chest": [int(chest_x), int(chest_y)]},
             "ground": ["".join(row) for row in ground], "blocked": ["".join(row) for row in blocked], "ores": ores, "state": state, "ground_items": loose,

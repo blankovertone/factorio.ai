@@ -10,7 +10,7 @@ from learn.actions import to_label
 from learn.encoding import CHANNELS, GLOBALS
 from learn.network import Network, NetworkPlayer, Shape, load, save
 from learn.play import Job, Played
-from learn.train import draw, train
+from learn.train import DIFFERS, chances, draw, train
 from tasks.episode import Action
 from tasks.teacher import script
 
@@ -110,9 +110,24 @@ def test_a_model_for_other_inputs_is_refused(tmp_path, monkeypatch):
 
 
 def test_seeds_never_overlap():
-    ranges = [seeds.TRAIN, seeds.DAGGER, seeds.VALIDATION, seeds.TEST]
+    ranges = [seeds.TRAIN, seeds.DAGGER, seeds.VALIDATION, seeds.TEST, seeds.TEST_REAL, seeds.TEST_PAIRS]
     for i, a in enumerate(ranges):
         assert all(a.stop <= b.start for b in ranges[i + 1:])
     assert seeds.TRAIN.start >= 1_000_000  # below: tasks/
     with pytest.raises(ValueError, match="do not fit"):
-        seeds.take(seeds.TEST, 99_999, 2)
+        seeds.take(seeds.TEST, 49_999, 2)
+
+
+def test_every_group_comes_up_equally_often():
+    differs = torch.tensor([False, False, False, True, False])
+    chance = torch.diff(chances(differs, [4, 1]), prepend=torch.zeros(1))
+    assert chance[:4].sum().item() == pytest.approx(1) and chance[4].item() == pytest.approx(1)
+    assert (chance[3] / chance[0]).item() == pytest.approx(DIFFERS)
+
+
+def test_samples_together_are_the_samples(file):
+    samples = data.load([file])
+    both, n = data.together([samples.first(7), samples]), len(samples)
+    assert len(both) == 7 + n
+    for mine, its in zip(both.batch(torch.tensor([6, 7, 6 + n])), samples.batch(torch.tensor([6, 0, n - 1])), strict=True):
+        assert torch.equal(mine, its)

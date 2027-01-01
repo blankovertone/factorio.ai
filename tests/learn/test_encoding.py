@@ -28,6 +28,20 @@ def test_the_script_answers_the_same_from_the_encoding(situations):
         assert to_action(to_label(answer)) == answer
 
 
+def test_nothing_is_lost_on_real_maps(real_situations):
+    """There the script also looks at other ore, rocks and cliffs."""
+    step, situations = real_situations
+    assert len(situations) > 100
+    for observation, t in situations:
+        back = decode(encode(observation))
+        assert script(back) == Action(**t["script"])
+        assert back["blocked"] == observation["blocked"]
+        assert [r.replace("#", ".") for r in observation["ground"]] == back["ground"]
+        assert [(o["x"], o["y"], o["amount"]) for o in back["ores"]] == sorted(
+            ((o["x"], o["y"], o["amount"]) for o in observation["ores"]), key=lambda o: (o[1], o[0]))
+    assert any(len({o["name"] for o in observation["ores"]}) > 1 for observation, _ in situations)
+
+
 def test_the_encoding_keeps_what_the_script_does_not_use_yet(situations):
     assert any(o["failed_at"] for o, _ in situations)
     # Something that stood there at the start is gone or stands another way.

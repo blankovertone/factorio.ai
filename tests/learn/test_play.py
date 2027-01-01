@@ -10,7 +10,7 @@ import torch
 
 from game.server import ServerError
 from learn import play as playing
-from learn.evaluate import evaluate, faults_of, successes, table
+from learn.evaluate import evaluate, successes, table
 from learn.network import Network, Shape, save
 from learn.play import NOISE, Job, Played, Players, play
 from learn.recipes import RepairWithRecipes
@@ -85,11 +85,6 @@ def test_the_program_ends_after_an_error():
     r = subprocess.run([sys.executable, "-c", code], cwd=Path(playing.__file__).parent.parent, timeout=90,
                        capture_output=True, text=True)
     assert r.returncode and "net-nowhere is not running" in r.stderr
-
-
-def test_step_1_has_no_obstacles():
-    assert "water_between" in faults_of(2) and "water_between" not in faults_of(1)
-    assert "chest_full" not in faults_of(1, ["chest_full"])
 
 
 def test_the_same_job_gives_the_same_episode(w):

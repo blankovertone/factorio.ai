@@ -21,12 +21,11 @@ from pathlib import Path
 
 from learn import data, seeds
 from learn.choose import DISTURB, choose
-from learn.collect import paths, say
-from learn.evaluate import faults_of
+from learn.collect import EVERY_FAULT, is_wanted, paths, say
 from learn.pace import GPU_SHARE
 from learn.play import MAX_SERVERS, Job, Lanes, lanes
 from learn.train import train
-from tasks.faults import NAMES, generate
+from tasks.faults import faults_in
 
 
 @dataclass(frozen=True)
@@ -48,7 +47,8 @@ def corrected(playing: Lanes, model: Path, target: Path, step: int, first: int, 
               without: list[str]) -> None:
     """The network plays; every situation gets the answer of the script."""
     jobs = [Job(str(model), seed, step, test=False, keep=True, disturb=seed % 2 * DISTURB)
-            for seed in seeds.take(seeds.DAGGER, first, episodes) if generate(seed, step=step).fault not in without]
+            for seed in seeds.take(seeds.DAGGER, first, episodes) if is_wanted(seed, step, without)]
+    jobs = data.left(target, jobs)
     differ = decisions = 0
 
     def counted():
@@ -59,7 +59,7 @@ def corrected(playing: Lanes, model: Path, target: Path, step: int, first: int, 
             decisions += len(mine)
             yield e
     data.write(target, counted())
-    say(f"{decisions} decisions of the network in {len(jobs)} episodes; the script disagrees with {differ}")
+    say(f"{decisions} decisions of the network in the {len(jobs)} episodes played now; the script disagrees with {differ}")
 
 
 def learn_from(plan: Plan, seed: int, files: list[Path], out: Path, start: Path | None) -> Path:
@@ -70,8 +70,8 @@ def learn_from(plan: Plan, seed: int, files: list[Path], out: Path, start: Path 
     candidates = train(data.load(files), data.load([paths(plan.name)["validation"]]), out, seed, steps, rate, start,
                        gpu_share=plan.gpu_share)
     with lanes(plan.servers) as playing:
-        return choose(playing, [*([start] if start else []), *candidates], out, plan.step, plan.check,
-                      faults_of(plan.step, plan.without))
+        return choose(playing, [*([start] if start else []), *candidates], out,
+                      {plan.step: [f for f in faults_in(plan.step) if f not in plan.without]}, plan.check)
 
 
 def run(plan: Plan, seed: int) -> Path:
@@ -102,7 +102,7 @@ def main() -> None:
     parser.add_argument("--round-steps", type=int, default=8_000, help="of training per round")
     parser.add_argument("--round-rate", type=float, default=5e-4, help="lower: it goes on from what it knows")
     parser.add_argument("--check", type=int, default=40, help="validation seeds per fault to choose a model with")
-    parser.add_argument("--without", nargs="*", choices=NAMES, default=[])
+    parser.add_argument("--without", nargs="*", choices=EVERY_FAULT, metavar="FAULT", default=[])
     parser.add_argument("--servers", type=int, default=MAX_SERVERS)
     parser.add_argument("--gpu-share", type=float, default=GPU_SHARE, help="of the time; 1 is without a limit")
     args = vars(parser.parse_args())

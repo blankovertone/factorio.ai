@@ -26,14 +26,17 @@ def score(episodes: list[Played]) -> tuple[float, float]:
     return (sum(bool(e.success) for e in episodes) / len(episodes), sum(e.reward for e in episodes) / len(episodes))
 
 
-def choose(playing: Lanes, candidates: list[Path], out: Path, step: int, count: int, faults: list[str]) -> Path:
-    """Copies the best to out/best.pt. `count`: seeds per fault."""
+def choose(playing: Lanes, candidates: list[Path], out: Path, faults: dict[int, list[str]], count: int) -> Path:
+    """Copies the best to out/best.pt. `faults`: per step of L1 to play; `count`:
+    seeds per fault."""
     episodes = defaultdict(list)
-    for e in evaluate(playing, [str(c) for c in candidates], step, seeds.VALIDATION, count, faults, DISTURB, FIRST):
-        episodes[e.job.player].append(e)
+    for step, names in faults.items():
+        for e in evaluate(playing, [str(c) for c in candidates], step, seeds.VALIDATION, count, names, DISTURB, FIRST):
+            episodes[e.job.player].append(e)
     scores = {str(c): score(episodes[str(c)]) for c in candidates}
     for name, (success, reward) in scores.items():
-        say(f"  {name}: success {success:.3f}, reward {reward:.3f}")
+        each = ", ".join(f"step {s} {score([e for e in episodes[name] if e.job.step == s])[0]:.3f}" for s in faults)
+        say(f"  {name}: success {success:.3f} ({each}), reward {reward:.3f}")
     # At equal scores the first one: in DAgger that is the model it started from.
     winner = max(candidates, key=lambda c: scores[str(c)])
     say(f"best: {winner}")

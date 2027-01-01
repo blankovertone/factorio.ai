@@ -17,8 +17,14 @@ def exam_situations(_world, request):
     return request.param, observed(_world, range(500, 540), request.param)
 
 
-def observed(world, seeds, product=None):
+@pytest.fixture(scope="session", params=[3, 4])
+def real_situations(_world, request):
+    """On real maps, with one fault and with two."""
+    return request.param, observed(_world, range(500, 530), step=request.param)
+
+
+def observed(world, seeds, product=None, step=2):
     env, players = RepairWithRecipes(world), Players()
-    jobs = [Job(NOISE, seed, step=2, product=product, test=False, keep=True) for seed in seeds]
+    jobs = [Job(NOISE, seed, step, product=product, test=False, keep=True) for seed in seeds]
     episodes = [play(env, players.get(job), job) for job in jobs]
     return [(o, t) for e in episodes for o, t in zip(e.observations, e.trace, strict=True)]

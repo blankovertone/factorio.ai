@@ -50,8 +50,9 @@ def agreement(net: Network, samples: data.Samples, pace: Pace) -> dict[str, floa
 
 def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int, steps: int, rate: float = 1e-3,
           start_from: Path | None = None, shape: Shape = Shape(), check_every: int = 500,
-          gpu_share: float = GPU_SHARE) -> list[Path]:
-    """Returns the candidates, all from the second half of the training."""
+          gpu_share: float = GPU_SHARE, groups: list[int] | None = None) -> list[Path]:
+    """Returns the candidates, all from the second half of the training. `groups`:
+    how many samples belong together; every group then comes up equally often."""
     torch.manual_seed(seed)
     out.mkdir(parents=True, exist_ok=True)
     samples, validation = samples.to("cuda"), validation.to("cuda")
@@ -62,7 +63,7 @@ def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int,
         f"{len(validation)} to validate, {steps} steps of {BATCH}")
     keep = {steps - i * (steps // 2 // CANDIDATES) for i in range(CANDIDATES)}
     candidates: list[Path] = []
-    chance = torch.cumsum(torch.where(samples.differs, DIFFERS, 1.0).double(), 0)
+    chance = chances(samples.differs, groups or [len(samples)])
     pace = Pace(gpu_share)
     begin, summed = time.monotonic(), torch.zeros((), device="cuda")
     with open(out / "log.jsonl", "w", encoding="utf-8") as log:
@@ -94,6 +95,12 @@ def train(samples: data.Samples, validation: data.Samples, out: Path, seed: int,
             log.flush()
             say(" ".join(f"{k} {v:.4f}" if isinstance(v, float) else f"{k} {v}" for k, v in line.items()))
     return candidates
+
+
+def chances(differs: Tensor, groups: list[int]) -> Tensor:
+    """The running total of how often each situation should come up."""
+    weights = torch.where(differs, DIFFERS, 1.0).double()
+    return torch.cumsum(torch.cat([part / part.sum() for part in weights.split(groups)]), 0)
 
 
 def draw(chance: Tensor, n: int) -> Tensor:

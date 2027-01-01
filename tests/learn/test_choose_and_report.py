@@ -4,9 +4,9 @@ from contextlib import contextmanager
 
 import pytest
 
-from learn import choose, dagger, data, report, seeds
+from learn import choose, dagger, data, evaluate, report, seeds
 from learn.play import Job, Played
-from tasks.faults import NAMES, generate
+from tasks.faults import NAMES, faults_in, generate
 
 
 class Lanes:
@@ -27,8 +27,9 @@ def test_the_best_player_is_chosen_on_disturbed_validation_seeds(tmp_path):
     for m in models:
         m.write_text(m.name)
     lanes = Lanes(dict(zip(map(str, models), (0.5, 0.9, 0.9), strict=True)))
-    best = choose.choose(lanes, models, tmp_path, 1, 10, ["belt_gap", "no_fault"])
+    best = choose.choose(lanes, models, tmp_path, {2: ["belt_gap", "no_fault"], 3: ["belt_gap"]}, 10)
     assert best.read_text() == "b.pt"  # at equal scores the first
+    assert {(job.step, job.fault) for job in lanes.jobs} == {(2, "belt_gap"), (2, "no_fault"), (3, "belt_gap")}
     for job in lanes.jobs:
         assert job.seed in seeds.VALIDATION and job.seed not in seeds.TEST
         assert job.disturb == (0 if job.fault == "no_fault" else choose.DISTURB)
@@ -116,3 +117,19 @@ def test_success_without_what_was_trained_on(tmp_path):
     assert report.cases_in(path) == {(0, "belt_gap", 2)}
     network = episodes("x/seed0/best.pt", {"belt_gap": 20, "ore_gone": 20, "no_fault": 20})
     assert report.Result(SCRIPT + network).without(report.cases_in(path)) == {"seed0": (59, 59)}
+
+
+def test_two_faults_at_once_get_a_result_without_limits(tmp_path):
+    pairs = {"coal_gone+belt_gap": 20, "chest_full+belt_gap": 10}
+    script, network = episodes("script", dict.fromkeys(pairs, 20)), episodes("x/seed0/best.pt", pairs)
+    result = report.Result(script + network)
+    assert result.faults == [f for f in faults_in(4) if f in pairs] and not result.verdict()
+    assert {name: len(e) for name, e in result.halves().items()} == {"with coal_gone": 40, "with belt_gap": 80, "with chest_full": 40}
+    text = report.report(script + network, set())
+    assert "30/40" in text and "seed0: 75.0%, the script 100.0%; no limit" in text and "NOT MET" not in text
+    played = [Played(Job("script", 1, 4, "coal_gone+belt_gap"), "coal_gone+belt_gap", True, useless=0)]
+    assert "coal_gone+belt_gap" in evaluate.table(played, ["script"])
+    path = tmp_path / "train.jsonl.gz"
+    step = {"did": None, "script": None, "disturbed": False}
+    data.write(path, [Played(Job("noise", 0, 4), "coal_gone+belt_gap", trace=[step], observations=[{}])])
+    assert report.cases_in(path) == {(0, "coal_gone+belt_gap", 4)}

@@ -85,12 +85,15 @@ class Lanes:
 
 def test_the_report_keeps_products_and_groups_apart(tmp_path):
     lines = []
+    model = tmp_path / "seed0" / "best.pt"
+    model.parent.mkdir()
+    model.write_bytes(b"weights")
     for product in seeds.EXAM:
-        played = evaluate.evaluate(Lanes(), ["script", "x/seed0/best.pt"], 2, seeds.EXAM[product], 40, list(NAMES),
-                                   product=product)
+        out = tmp_path / f"{product}.jsonl"
+        played = evaluate.evaluate(Lanes(), ["script", str(model)], 2, seeds.EXAM[product], 40, list(NAMES),
+                                   product=product, out=out)
         assert {e.job.product for e in played} == {product}
-        evaluate.write(tmp_path / "e.jsonl", played)
-        lines += (tmp_path / "e.jsonl").read_text(encoding="utf-8").splitlines()
+        lines += out.read_text(encoding="utf-8").splitlines()
     episodes = [json.loads(line) for line in lines]
     text = exam.report(episodes)
     steel, bricks = text.split("=== stone-brick ===")
