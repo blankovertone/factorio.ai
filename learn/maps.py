@@ -13,7 +13,7 @@ three, and may not be clearly worse than runs/<base> at any fault. Two faults at
 once are never trained on: that is a test.
 
 What is finished is skipped, so the same command goes on after an interruption:
-what was played stays, only a training and the choice after it start over.
+what was played stays, and only a training that was not finished starts over.
 The result is runs/<name>/seed<n>/best.pt.
 """
 
@@ -127,13 +127,24 @@ def play_round(plan: Plan, seed: int, n: int, model: Path, out: Path) -> None:
                 corrected(playing, model, target, step, start, episodes, [])
 
 
+def trained(out: Path, steps: int) -> list[Path]:
+    """The candidates of a training that was finished before an interruption."""
+    log = out / "log.jsonl"  # its last line is written after the last candidate
+    lines = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    if not lines or not lines[-1].startswith(f'{{"step": {steps},'):
+        return []
+    return sorted(out.glob("step*.pt"), key=lambda p: int(p.stem.removeprefix("step")))
+
+
 def learn_round(plan: Plan, seed: int, files: dict[str, list[Path]], validation: list[Path], start: Path,
                 out: Path) -> Path:
-    groups, base = [data.load(f) for f in files.values()], plan.start(seed)
-    candidates = train(data.together(groups), data.load(validation), out, seed, plan.steps, plan.rate, start,
-                       gpu_share=plan.gpu_share, groups=[len(g) for g in groups])
-    del groups  # a gigabyte or more, and choosing needs the memory for its lanes
-    torch.cuda.empty_cache()
+    base = plan.start(seed)
+    if not (candidates := trained(out, plan.steps)):
+        groups = [data.load(f) for f in files.values()]
+        candidates = train(data.together(groups), data.load(validation), out, seed, plan.steps, plan.rate, start,
+                           gpu_share=plan.gpu_share, groups=[len(g) for g in groups])
+        del groups  # a gigabyte or more, and choosing needs the memory for its lanes
+        torch.cuda.empty_cache()
     with lanes(plan.servers) as playing:
         # The model it started from takes part: a round can only help. So does the
         # base, or every round could lose a little more.

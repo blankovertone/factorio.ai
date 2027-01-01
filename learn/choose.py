@@ -41,11 +41,12 @@ def won(episodes: list[Played]) -> dict[str, int]:
 
 def choose(playing: Lanes, candidates: list[Path], out: Path, faults: dict[int, list[str]], count: int,
            floor: Path | None = None) -> Path:
-    """Copies the best to out/best.pt. `faults`: per step of L1 to play; `count`:
+    """Copies the best to out/best.pt. After an interruption it plays only what is missing. `faults`: per step of L1 to play; `count`:
     seeds per fault; `floor`: one of the candidates, see above."""
     episodes = defaultdict(list)
     for step, names in faults.items():
-        for e in evaluate(playing, [str(c) for c in candidates], step, seeds.VALIDATION, count, names, DISTURB, FIRST):
+        for e in evaluate(playing, [str(c) for c in candidates], step, seeds.VALIDATION, count, names, DISTURB, FIRST,
+                          out=out / f"choice_step{step}.jsonl"):
             episodes[e.job.player].append(e)
     scores = {str(c): score(episodes[str(c)]) for c in candidates}
     for name, (success, reward) in scores.items():

@@ -34,6 +34,9 @@ def test_the_best_player_is_chosen_on_disturbed_validation_seeds(tmp_path):
     for job in lanes.jobs:
         assert job.seed in seeds.VALIDATION and job.seed not in seeds.TEST
         assert job.disturb == (0 if job.fault == "no_fault" else choose.DISTURB)
+    played = len(lanes.jobs)
+    assert choose.choose(lanes, models, tmp_path, {2: ["belt_gap", "no_fault"], 3: ["belt_gap"]}, 10) == best
+    assert len(lanes.jobs) == played  # after an interruption nothing is played twice
 
 
 @pytest.mark.parametrize("lost, winner", [(3, "better.pt"), (4, "base.pt")])
@@ -54,6 +57,7 @@ def test_a_model_that_got_clearly_worse_at_one_fault_cannot_win(tmp_path, lost, 
 
     faults = {3: ["belt_gap", "ore_gone"]}
     assert choose.choose(Playing(), models, tmp_path, faults, 60, base).read_text() == winner
+    (tmp_path / "choice_step3.jsonl").unlink()
     assert choose.choose(Playing(), models, tmp_path, faults, 60).read_text() == "better.pt"
 
 

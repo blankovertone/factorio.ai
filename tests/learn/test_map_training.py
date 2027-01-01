@@ -139,6 +139,17 @@ def test_a_seed_learns_from_grass_real_maps_and_assemblers(plan, tmp_path, monke
     assert not calls and not playing.jobs
 
 
+def test_only_a_finished_training_is_skipped(tmp_path):
+    assert maps.trained(tmp_path, 1000) == []
+    for n in (1000, 875):
+        (tmp_path / f"step{n}.pt").touch()
+    log = tmp_path / "log.jsonl"
+    log.write_text('{"step": 500, "seconds": 1}\n')
+    assert maps.trained(tmp_path, 1000) == []
+    log.write_text('{"step": 500, "seconds": 1}\n{"step": 1000, "seconds": 2}\n')
+    assert [p.name for p in maps.trained(tmp_path, 1000)] == ["step875.pt", "step1000.pt"]
+
+
 def test_what_is_missing_shows_before_it_starts(plan, monkeypatch):
     maps.check(plan, [1])
     with pytest.raises(SystemExit, match="seed0.*is missing"):
