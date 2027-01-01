@@ -503,3 +503,18 @@ nagedaan op 196.538 situaties, dan tot twee rondes DAgger ·
   brede kliffen viel daarin niet op
 
 De testseeds zijn hiervoor niet gebruikt.
+
+## F84 — Kliffen gaan mis door hun vorm, niet omdat het kliffen zijn
+
+**2027-01-01** · vraag van Koen: maken assemblers in de weg een verschil? · losse metingen,
+geen vaste test
+
+- **In het spel geen verschil:** een underground gaat met 3 en 4 tegels ertussen onder een
+  assembler door, met 5 niet. Zonder iets ertussen is dat precies hetzelfde
+- **Vorm:** op het grasveld zijn alle kliffen zuivere rechthoeken, op echte kaarten 6% (smal)
+  en 2% (breed). 300 situaties per soort
+- **Uiterlijk telt nauwelijks bij brede kliffen:** dezelfde situatie met water of iets onbekends in plaats
+  van klif geeft hetzelfde resultaat. Zelfde antwoord als het script bij brede kliffen op
+  echte kaarten: klif 52%, water 51%, onbekend 49% (433 beslissingen, seed 0); op gras 99,6 tot 99,8%
+- **Een gebouw van iemand anders ziet het netwerk nu niet als hindernis** (12 tot 40% juist,
+  nagebootst met losse tegels). Het kan ook echt afgebroken worden: `remove` lukt op een assembler
