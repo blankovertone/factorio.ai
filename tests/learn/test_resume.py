@@ -86,7 +86,7 @@ def _all_ways(monkeypatch, tmp_path, model):
 
     monkeypatch.setattr(collect, "lanes", lanes)
     monkeypatch.setattr(maps, "lanes", lanes)
-    plan = maps.Plan(name="m", validation=170)
+    plan = maps.Plan(name="m", validation=85)  # of each of two steps
     return playing, {
         "collect": (lambda: collect.collect("c", 2, {"train": 170}, 1, []), "c/train.jsonl.gz"),
         "dagger": (lambda: dagger.corrected(playing[0], model, data.RUNS / "d.jsonl.gz", 3, 0, 170, []), "d.jsonl.gz"),
