@@ -518,3 +518,24 @@ geen vaste test
   echte kaarten: klif 52%, water 51%, onbekend 49% (433 beslissingen, seed 0); op gras 99,6 tot 99,8%
 - **Een gebouw van iemand anders ziet het netwerk nu niet als hindernis** (12 tot 40% juist,
   nagebootst met losse tegels). Het kan ook echt afgebroken worden: `remove` lukt op een assembler
+
+## F85 — Kaarten zonder kliffen: netwerken halen 98 tot 99% zonder extra training
+
+**2027-01-01** · DEC-38 · 60 validatieseeds per fout, 12 fouten, maps die niet voor het
+trainen dienen · `learn.evaluate --step 3 --on validation --first 1000 --seeds 60`
+
+- **De kaarten:** erts en water zijn op alle 310 kaarten gelijk aan die met kliffen; bomen en
+  rotsen 1.386.920 → 1.422.101
+- **Verzamelen** met 8 servers tegelijk: 73 seconden voor 310 kaarten
+
+| Geslaagd | Willekeurig | Script | Seed 0 | Seed 1 | Seed 2 |
+|---|---|---|---|---|---|
+| Alles, van 720 | 40 | 720 | 706 | 712 | 709 |
+| Erts op, van 60 | 0 | 60 | 55 | 57 | **52** |
+| Volle chest, van 60 | 0 | 60 | 58 | 58 | 58 |
+| Geen fout, van 60 | 40 | 60 | **53** | 58 | 60 |
+
+- **Vet haalt de grens van L1 niet** (90% per fout, 95% bij geen fout). Alleen seed 1 haalt ze
+  allemaal; L1 vraagt dat elke seed slaagt
+- De andere negen fouten: 59 of 60 van 60
+- Dit zijn validatieseeds, geen eindresultaat. De testseeds zijn niet gebruikt

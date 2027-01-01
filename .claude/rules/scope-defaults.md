@@ -6,5 +6,5 @@
 - Eerst het script, dan het netwerk
 - Documenten: hoogstens 2 pagina's
 - Meet eerst, bouw daarna
-- Geef de GPU ademruimte: training mag niet aanhoudend op 80% of meer draaien.
-  Mik op gemiddeld 60% (Koen, 2026-12-31)
+- CPU en GPU mogen op volle kracht als dat nodig is (Koen, 2027-01-01). Trainen gaat
+  dan met `--gpu-share 1`. De oude grens van 60% geldt niet meer

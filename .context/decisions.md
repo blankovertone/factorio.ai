@@ -7,6 +7,15 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-38 · 2027-01-01 · Kliffen uit op onze kaarten
+
+**Beslissing (Koen):** nieuwe kaarten krijgen geen kliffen meer. Ze staan vaak in de weg, en
+opruimen kan pas veel later in het spel (cliff explosives).
+
+**Uitwerking:** de kliffouten vallen weg uit L1 trede 3 en 4. Het grasveld houdt zijn
+kliffen, zodat F80 en F81 vergelijkbaar blijven. De 310 oude kaarten blijven in `runs/lands`,
+de nieuwe staan in `runs/lands-no-cliffs`. De kaarten waarop Koen al meekijkt, zijn niet gewijzigd.
+
 ### DEC-37 · 2027-01-01 · Assemblers als hindernis, eenvoudig beginnen
 
 **Beslissing (Koen):** oefenen met assemblers in de weg op het grasveld, eerst één en dan
@@ -15,8 +24,6 @@ product maar aankomt.
 
 **Waarom:** het netwerk struikelt over de grillige vorm van kliffen, niet over de klif zelf
 (F84). Verspringende assemblers geven zulke vormen.
-
-**Nog open (Koen):** kliffen uitzetten op onze kaarten.
 
 ### DEC-36 · 2026-12-31 · Uitgangspunten voor balancers en ore-veld
 
