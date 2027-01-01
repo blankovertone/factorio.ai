@@ -29,8 +29,8 @@ from tasks.teacher import script
 
 # Memory is the limit, not the processor: a lane with its server takes about 1.5 GB of what
 # Windows can give. When that was still 2.5 GB, 12 lanes took all of the pc and a training
-# was stopped. With 5 it is 6 episodes per second.
-MAX_SERVERS = 5
+# was stopped. 8 fit when nothing else runs; next to other work --servers 4 leaves 10 GB.
+MAX_SERVERS = 8
 FIRST_CORE = 8  # of 20; the lower ones are for the lanes themselves, the pc and the server Koen watches
 NOISE = "noise"  # the script, with random actions in between
 CLEAN = 0.4  # part of the noise episodes where the script plays undisturbed
