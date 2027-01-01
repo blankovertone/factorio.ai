@@ -42,7 +42,7 @@ STEPS = {"grass": 2, "real": 3, "assemblers": 5}  # of L1
 FIRST = 120_000
 # Measured on this pc with 5 servers, and with the whole graphics card. To choose a
 # model the minutes after "done" are played as well.
-COLLECTED_PER_SECOND, TESTED_PER_SECOND, SECONDS_PER_STEP = 8, 6, 0.065
+COLLECTED_PER_SECOND, TESTED_PER_SECOND, SECONDS_PER_STEP = 6, 5, 0.065
 
 
 @dataclass(frozen=True)

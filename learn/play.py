@@ -27,9 +27,9 @@ from tasks.episode import Action, Repair
 from tasks.players import PLAYERS, Player, make
 from tasks.teacher import script
 
-# Memory is the limit, not the processor. A lane sets 2 GB aside, most of it for torch and
-# the graphics card, besides its server. With 12 (17 episodes per second) the pc ran out and
-# a training was stopped; with 7 (12 per second) Windows could still give 7 GB.
+# Memory is the limit, not the processor: a lane with its server takes about 1.5 GB of what
+# Windows can give. When that was still 2.5 GB, 12 lanes took all of the pc and a training
+# was stopped. With 5 it is 6 episodes per second.
 MAX_SERVERS = 5
 FIRST_CORE = 8  # of 20; the lower ones are for the lanes themselves, the pc and the server Koen watches
 NOISE = "noise"  # the script, with random actions in between
@@ -95,8 +95,13 @@ class Players:
         if job.player in PLAYERS:
             return make(job.player, job.seed)
         if job.player not in self.models:
-            from learn.network import NetworkPlayer, load  # slow to import, and most jobs need no network
-            self.models[job.player] = NetworkPlayer(load(Path(job.player)))
+            import torch  # slow to import, and most jobs need no network
+
+            from learn.network import NetworkPlayer, load
+            # Not on the graphics card: that takes 1 GB more in every lane. An answer
+            # takes 24 ms instead of 2, little next to the game.
+            torch.set_num_threads(1)
+            self.models[job.player] = NetworkPlayer(load(Path(job.player), "cpu"))
         return self.models[job.player]
 
 
