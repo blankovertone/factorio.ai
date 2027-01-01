@@ -438,3 +438,43 @@ nagedaan op 196.538 situaties, dan tot twee rondes DAgger ·
   en exact dezelfde gewichten. Trainen duurt 1,7 keer zo lang
 
 **Niet getest:** dit zegt nog niets over echte kaarten of andere producten.
+
+## F81 — Examen: het netwerk herstelt ook staal en bricks, zonder erop te trainen
+
+**2027-01-01** · 3200 situaties per product, één keer gespeeld, 3 seeds uit F80 ·
+`python -m learn.evaluate --product steel-plate|stone-brick`, `python -m learn.exam`
+
+| | Willekeurig | Script | Seed 0 | Seed 1 | Seed 2 |
+|---|---|---|---|---|---|
+| Staal: ver van furnaces (2235) | 0 | 2235 | 2228 | 2225 | 2228 |
+| Staal: aan de furnaces (765) | 0 | 765 | 746 | 727 | 729 |
+| Staal: geen fout (200) | 112 | 200 | 200 | 200 | 200 |
+| Bricks: ver van furnaces (2262) | 0 | 2262 | 2253 | 2253 | 2256 |
+| Bricks: aan de furnaces (738) | 0 | 738 | 738 | 738 | 738 |
+| Bricks: geen fout (200) | 111 | 200 | 200 | 200 | 200 |
+
+- **Zwakte bij staal:** de inserter tussen twee furnaces, die in de training nooit voorkwam.
+  Staat die verkeerd om, dan herstelt het netwerk 64, 44 en 45 van 81. Anders zegt het
+  meteen "klaar". Dat zijn 90 van de 117 mislukkingen
+- **De verborgen kolenfout** (de laatste inserter toont geen `no_fuel`): 36 van 36, elke seed
+- **Bricks zeggen weinig:** voor het netwerk ziet een brick eruit als een plate
+
+## F82 — Zonder extra training zakt het netwerk op echte kaarten vooral op kliffen
+
+**2027-01-01** · testkaarten 4001-4060, 3 seeds uit F80 (alleen op gras getraind) ·
+`python -m learn.evaluate --step 3 --on test --seeds 100`, en `--step 4 --on test --seeds 5`
+
+| Geslaagd | Willekeurig | Script | Seed 0 | Seed 1 | Seed 2 |
+|---|---|---|---|---|---|
+| Eén fout (1400) | 52 | 1400 | 1304 | 1295 | 1284 |
+| - smalle klif (100) | 0 | 100 | 77 | 69 | 69 |
+| - brede klif (100) | 0 | 100 | 43 | 44 | 38 |
+| - erts op (100) | 0 | 100 | 95 | 92 | 83 |
+| - geen fout (100) | 52 | 100 | 91 | 93 | 98 |
+| Twee fouten tegelijk (370) | 0 | 370 | 314 | 315 | 300 |
+
+- **De grenzen van L1 zijn hier niet gehaald** (95% van het script, 90% per fout)
+- **Twee fouten tegelijk lukt al voor 81 tot 85%**, terwijl het maar op één fout getraind is
+- De andere tien fouten: 98 tot 100 van 100
+- Testseeds 4.050.000-4.051.399 en 4.060.000-4.060.369 zijn nu gebruikt; een volgend
+  eindresultaat begint erachter (`--first 1400` en `--first 370`)

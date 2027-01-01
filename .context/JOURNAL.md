@@ -2,6 +2,22 @@
 
 Nieuwste bovenaan. Augustus 2026: `archief/2026-08/.context/JOURNAL.md`.
 
+## 2027-01-01 — Nacht: leertaak 1 gehaald op het grasveld
+
+**Gedaan**
+- Netwerk haalt leertaak 1 op het grasveld, 3 seeds (F80)
+- Examen staal en bricks gespeeld (F81), netwerk op echte kaarten gemeten (F82)
+- Echte kaarten, twee fouten tegelijk en gelijke balancers samengevoegd (F75, F78, F79)
+- Rem op de GPU (gemiddeld 55%) en servers op 3 cores: pc rond 50%
+
+**Liep mis en opgelost**
+- 3 van de 310 kaarten laadden niet: olie precies op de rand
+- Een meer naast het oefenveld kon een run stoppen; reset maakt die rand nu ook vrij
+- Een lange test schreef pas op het einde weg; nu per potje, en hervatten kan
+
+**Volgende stap**
+- Bijtrainen op echte kaarten afwerken; kliffen zijn daar de zwakte
+
 ## 2026-12-31 — Nieuwe start
 
 **Gedaan**
