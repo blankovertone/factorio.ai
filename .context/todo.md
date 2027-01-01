@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2027-01-01 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** 4.3d: seed 0 bijtrainen met assemblers in de weg en kaarten zonder kliffen
+**Volgende actie:** 4.3d: Koen kiest: eerst de route opzij en eronder oefenen (advies), of seed 1 en 2 bijtrainen
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
@@ -87,7 +87,7 @@ en hebben we een bovengrens.
 - [x] 4.2e Oefening en script op echte kaarten, L1 trede 3 (F78)
 - [x] 4.2f Twee fouten tegelijk, L1 trede 4: oefening en script (F79)
 - [ ] 4.3c Netwerk op echte kaarten: zonder kliffen (DEC-38) 98 tot 99%, zonder extra training (F85). Nog te zwak: erts op en geen fout
-- [ ] 4.3d Assemblers in de weg, L1 trede 5 (DEC-37): oefening en script klaar. Zonder training lukt verspringend maar half (F86): seed 0 bijtrainen
+- [ ] 4.3d Assemblers in de weg, L1 trede 5 (DEC-37): oefening en script klaar. Seed 0 bijgetraind: echte kaarten 720 van 720, verspringend 41 van 60 (F87)
 - [x] 4.3b Examen op bricks en staal, zonder erop te trainen (DEC-35): F81
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds
 - [ ] 4.5 Begrip toetsen op situaties die het nooit zag: al genoeg ijzer,
@@ -206,6 +206,7 @@ regel: eerst script, dan netwerk.
 
 ## Later / losse ideeën
 
+- `learn.play.lanes`: vindt het een server die al draait, dan stopt het die bij het opruimen, ook als een andere run hem gebruikt (F87)
 - Coal automatisch aanvoeren met een eigen coal-drill en belt, zodat een keten
   nooit stilvalt. Goede kandidaat voor een eerste "waarom"-taak
 - Biters

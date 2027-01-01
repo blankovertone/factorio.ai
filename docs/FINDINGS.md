@@ -557,3 +557,28 @@ fout · `learn.evaluate --step 5 --on validation --seeds 60`
   groep verschilt ook in aantal en in lengte van de omweg
 - **Hoe het misgaat:** het netwerk probeert vaak op de assembler te bouwen. Afbreken probeert het nooit
 - **Script op alle 6 producten:** 480 van 480, hoogstens 14 van de 30 acties
+
+## F87 — Bijtrainen met assemblers helpt, één soort omweg lukt nog niet
+
+**2027-01-01** · alleen seed 0 · 2 rondes, `python -m learn.maps --seeds 0` · gemeten op 60
+andere validatieseeds per fout (`learn.evaluate --step 2, 3 en 5 --on validation --first 2000 --seeds 60`)
+
+| Geslaagd | Willekeurig | Script | Vóór | Na |
+|---|---|---|---|---|
+| Gras, van 960 | 34 | 960 | 960 | 958 |
+| Echte kaarten, van 720 | 34 | 720 | 709 | **720** |
+| Eén assembler of twee naast elkaar, van 120 | 0 | 120 | 117 | 120 |
+| Verspringende groep, van 60 | 0 | 60 | 26 | **41** |
+| Assemblers, niets kapot, van 60 | 36 | 60 | 60 | 60 |
+
+- **Grenzen van L1 voor seed 0:** gehaald op gras en echte kaarten, niet bij assemblers
+  (92% in plaats van 95%, verspringend 68% in plaats van 90%)
+- **Wat overblijft is één route:** eerst opzij en dan met een underground eronder. Daarvan lukken er
+  3 van 21; recht eronder 17 van 18, helemaal eromheen 21 van 21 (naar de route van het script)
+- **Hoe het misgaat:** in 18 van de 19 verloren potjes haalt het een goed stuk weg, legt het terug
+  en herhaalt dat tot de acties bijna op zijn
+- **Weinig voorbeelden:** ongeveer 410 van de 12.000 potjes hadden zo'n route. Ronde 2 gaf bij
+  het kiezen maar 34 → 36 van 60. Of meer voorbeelden helpt, is niet getest
+- **Servers:** het geheugen is de grens. Met 12 werd de training gestopt, 8 gaat (11 tot 16 potjes per seconde)
+- Niet getest: seed 1 en 2, twee fouten tegelijk. De testseeds zijn niet gebruikt. De 30
+  validatiekaarten dienden ook om het model te kiezen, met andere seeds
