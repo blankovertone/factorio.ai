@@ -54,9 +54,10 @@ def test_the_groups():
         assert exam.groups(generate(1, "no_fault", 2, product)) == [exam.UNTOUCHED]
         for fault in ("inserter_turned", "inserter_moved", "no_inserter"):  # each stands beside a furnace
             assert found[fault] == {exam.AT}, fault
+        assert found["chest_full"] == {exam.UNTOUCHED}  # a full chest is no fault (DEC-40)
         # The drill can be the one without coal, and is not a furnace.
         assert found["coal_gone"] == {exam.AWAY, exam.AT} | ({exam.HIDDEN} if furnaces == 2 else set())
-        for fault in set(FAULTS) - {"inserter_turned", "inserter_moved", "no_inserter", "coal_gone"}:
+        for fault in set(FAULTS) - {"inserter_turned", "inserter_moved", "no_inserter", "coal_gone", "chest_full"}:
             assert found[fault] == {exam.AWAY}, fault
 
 
@@ -100,7 +101,8 @@ def test_the_report_keeps_products_and_groups_apart(tmp_path):
     assert "=== steel-plate ===" in steel and exam.HIDDEN in steel and exam.HIDDEN not in bricks
     for part in (steel, bricks):
         row = {line.split(" | ")[0].strip(): line for line in part.splitlines() if " | " in line}
-        assert "40/40" in row[exam.UNTOUCHED] and " 0/" in row[exam.AT]
+        assert "80/80" in row[exam.UNTOUCHED]  # no_fault and chest_full
+        assert " 0/" in row[exam.AT]
         assert "all" not in row and "limit" not in part
     # Never mixed up with the result of L1.
     with pytest.raises(ValueError, match="learn.exam"):

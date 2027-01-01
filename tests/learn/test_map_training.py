@@ -10,7 +10,7 @@ import pytest
 from learn import choose, collect, dagger, data, maps, relabel, seeds
 from learn.evaluate import evaluate
 from learn.play import Job, Played
-from tasks.faults import faults_in, generate
+from tasks.faults import RIGHT_AS_IS, faults_in, generate
 from tasks.lands import maps_for
 
 # What steps 1 and 2 played for F80, in this order.
@@ -36,7 +36,7 @@ def test_steps_1_and_2_play_what_they_always_played(step, old, tmp_path, monkeyp
     assert faults_in(step) == old
     playing = Lanes()
     evaluate(playing, ["script"], step, seeds.test_of(step), 3, faults_in(step), 5)
-    assert playing.jobs == [Job("script", 4_000_000 + i, step, fault, disturb=0 if fault == "no_fault" else 5)
+    assert playing.jobs == [Job("script", 4_000_000 + i, step, fault, disturb=0 if fault in RIGHT_AS_IS else 5)
                             for i, fault in zip(range(3 * len(old)), cycle(old))]
 
     @contextmanager

@@ -37,7 +37,7 @@ import numpy as np
 
 from game import chains
 from learn.actions import same_effect
-from tasks import episode, flow, parts, teacher
+from tasks import episode, flow, line, parts, teacher
 from tasks.episode import MATERIAL_COST, Action
 from tasks.teacher import plan, script
 
@@ -47,7 +47,7 @@ PARTS = ("train", "grass", "real", "assemblers", "validation")  # the names of f
 CHUNK = 250  # situations per piece: an interruption loses a few seconds
 PROCESSES = max(1, min(16, (os.cpu_count() or 1) - 4))  # the rest is for the pc and the server Koen watches
 # What decides the answer. Not all of tasks/: another text for the viewer changes nothing.
-SCRIPT = hashlib.sha256(b"".join(Path(m.__file__).read_bytes() for m in (teacher, episode, flow, parts, chains))).hexdigest()
+SCRIPT = hashlib.sha256(b"".join(Path(m.__file__).read_bytes() for m in (teacher, episode, flow, line, parts, chains))).hexdigest()
 BELT = 1.5  # ore in a belt: tells which MATERIAL_COST the saved prices were made with
 SAMPLE = 60  # situations per file, to estimate the time
 # Measured: how much faster all processes together are than one that has the pc for itself.

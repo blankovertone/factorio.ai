@@ -16,7 +16,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from learn.report import Result
-from tasks.faults import Situation, generate
+from tasks.faults import RIGHT_AS_IS, Situation, generate
 
 AWAY, AT, UNTOUCHED = "away from furnaces", "at the furnaces", "no fault"
 HIDDEN = "  of which hidden"  # part of AT, shown on its own as well
@@ -41,7 +41,7 @@ def is_hidden(s: Situation) -> bool:
 
 
 def groups(s: Situation) -> list[str]:
-    if s.fault == "no_fault":
+    if s.fault in RIGHT_AS_IS:
         return [UNTOUCHED]
     if not near_furnace(s):
         return [AWAY]

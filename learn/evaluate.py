@@ -22,7 +22,7 @@ from pathlib import Path
 from learn import seeds
 from learn.collect import EVERY_FAULT, say
 from learn.play import MAX_SERVERS, Job, Lanes, Played, is_model, lanes
-from tasks.faults import faults_in
+from tasks.faults import RIGHT_AS_IS, faults_in
 
 FAILURES = 5  # examples to show
 
@@ -62,9 +62,9 @@ def evaluate(playing: Lanes, players: list[str], step: int, which: range, count:
              faults: list[str], disturb: int = 0, first: int = 0,
              product: str | None = None, out: Path | None = None) -> list[Played]:
     """`count` seeds per fault, and different ones for every fault. After random
-    actions "no fault" cannot succeed any more, so there it is played as it is."""
+    actions nothing can succeed where doing nothing is right, so there it is played as it is."""
     chosen = seeds.take(which, first, count * len(faults))
-    jobs = [Job(p, seed, step, fault, product=product, disturb=0 if fault == "no_fault" else disturb)
+    jobs = [Job(p, seed, step, fault, product=product, disturb=0 if fault in RIGHT_AS_IS else disturb)
             for fault, seed in zip(cycle(faults), chosen) for p in players]
     record = Record(out, jobs) if out else None
     episodes = list(record.done.values()) if record else []
@@ -147,7 +147,7 @@ def main() -> None:
     parser.add_argument("--first", type=int, default=0, help="skip this many seeds, used by an earlier result")
     parser.add_argument("--without", nargs="*", choices=EVERY_FAULT, metavar="FAULT", default=[])
     parser.add_argument("--disturb", type=int, default=0,
-                        help="random actions first, except for no_fault")
+                        help="random actions first, except where doing nothing is right")
     parser.add_argument("--servers", type=int, default=MAX_SERVERS)
     parser.add_argument("--out", type=Path, help="episodes; what is in there already is not played again")
     args = parser.parse_args()

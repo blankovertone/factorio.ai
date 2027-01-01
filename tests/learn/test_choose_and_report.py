@@ -8,7 +8,7 @@ import pytest
 
 from learn import choose, dagger, data, evaluate, report, seeds
 from learn.play import Job, Played
-from tasks.faults import NAMES, faults_in, generate
+from tasks.faults import RIGHT_AS_IS, NAMES, faults_in, generate
 
 
 class Lanes:
@@ -34,7 +34,7 @@ def test_the_best_player_is_chosen_on_disturbed_validation_seeds(tmp_path):
     assert {(job.step, job.fault) for job in lanes.jobs} == {(2, "belt_gap"), (2, "no_fault"), (3, "belt_gap")}
     for job in lanes.jobs:
         assert job.seed in seeds.VALIDATION and job.seed not in seeds.TEST
-        assert job.disturb == (0 if job.fault == "no_fault" else choose.DISTURB)
+        assert job.disturb == (0 if job.fault in RIGHT_AS_IS else choose.DISTURB)
     played = len(lanes.jobs)
     assert choose.choose(lanes, models, tmp_path, {2: ["belt_gap", "no_fault"], 3: ["belt_gap"]}, 10) == best
     assert len(lanes.jobs) == played  # after an interruption nothing is played twice
