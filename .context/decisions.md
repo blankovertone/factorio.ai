@@ -7,6 +7,17 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-39 · 2027-01-01 · Belt naar belt gaat zonder inserter
+
+**Beslissing (Koen):** een belt sluit aan op een belt met een belt, splitter of underground.
+Een inserter tussen twee belts is enkel voor speciale gevallen.
+
+**Vaststelling:** het script zet er zelf een tussen in 14 van 40 situaties met een brede
+hindernis, en het netwerk doet dat na. Oorzaak: een belt draaien kan niet in één actie, dus is
+weghalen en opnieuw leggen (0,0075) net duurder dan een inserter met steenkool (0,007).
+
+**Nog open (Koen):** `place` een bestaande belt laten draaien of vervangen. Dan kost de bocht 0,0055.
+
 ### DEC-38 · 2027-01-01 · Kliffen uit op onze kaarten
 
 **Beslissing (Koen):** nieuwe kaarten krijgen geen kliffen meer. Ze staan vaak in de weg, en
