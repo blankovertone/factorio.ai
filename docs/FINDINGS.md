@@ -478,3 +478,28 @@ nagedaan op 196.538 situaties, dan tot twee rondes DAgger ·
 - De andere tien fouten: 98 tot 100 van 100
 - Testseeds 4.050.000-4.051.399 en 4.060.000-4.060.369 zijn nu gebruikt; een volgend
   eindresultaat begint erachter (`--first 1400` en `--first 370`)
+
+## F83 — Bijtrainen op echte kaarten: kleine winst, brede kliffen slechter
+
+**2027-01-01** · alleen seed 0, dus een tussenstand · 3 rondes, 2,5 uur ·
+`python -m learn.maps --seeds 0`; daarna 60 andere validatieseeds per fout
+(`learn.evaluate --step 3 --on validation --first 5000 --seeds 60`)
+
+| Geslaagd van 60 | Script | Vóór | Na |
+|---|---|---|---|
+| Erts op | 60 | 55 | 58 |
+| Smalle klif | 60 | 46 | 50 |
+| Brede klif | 60 | 39 | **23** |
+| Geen fout | 60 | 54 | 60 |
+
+- **Bij het kiezen van het model:** echte kaarten van 91,1 naar 93,6%, gras van 99,7 naar 100%.
+  Rondes 2 en 3 gaven niets extra
+- **Waar het misgaat bij brede kliffen:** vaak legt het netwerk de ingang van de underground
+  goed, maar haalt dan iets weg in plaats van de uitgang te leggen
+- **Weinig voorbeelden:** 134 tot 170 brede kliffen per ronde van 4000 potjes. Het leert de
+  training bijna foutloos (loss 0,0005), maar op nieuwe kaarten wordt het niet beter. Dat
+  wijst op te weinig verschillende kliffen; dat is een vermoeden, niet getest
+- **20 validatieseeds per fout is te weinig** om een model te kiezen: de achteruitgang bij
+  brede kliffen viel daarin niet op
+
+De testseeds zijn hiervoor niet gebruikt.

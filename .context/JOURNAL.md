@@ -16,7 +16,7 @@ Nieuwste bovenaan. Augustus 2026: `archief/2026-08/.context/JOURNAL.md`.
 - Een lange test schreef pas op het einde weg; nu per potje, en hervatten kan
 
 **Volgende stap**
-- Bijtrainen op echte kaarten afwerken; kliffen zijn daar de zwakte
+- Bijtrainen gaf weinig (F83): nieuwe poging met meer kliffen, als Koen akkoord is
 
 ## 2026-12-31 — Nieuwe start
 
