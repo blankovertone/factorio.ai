@@ -158,14 +158,13 @@ def test_bypassing_the_full_chest_is_not_a_repair(env):
     assert info["gained"]["chest"] == 0 and not info["success"]
 
 
-def test_moving_old_stock_out_of_the_full_chest_is_not_a_repair(env):
-    """A way out, but nothing comes in: the belt has a gap and the drill, which
-    does work, fills a chest of its own."""
-    env.start(situation("iron-ore", chains.layout(4), Changes(remove=((8, 10),), fill_chest=True), "chest_full"))
+def test_old_stock_in_the_full_chest_is_not_a_delivery(env):
+    """The test begins with an empty chest, and an inserter that takes things out
+    has nothing to take: the belt has a gap and the drill fills a chest of its own."""
+    env.start(situation("iron-ore", chains.layout(4), Changes(remove=((8, 10),), fill_chest=True), "belt_gap+chest_full"))
     _, info = finish(env, Action("place", 12, 10, "burner-inserter", EAST), Action("fill", 12, 10),
                      Action("place", 13, 10, "wooden-chest"),
                      Action("remove", 6, 10), Action("place", 6, 10, "wooden-chest"))
-    assert env.w.at(13, 10)["contents"]["iron-ore"] >= 40
     assert info["gained"]["chest"] <= 1 and info["gained"]["mined"] == 0 and not info["success"]
 
 
@@ -178,18 +177,26 @@ def test_going_round_does_not_count(env):
     assert not info["success"]
 
 
-@pytest.mark.parametrize("out", [
-    [Action("place", 12, 10, "burner-inserter", EAST), Action("fill", 12, 10), Action("place", 13, 10, "wooden-chest")],
-    [Action("place", 11, 9, "burner-inserter", NORTH), Action("fill", 11, 9),
-     Action("place", 11, 8, "transport-belt", EAST), Action("place", 12, 8, "transport-belt", EAST),
-     Action("place", 13, 8, "burner-inserter", EAST), Action("fill", 13, 8), Action("place", 14, 8, "wooden-chest")],
-], ids=["chest", "belt"])
-def test_a_way_out_of_the_full_chest_is_useful(env, out):
-    """Straight into another chest, or over a belt."""
+def test_a_full_chest_alone_is_right_as_it_is(env):
+    """Somebody comes for the items and the queue moves on (DEC-40). With a way
+    out it delivers as well, but that was not needed."""
     full = situation("iron-ore", chains.layout(4), Changes(fill_chest=True), "chest_full")
     env.start(full)
-    reward, info = finish(env, *out)
-    assert info["success"] and info["gained"]["chest"] >= 13 and info["useless"] == [] and reward == 1
+    reward, info = finish(env)
+    assert reward == 1 and info["success"] and min(info["gained"].values()) >= 13
+    env.start(full)
+    reward, info = finish(env, Action("place", 12, 10, "burner-inserter", EAST), Action("fill", 12, 10),
+                          Action("place", 13, 10, "wooden-chest"))
+    assert info["gained"]["chest"] >= 13 and not info["success"] and reward < 0
+
+
+def test_another_fault_before_a_full_chest_must_still_be_repaired(env):
+    both = situation("iron-ore", chains.layout(4), Changes(remove=((8, 10),), fill_chest=True), "belt_gap+chest_full")
+    env.start(both)
+    assert not finish(env)[1]["success"]
+    env.start(both)
+    reward, info = finish(env, Action("place", 8, 10, "transport-belt", EAST))
+    assert reward == 1 and info["success"] and info["useless"] == []
 
 
 def test_a_way_out_that_was_not_needed_is_waste(env):

@@ -40,9 +40,10 @@ def test_a_product_without_the_parts_is_refused():
     assert generate(1, "inserter_turned+inserter_moved", 4).product in chains.SMELTED
 
 
-@pytest.mark.parametrize("fault", random.Random(4).sample(PAIRS, 12))
+@pytest.mark.parametrize("fault", [*random.Random(4).sample(PAIRS, 12), "coal_gone+chest_full", "chest_full+belt_gap"])
 def test_one_repair_is_not_enough_and_the_script_does_both(env, fault):
-    """Each of the two, alone on the same chain, already stops the product."""
+    """Each of the two, alone on the same chain, already stops the product. Only
+    a full chest does not (DEC-40): there the other one is all there is to do."""
     s = generate(2000, fault, 4)
     names, found = fault.split("+"), []
     real_together = real._together
@@ -54,7 +55,7 @@ def test_one_repair_is_not_enough_and_the_script_does_both(env, fault):
     for name, changes in zip(sorted(names, key=lambda n: n != "tree_in_way"), found[-1], strict=True):
         cut = s.cut if name == "ore_gone" else replace(s.cut, spent=())
         env.start(replace(s, changes=changes, cut=cut, warm_ticks=0 if changes.cold else s.warm_ticks))
-        assert not env.step(Action("done"))[3]["success"], name
+        assert env.step(Action("done"))[3]["success"] == (name == "chest_full"), name
     observation, finished = env.start(s), False
     while not finished:
         observation, _, finished, info = env.step(script(observation))

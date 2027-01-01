@@ -10,16 +10,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import NamedTuple
 
+from game.chains import ORES
 from game.world import NORTH, Result, World
-from tasks.faults import MAX_ACTIONS, SIZE, Situation, generate, stage
+from tasks.faults import MAX_ACTIONS, RIGHT_AS_IS, SIZE, Situation, generate, stage
 from tasks.flow import Flow, Look, is_full
 
-# The reward: 1 for a success, minus these. Whatever a player does, a success is
-# worth more than no success: 30 times the dearest useless building (a drill)
-# costs 0.93. See test_any_success_beats_any_failure.
-# Two underground ends must cost more than the six belts they can replace, or
-# they would be the best way over open ground too: 2 x (0.002 + 0.00875) against
-# 6 x (0.002 + 0.0015). That holds below 0.0021.
+# The reward: 1 for a success, minus these and the price of how the line looks
+# (line.py). Whatever a player does, a success is worth more than no success: 30
+# times the dearest useless building (a drill) costs 0.93. See
+# test_any_success_beats_any_failure.
 ACTION_COST = 0.002
 # Per ore, stone or wood in what the player adds to the factory. Taking that away
 # again, or replacing it, gives it back. What stood there at the start costs
@@ -115,7 +114,7 @@ class Repair:
         if action.kind == "done" or self.actions == MAX_ACTIONS:
             self.finished = True
             info |= self._test() | {"actions": self.actions, "changed": self.changed, "material": self.spent}
-            reward += info["success"] - WASTE_COST * info["waste"]
+            reward += info["success"] - WASTE_COST * info["waste"] - info["line"]
         return self._observe(failed, action), reward, self.finished, info
 
     def _price(self, a: Action) -> float:
@@ -175,9 +174,14 @@ class Repair:
           chest  what arrived in the chest of the assignment
           made   what the furnace made (or the drill, when ore is asked)
           mined  the ore from under the drills that are connected to that chest"""
-        product, chest = self.situation.product, self.situation.chest
+        product, chest, fault = self.situation.product, self.situation.chest, self.situation.fault
+        ore, blocked = self._ore(ORES[product]), self.w.tiles()["blocked"]
         trial = TRIALS.get(product, Trial())
-        start = entity_at(self.state, *chest)
+        if is_full(entity_at(self.state, *chest), product):
+            # Somebody comes for the items: a full chest is no fault, and only then
+            # shows whether the rest works (DEC-40).
+            self.w.empty_chest(*chest)
+        start = self.w.at(*chest)
         self.w.run(trial.travel)
         before, made = Look(self.w.state(), self.w.ores()), self.w.produced(product)
         left = self.w.run_and_count(trial.count, *chest, product)
@@ -193,12 +197,16 @@ class Repair:
             arrived = in_chest[2] - max(in_chest[:2])
         gained = {"chest": arrived, "made": made, "mined": flow.mined}
         works = min(arrived, gained["made"]) >= trial.enough and flow.mined >= trial.mined
-        success = works and (self.situation.fault != "no_fault" or not self.changed)
-        useless = [(entity_at(after.state, *t)["name"], *t) for t in flow.useless(is_full(start, product))]
+        success = works and not (fault in RIGHT_AS_IS and self.changed)
+        useless = [(entity_at(after.state, *t)["name"], *t) for t in flow.useless()]
         # Without a success everything was for nothing. Also what is no longer
         # there: tearing down the factory does not make a failure any better.
         waste = len(useless) if success else max(len(self.at_start), len(after.state))
-        return {"success": success, "gained": gained, "useless": useless, "waste": waste}
+        line = flow.line_cost(blocked, ore, self.prices["underground-belt"]) if success else 0.0
+        return {"success": success, "gained": gained, "useless": useless, "waste": waste, "line": line}
+
+    def _ore(self, name: str) -> dict[tuple[int, int], int]:
+        return {(o["x"], o["y"]): o["amount"] for o in self.w.ores() if o["name"] == name}
 
 
 def _count(chest: dict | None, product: str) -> int:

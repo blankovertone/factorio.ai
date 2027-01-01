@@ -9,7 +9,7 @@ from game import chains
 from game.world import EAST, SOUTH
 from tasks import teacher
 from tasks.episode import MAX_ACTIONS, TRIALS, Action, entity_at
-from tasks.faults import NAMES, Changes, generate
+from tasks.faults import NAMES, RIGHT_AS_IS, Changes, generate
 from tasks.measure import play
 from tasks.parts import STEP, room
 
@@ -69,7 +69,7 @@ def test_stack_sizes_are_those_of_the_game(w, lua, product):
 @pytest.mark.parametrize("product", EXAM)
 @pytest.mark.parametrize("fault", NAMES)
 def test_fault_is_real_and_the_script_repairs_it(env, fault, product, seed):
-    assert play(env, "idle", fault, seed, product).success == (fault == "no_fault")
+    assert play(env, "idle", fault, seed, product).success == (fault in RIGHT_AS_IS)
     outcome = play(env, "script", fault, seed, product)
     assert outcome.success and outcome.waste == 0 and outcome.actions < MAX_ACTIONS, outcome
 
@@ -102,9 +102,9 @@ def test_only_what_is_asked_counts(env, asked, chain):
 
 
 @pytest.mark.parametrize("product", EXAM)
-def test_a_full_chest_gets_a_way_out(env, product):
+def test_a_full_chest_is_left_alone(env, product):
     info = repaired(env, env.start(situation(product, CHAINS[product], Changes(fill_chest=True), "chest_full")))
-    assert info["success"] and info["useless"] == [] and info["actions"] == 3
+    assert info["success"] and info["useless"] == [] and info["actions"] == 0
 
 
 @pytest.mark.parametrize("product, extra, useless", [

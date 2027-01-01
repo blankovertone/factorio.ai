@@ -4,7 +4,7 @@ A belt has one way out, so what a working drill puts on it passes every belt up
 to the inserter that takes it off. So it is enough to know how the buildings are
 connected (the game says that) and which machines worked: those burned coal. A
 building took part when it lies on a way from a working drill to the chest of
-the assignment. When that chest was full, the way out of it took part as well.
+the assignment.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from collections import defaultdict
 from typing import NamedTuple
 
 from game.chains import ORES, Tile
+from tasks.line import BELTS, bend, dry, passage
 from tasks.parts import BURNS, ROOM, SMELTS_INTO, room
 
 Stop = tuple[Tile, str]  # a building and what passes through it
@@ -41,9 +42,8 @@ class Flow:
                          for look in (before, after)]
         self.route = self._find_route()
         self.mined = sum(self._mined(t) for t in self.route if self.at[t]["name"] == "burner-mining-drill")
-        self.outflow = self._find_outflow()
         # Items that can come back would be counted again and again.
-        self.goes_round = chest in self.outflow
+        self.goes_round = chest in self._find_outflow()
 
     def _mined(self, drill: Tile) -> int:
         x, y = drill
@@ -97,11 +97,22 @@ class Flow:
                     todo.append(t)
         return found
 
-    def useless(self, full: bool) -> list[Tile]:
-        """What stands here and took no part. `full`: the chest had no room when
-        the player was done, so it needed the way out."""
-        useful = self.route | (self.outflow if full and self.route and not self.goes_round else set())
-        return sorted(t for t in self.at if t not in useful)
+    def useless(self) -> list[Tile]:
+        """What stands here and took no part."""
+        return sorted(t for t in self.at if t not in self.route)
+
+    def line_cost(self, blocked: list[str], ore: dict[Tile, int], end: float) -> float:
+        """The price of how the route looks, see line.py."""
+        total = sum(dry(t, ore) for t in self.route if self.at[t]["name"] == "burner-mining-drill")
+        for a in self.route:
+            for b in self.next[a]:
+                one, two = self.at[a], self.at[b]
+                if b in self.route and one["name"] in BELTS and two["name"] in BELTS:
+                    if one.get("underground") == "entrance":
+                        total += passage(a, b, blocked, end)
+                    else:
+                        total += bend(one["direction"], two["direction"])
+        return total
 
 
 def is_full(chest: dict | None, product: str) -> bool:

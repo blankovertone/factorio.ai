@@ -9,7 +9,7 @@ from situations import finish
 from game.world import GameError, World
 from tasks import lands, real, teacher
 from tasks.episode import MAX_ACTIONS, Action
-from tasks.faults import NOT_REAL, SIZE, faults_in, generate
+from tasks.faults import NOT_REAL, RIGHT_AS_IS, SIZE, faults_in, generate
 from tasks.lands import load
 from tasks.measure import play
 
@@ -97,7 +97,7 @@ def test_only_real_land_is_laid(w):
 @pytest.mark.parametrize("fault", FAULTS)
 def test_fault_is_real_and_the_script_repairs_it(env, fault):
     for seed in (1000, 1001):
-        assert play(env, "idle", fault, seed, step=3).success == (fault == "no_fault")
+        assert play(env, "idle", fault, seed, step=3).success == (fault in RIGHT_AS_IS)
         outcome = play(env, "script", fault, seed, step=3)
         assert outcome.success and outcome.waste == 0 and outcome.actions < MAX_ACTIONS, outcome
 

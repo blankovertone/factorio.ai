@@ -7,7 +7,7 @@ import time
 from game.server import Server
 from game.world import World
 from tasks.episode import TRIALS, Action, Repair, Trial
-from tasks.faults import DESCRIPTION, SIZE
+from tasks.faults import DESCRIPTION, RIGHT_AS_IS, SIZE
 from tasks.teacher import plan
 
 # To the right of the chains of game.watch, so those stay as they are. Cliffs
@@ -54,7 +54,7 @@ def show_one(w: World, frame: World, fault: str, seed: int, pause: float,
         if not finished:
             w.resume()
             time.sleep(pause)
-    good = "rightly left alone" if fault == "no_fault" else "repaired"
+    good = "rightly left alone" if fault in RIGHT_AS_IS else "repaired"
     result = good if info["success"] else "NOT repaired"
     w.label(f"{result}: {info['gained']['chest']} {product} in the last {TRIALS.get(product, Trial()).count // 60} seconds", SIZE + 1, next(line))
     w.label(f"reward {total:.3f}, buildings of no use: {info['waste']}", SIZE + 1, next(line))

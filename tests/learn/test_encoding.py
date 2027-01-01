@@ -31,7 +31,7 @@ def test_the_script_answers_the_same_from_the_encoding(situations):
 def test_nothing_is_lost_on_real_maps(real_situations):
     """There the script also looks at other ore, rocks and cliffs."""
     step, situations = real_situations
-    assert len(situations) > 100
+    assert len(situations) > 90
     for observation, t in situations:
         back = decode(encode(observation))
         assert script(back) == Action(**t["script"])

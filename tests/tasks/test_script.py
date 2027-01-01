@@ -1,6 +1,7 @@
 """The faults are real and the script repairs them, with the best reward."""
 
 import json
+from dataclasses import replace
 
 import pytest
 from situations import DONE, finish, situation
@@ -9,7 +10,7 @@ from game import chains
 from game.world import EAST, WEST
 from tasks import teacher
 from tasks.episode import ACTION_COST, MAX_ACTIONS, Action, entity_at
-from tasks.faults import NAMES, WITH_OBSTACLE, Changes
+from tasks.faults import NAMES, RIGHT_AS_IS, WITH_OBSTACLE, Changes
 from tasks.measure import play
 
 SEEDS = range(1000, 1004)
@@ -28,11 +29,11 @@ def repair(env, observation):
 @pytest.mark.parametrize("fault", NAMES)
 def test_fault_is_real_and_the_script_repairs_it(env, fault, seed):
     idle = play(env, "idle", fault, seed)
-    assert idle.success == (fault == "no_fault")
+    assert idle.success == (fault in RIGHT_AS_IS)
     outcome = play(env, "script", fault, seed)
     assert outcome.success and outcome.waste == 0, outcome
-    assert (outcome.actions == 0) == (fault == "no_fault")
-    assert outcome.reward > idle.reward or fault == "no_fault"
+    assert (outcome.actions == 0) == (fault in RIGHT_AS_IS)
+    assert outcome.reward > idle.reward or fault in RIGHT_AS_IS
 
 
 @pytest.mark.parametrize("fault", [f for f in WITH_OBSTACLE if f != "tree_in_way"])
@@ -149,7 +150,7 @@ def test_reversed_belts_are_turned_and_go_on_straight(env):
     """The way Koen does it: over each of the three, in one action. The direction
     of the last one makes no difference for the inserter, but it looks wrong."""
     actions = actions_of_the_script(env, env.reset(2_900_001, "belt_reversed", 2, "copper-ore"))
-    assert actions == [Action("place", x, 4, "transport-belt", EAST) for x in (20, 21, 22)]
+    assert actions == [Action("place", x, 4, "transport-belt", EAST) for x in (22, 21, 20)]
     assert finish(env)[0] == 1 and env.spent == 0
 
 
@@ -204,14 +205,25 @@ def test_an_inserter_between_belts_is_the_last_resort(env):
     assert kinds == {1: ["burner-inserter"], 30: ["transport-belt", "transport-belt"]}
 
 
-@pytest.mark.parametrize("product, actions", [("iron-ore", 3), ("coal", 2), ("copper-plate", 3)])
-def test_a_full_chest_gets_a_way_out(env, product, actions):
-    """An inserter to a second chest. One that moves coal needs no other fuel."""
+@pytest.mark.parametrize("product", ["iron-ore", "coal", "copper-plate"])
+def test_a_full_chest_is_left_alone(env, product):
+    """It is a buffer: what comes before it waits (Koen, DEC-40)."""
     chain = chains.layout(2, furnace=product.endswith("plate"))
     total, info = repair(env, env.start(situation(product, chain, Changes(fill_chest=True), "chest_full")))
-    assert info["success"] and info["waste"] == 0 and info["actions"] == actions
-    chests = [e for e in env.state if e["name"] == "wooden-chest"]
-    assert len(chests) == 2 and all(e["contents"].get(product) for e in chests)
+    assert info["success"] and info["waste"] == 0 and info["actions"] == 0 and total == 1
+
+
+def test_a_furnace_that_made_steel_out_of_the_full_chest(env):
+    """Seed 90000 of step 4: the turned inserter put plates back into the furnace.
+    The steel did not fit in the full chest and the furnace stood still."""
+    chain = chains.layout(furnace=True)
+    turned = chains.Part("burner-inserter", 8, 10, direction=WEST, coal=9)
+    cold = situation("iron-plate", chain, Changes(
+        remove=((8, 10),), build=(turned,), fill_chest=True), "inserter_turned+chest_full")
+    observation = env.start(replace(cold, warm_ticks=0))
+    assert "steel-plate" in entity_at(observation["state"], 6, 10)["contents"]
+    _, info = repair(env, observation)
+    assert info["success"] and info["waste"] == 0 and info["actions"] <= 3
 
 
 def test_script_uses_nothing_but_the_observation(env, monkeypatch):

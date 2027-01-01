@@ -183,8 +183,8 @@ def ore_gone(rng, chain, ore):
 
 
 def chest_full(rng, chain, ore):
-    """An inserter must take from the chest and put it in another one, so two
-    free tiles in line on at least one side; the other sides may be taken."""
+    """No fault any more (DEC-40), but every seed keeps its situation. Two free
+    tiles in line on at least one side; the other sides may be taken."""
     x, y = chain[-1].x, chain[-1].y
     taken = _tiles(chain) | _ore_tiles(ore)
     sides = [((x + dx, y + dy), (x + 2 * dx, y + 2 * dy)) for dx, dy in STEP.values()]
@@ -426,7 +426,7 @@ FAULTS: dict[Callable, str] = {
     inserter_turned: "an inserter points the wrong way",
     coal_gone: "a machine is out of coal",
     ore_gone: "the ore under the drill is gone",
-    chest_full: "the chest is full",
+    chest_full: "the chest is full, which is fine",
     belt_short: "the belt stops before the inserter",
     no_inserter: "the belt runs into a machine or chest, without inserter",
     inserter_moved: "an inserter stands in the wrong place",
@@ -448,6 +448,9 @@ OF_SOMEBODY_ELSE: dict[Callable, str] = {
 ASSEMBLERS = tuple(f.__name__ for f in OF_SOMEBODY_ELSE)
 BY_NAME = {f.__name__: f for f in (*FAULTS, *OF_SOMEBODY_ELSE)}
 DESCRIPTION = {f.__name__: text for f, text in (FAULTS | OF_SOMEBODY_ELSE).items()}
+# Doing nothing is the right answer. A full chest is a buffer: everything before it
+# waits until somebody comes for the items (DEC-40).
+RIGHT_AS_IS = ("no_fault", "chest_full")
 # Half of the seeds with narrow water or a narrow cliff get a wide one instead.
 WIDE = {"water_between": "water_wide", "cliff_between": "cliff_wide"}
 WITH_OBSTACLE = ("tree_in_way", *WIDE, *WIDE.values())
