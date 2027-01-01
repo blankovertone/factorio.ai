@@ -7,6 +7,14 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-40 · 2027-01-01 · Een volle chest is geen probleem
+
+**Uitleg (Koen):** een chest is een buffer, of een ophaalplaats voor speler en robots. Is hij
+vol, dan ontstaat er een wachtrij op de belt. Dat is normaal.
+
+**Nog open (Koen):** de fout `chest_full` uit L1 halen, of omdraaien tot "niets doen is juist".
+Ze vervangt dan DEC-31.
+
 ### DEC-39 · 2027-01-01 · Belt naar belt gaat zonder inserter
 
 **Beslissing (Koen):** een belt sluit aan op een belt met een belt, splitter of underground.
