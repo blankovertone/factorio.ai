@@ -27,9 +27,10 @@ from tasks.episode import Action, Repair
 from tasks.players import PLAYERS, Player, make
 from tasks.teacher import script
 
-# Episodes per second with 8, 10 and 12: 13, 15 and 17. Every lane takes more than 1 GB,
-# and with 12 only 5 GB of the 48 was still free.
-MAX_SERVERS = 12
+# Memory is the limit, not the processor. A lane sets 2 GB aside, most of it for torch and
+# the graphics card, besides its server. With 12 (17 episodes per second) the pc ran out and
+# a training was stopped; with 7 (12 per second) Windows could still give 7 GB.
+MAX_SERVERS = 5
 FIRST_CORE = 8  # of 20; the lower ones are for the lanes themselves, the pc and the server Koen watches
 NOISE = "noise"  # the script, with random actions in between
 CLEAN = 0.4  # part of the noise episodes where the script plays undisturbed

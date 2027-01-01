@@ -24,6 +24,8 @@ import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
+import torch
+
 from learn import data, seeds
 from learn.choose import choose
 from learn.collect import paths, say
@@ -38,9 +40,9 @@ STEPS = {"grass": 2, "real": 3, "assemblers": 5}  # of L1
 # The DAgger seeds before it were used: 60 000 for the base, and the 54 000 after
 # them were for the training on real maps with cliffs (F83).
 FIRST = 120_000
-# Measured on this pc with 12 servers, and with the whole graphics card. To choose a
+# Measured on this pc with 5 servers, and with the whole graphics card. To choose a
 # model the minutes after "done" are played as well.
-COLLECTED_PER_SECOND, TESTED_PER_SECOND, SECONDS_PER_STEP = 15, 10, 0.065
+COLLECTED_PER_SECOND, TESTED_PER_SECOND, SECONDS_PER_STEP = 8, 6, 0.065
 
 
 @dataclass(frozen=True)
@@ -96,7 +98,7 @@ def check(plan: Plan, chosen: list[int]) -> None:
             load(number)
         except Exception as e:  # whatever is wrong with it, a server would stop on it
             broken.append(f"map {number}: {e}")
-    load.cache_clear()  # a gigabyte this process has no use for
+    load.cache_clear()
     if broken:
         raise SystemExit("maps that do not work:\n" + "\n".join(broken))
 
@@ -130,6 +132,8 @@ def learn_round(plan: Plan, seed: int, files: dict[str, list[Path]], validation:
     groups, base = [data.load(f) for f in files.values()], plan.start(seed)
     candidates = train(data.together(groups), data.load(validation), out, seed, plan.steps, plan.rate, start,
                        gpu_share=plan.gpu_share, groups=[len(g) for g in groups])
+    del groups  # a gigabyte or more, and choosing needs the memory for its lanes
+    torch.cuda.empty_cache()
     with lanes(plan.servers) as playing:
         # The model it started from takes part: a round can only help. So does the
         # base, or every round could lose a little more.

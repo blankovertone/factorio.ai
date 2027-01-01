@@ -116,7 +116,7 @@ def _file(number: int) -> Path:
     return LIBRARY / f"{number}.json.xz"
 
 
-@lru_cache(maxsize=None)
+@lru_cache(maxsize=20)  # 6 MB each, in every playing process; reading one again takes 0.04 s
 def load(number: int) -> Land:
     try:
         return Land(number, json.loads(lzma.decompress(_file(number).read_bytes())))

@@ -8,3 +8,9 @@
     python -m learn.exam       the same on products nobody trained on
     python -m learn.train      only the training, to try something out
 """
+
+import os
+
+# Before numpy is imported: it sets 0.6 GB aside for its threads, in every playing
+# process, and nothing here does the matrix work they are for.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
