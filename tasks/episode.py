@@ -22,8 +22,8 @@ from tasks.flow import Flow, Look, is_full
 # 6 x (0.002 + 0.0015). That holds below 0.0021.
 ACTION_COST = 0.002
 # Per ore, stone or wood in what the player adds to the factory. Taking that away
-# again, or replacing it, gives it back. What stood there at the start costs nothing to turn or put
-# back, and brings nothing in: tearing down never pays.
+# again, or replacing it, gives it back. What stood there at the start costs
+# nothing to turn or put back, and brings nothing in: tearing down never pays.
 MATERIAL_COST = 0.001
 # For each building that took no part in the delivery. More than removing it.
 WASTE_COST = 0.015

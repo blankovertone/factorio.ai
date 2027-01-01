@@ -160,7 +160,11 @@ def test_an_inserter_with_a_plate_in_its_hand_is_not_turned_to_the_furnace(env):
     observation = env.start(situation("iron-plate", parts, Changes(remove=((10, 10),), build=(turned,))))
     place = Action("place", 10, 10, "burner-inserter", EAST)
     assert [actions for _, actions in teacher.plan(observation)] == [[place]]
-    entity_at(observation["state"], 10, 10)["contents"]["iron-plate"] = 1
+    inserter = entity_at(observation["state"], 10, 10)
+    empty = json.loads(json.dumps(observation))
+    entity_at(empty["state"], 10, 10).update(contents={}, fuel=[])  # how an empty list comes from the game
+    assert [actions for _, actions in teacher.plan(empty)] == [[place, Action("fill", 10, 10)]]
+    inserter["contents"]["iron-plate"] = 1
     assert [actions for _, actions in teacher.plan(observation)] == [[Action("remove", 10, 10), place, Action("fill", 10, 10)]]
 
 

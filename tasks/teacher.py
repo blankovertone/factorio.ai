@@ -153,7 +153,7 @@ class View:
             return e["name"] in BELTS and need.name in BELTS
         # It keeps what it holds, and a furnace does not take a plate back: then
         # the inserter would wait forever.
-        holds = e["name"] == "burner-inserter" and e["contents"] != e["fuel"]
+        holds = e["name"] == "burner-inserter" and e["contents"] != (e["fuel"] or {})
         return need.underground is None and need.name not in NO_DIRECTION and not (holds and self.furnaces)
 
     @staticmethod
