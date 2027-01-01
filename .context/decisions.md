@@ -7,6 +7,16 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-42 · 2027-01-01 · De oude lijn blijft werken tot de nieuwe klaar is
+
+**Beslissing (Koen):** bouw eerst de nieuwe lijn, leid dan pas om, en ruim als laatste op.
+Anders verlies je mogelijk erts of ander materiaal dat nog op de belt ligt.
+
+**Netjes opruimen (Koen):** een belt met items erop kan je eerst draaien tot hij leeg is, en
+dan pas weghalen. Koen noemt dit een mogelijkheid, geen vaste regel.
+
+**Aanleiding:** zijn oefeningen 5 en 13 (`runs/koen-plays/`). Het script haalt nu eerst weg.
+
 ### DEC-41 · 2027-01-01 · Onder een hindernis door als het kan, in een rechte lijn
 
 **Beslissing (Koen):** kan je er in één keer onderdoor, dan ga je eronder en blijft de lijn
