@@ -147,3 +147,23 @@ def test_a_tree_on_a_cliff_does_not_hide_it(w, lua, tree_first):
             pass
         fits = w.place("wooden-chest", x, y).ok
         assert fits == (tiles["blocked"][y][x] == "0"), (x, y)
+
+
+def test_a_lake_or_cliff_beside_the_field_does_not_get_in_the_way(w, lua):
+    """A server gets a random world. What lies just outside the field blocked a
+    cliff of 4 tiles wide at its edge, but only on some servers."""
+    right = w.x0 + w.area["w"]
+    try:
+        lua(w, f"""local s, t = game.surfaces.nauvis, {{}}
+            for x = {right}, {right + 9} do for y = {w.y0}, {w.y0 + 31} do t[#t + 1] = {{name = 'water', position = {{x, y}}}} end end
+            s.set_tiles(t)
+            s.create_entity{{name = 'wooden-chest', position = {{{w.x0 - 2.5}, {w.y0 + 5.5}}}, force = 'player'}}""".replace("\n", " "))
+        w.reset()
+        assert w.add_obstacle("cliff", 30, 18, EAST).ok
+        # Somebody else can build there: only nature goes.
+        assert lua(w, f"rcon.print(game.surfaces.nauvis.count_entities_filtered{{name = 'wooden-chest', position = {{{w.x0 - 2.5}, {w.y0 + 5.5}}}}})") == "1"
+    finally:
+        lua(w, f"""local s, t = game.surfaces.nauvis, {{}}
+            for x = {right}, {right + 9} do for y = {w.y0}, {w.y0 + 31} do t[#t + 1] = {{name = 'grass-1', position = {{x, y}}}} end end
+            s.set_tiles(t)
+            for _, e in pairs(s.find_entities_filtered{{name = 'wooden-chest', area = {{{{{w.x0 - 5}, {w.y0}}}, {{{w.x0}, {w.y0 + 32}}}}}}}) do e.destroy() end""".replace("\n", " "))
