@@ -82,6 +82,7 @@ leegmaken met een omweg zijn. Na "klaar", of na 30 acties, loopt de tijd.
    niet gebouwd kan worden, zodat het later ook voor bv. lava werkt (Koen)
 3. Eén fout, op echte kaarten
 4. Twee fouten tegelijk
+5. Gebouwen van iemand anders in de weg, weer op het grasveld (Koen, 2027-01-01)
 
 Per trede eerst willekeurig en het script meten, dan het script nadoen, dan RL.
 
@@ -117,6 +118,18 @@ Meten: `python -m tasks.repair measure --step 3`.
 naam als `coal_gone+belt_gap`. Elke fout zit in een ander onderdeel, zodat één
 herstelling nooit beide oplost. Zo zijn er 74 combinaties. Niet samen: twee
 hindernissen, en een gedraaide drill met erts dat op is (de drill verplaatsen lost beide op).
+
+### Trede 5: gebouwen van iemand anders
+
+Assemblers (3×3) staan in de weg. Ze zijn niet van de AI: `remove` geeft `not yours`.
+De AI ziet enkel dat er niets kan staan. Eronder of eromheen is allebei goed.
+
+| Fout | Wat staat er | Oplossing |
+|---|---|---|
+| `assembler_between` | één, 3 tegels van de belt | underground, of eromheen |
+| `assembler_row` | twee naast elkaar, 6 tegels | eromheen |
+| `assembler_group` | 2 tot 4 verspringend, geen rechthoek | de helft is te breed om recht onderdoor te gaan; eromheen kan altijd |
+| `no_fault` | 1 tot 3 dicht bij de keten | niets doen |
 
 ## Wanneer is het gelukt?
 

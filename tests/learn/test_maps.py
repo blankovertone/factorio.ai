@@ -135,3 +135,9 @@ def test_what_is_missing_shows_before_it_starts(plan, monkeypatch):
     monkeypatch.setattr(maps, "load", broken)
     with pytest.raises(SystemExit, match="map 1011: out of bounds"):
         maps.check(plan, [1])
+
+
+def test_step_5_has_test_seeds_of_its_own():
+    used = {*seeds.TEST, *seeds.TEST_REAL, *seeds.TEST_PAIRS}
+    assert not used & {*seeds.test_of(5)} and len(seeds.test_of(5)) >= 300 * len(faults_in(5))
+    assert set(faults_in(5)) <= set(collect.EVERY_FAULT) and len(set(collect.EVERY_FAULT)) == len(collect.EVERY_FAULT)

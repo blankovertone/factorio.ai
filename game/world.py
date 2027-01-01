@@ -199,9 +199,11 @@ class World:
                             input_priority=input_priority, output_priority=output_priority)
 
     def add_obstacle(self, kind: str, x: int, y: int, direction: int = NORTH) -> Result:
-        """Puts a "tree", "water" or "cliff" in the way on purpose, on the grass
-        field; reset() removes it. A cliff covers more tiles than (x, y) and only
-        fits on the game's own grid of 4x4 tiles; it runs along `direction`."""
+        """Puts a "tree", "water", "cliff" or "assembler" in the way on purpose, on
+        the grass field; reset() removes it. The assembler belongs to somebody
+        else; it covers 3x3 tiles from (x, y) and is not in state(). A cliff
+        covers more tiles than (x, y) and only fits on the game's own grid of 4x4
+        tiles; it runs along `direction`."""
         if self.is_natural:
             raise GameError("a real map has its own obstacles")
         direction = _whole(direction)
@@ -211,7 +213,8 @@ class World:
 
     def remove(self, x: int, y: int) -> Result:
         """Takes away the building, tree or rock on this tile, one at a time.
-        Water and cliffs stay: reason "water" or "cliff"."""
+        Water, cliffs and buildings of somebody else stay: reason "water",
+        "cliff" or "not yours"."""
         return self._action("remove", x=x, y=y)
 
     def insert(self, x: int, y: int, item: str, count: int) -> Result:

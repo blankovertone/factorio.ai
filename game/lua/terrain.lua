@@ -34,13 +34,13 @@ for _, e in pairs(surface.find_entities_filtered{area = {{r.x, r.y}, {r.x + r.w,
     end
   elseif e.type ~= 'character' and e.prototype.collision_mask['object-layer'] then
     local box = e.bounding_box
-    local mark = e.force == force and '#' or 'T'
+    local mark = e.force == force and '#' or is_not_ours(e) and 'B' or 'T'
     for y = math.floor(box.left_top.y), math.ceil(box.right_bottom.y) - 1 do
       for x = math.floor(box.left_top.x), math.ceil(box.right_bottom.x) - 1 do
         local row = ground[y - r.y + 1]
         if row and row[x - r.x + 1] and row[x - r.x + 1] ~= 'C' then
           row[x - r.x + 1] = mark
-          if mark == 'T' and not REMOVABLE[e.type] then blocked[y - r.y + 1][x - r.x + 1] = '1' end
+          if mark ~= '#' and not REMOVABLE[e.type] then blocked[y - r.y + 1][x - r.x + 1] = '1' end
         end
       end
     end

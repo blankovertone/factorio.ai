@@ -138,7 +138,7 @@ def show(episodes: list[Played], players: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--players", nargs="+", required=True, help="random, near, idle, script or a model file")
-    parser.add_argument("--step", type=int, choices=(1, 2, 3, 4), default=2, help="of learning task L1")
+    parser.add_argument("--step", type=int, choices=(1, 2, 3, 4, 5), default=2, help="of learning task L1")
     parser.add_argument("--seeds", type=int, default=100, help="per fault")
     parser.add_argument("--on", choices=["validation", "test"], default="validation",
                         help="test only for a final result")

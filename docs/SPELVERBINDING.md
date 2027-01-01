@@ -66,7 +66,8 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
 - **Na een verbindingsfout** moet je opnieuw verbinden
 - **Hindernissen:** `remove` haalt ook bomen en rotsen weg, water en kliffen
   niet. Op het grasveld zet `add_obstacle` er zelf een neer; een klif past enkel
-  op het raster van 4×4 van het spel (`off the cliff grid`)
+  op het raster van 4×4 van het spel (`off the cliff grid`). Een `assembler` is van iemand anders: hij
+  staat niet in `state()`, is `B` in `terrain()` en `remove` geeft `not yours`
 - **`tiles()`** geeft ook `blocked`: 1 waar nooit iets kan staan, wat het ook is.
   **`links()`** zegt welk gebouw items aan welk doorgeeft, **`raw_material()`** hoeveel
   grondstof iets kost, **`belt_specs()`** snelheid en reikwijdte van een belt, **`recipes()`** wat waarvoor nodig is en wat brandt, en **`run_and_count()`** telt wat inserters ergens uithalen

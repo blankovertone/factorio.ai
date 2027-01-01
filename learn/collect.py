@@ -17,9 +17,9 @@ from pathlib import Path
 
 from learn import data, seeds
 from learn.play import MAX_SERVERS, NOISE, Job, lanes
-from tasks.faults import NAMES, faults_in, generate
+from tasks.faults import ASSEMBLERS, NAMES, faults_in, generate
 
-EVERY_FAULT = (*NAMES, *faults_in(4))
+EVERY_FAULT = (*NAMES, *ASSEMBLERS, *faults_in(4))
 
 
 def say(text: str) -> None:
