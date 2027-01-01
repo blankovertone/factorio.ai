@@ -44,6 +44,11 @@ Inloggen: Factorio 1.1.110 → Multiplayer → Connect to address →
 - **Richting** is waar iets naartoe gaat, ook bij een inserter. Factorio zelf
   draait dat bij inserters om. Een underground belt heeft ook
   `underground="entrance"` of `"exit"`; beide krijgen de rijrichting
+- **Plaatsen over iets van onszelf** (DEC-39): dezelfde naam op dezelfde tegels in een andere
+  richting draait het, zoals R, en de inhoud blijft. Een belt en een underground-uiteinde vervangen
+  elkaar; wat erop lag is weg, zoals bij `remove`, en het andere uiteinde blijft alleen staan. Al de
+  rest blijft `occupied`: een chest of furnace, een underground-uiteinde draaien (dat weigert
+  het spel ook), en hetzelfde nog eens in dezelfde richting
 - **Een splitter** is 2 tegels breed, dwars op de rijrichting. Met
   `input_priority` of `output_priority` (`"left"` of `"right"`, in de rijrichting)
   gaat één kant voor; zonder verdeelt hij gelijk. `state()` toont de voorrang

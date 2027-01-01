@@ -40,7 +40,8 @@ later). De AI moet dus leren wat weg kan en waar ze omheen moet.
 
 Een underground belt raakt over één tegel water en over een klif die van noord
 naar zuid loopt (2 tegels breed). Bij een brede hindernis moet de belt
-eromheen, met gewone belts (DEC-34).
+eromheen, met gewone belts (DEC-34). Belt naar belt gaat zonder inserter: het script zet er
+enkel een tussen als het anders niet lukt binnen de acties (DEC-39).
 
 ## Wat de AI ziet
 
@@ -51,9 +52,10 @@ als een speler.
 
 ## Wat ze kan doen
 
-Plaatsen (met richting), weghalen (ook bomen), vullen, of "klaar" zeggen. Draaien is
-weghalen en opnieuw plaatsen. Een chest met inhoud kan niet weg, want dat zou
-leegmaken met een omweg zijn. Na "klaar", of na 30 acties, loopt de tijd.
+Plaatsen (met richting), weghalen (ook bomen), vullen, of "klaar" zeggen. Een belt, inserter
+of drill opnieuw plaatsen in een andere richting draait hem in één actie, met wat erin zit.
+Ook een belt en een underground vervangen elkaar zo (DEC-39). Een chest met inhoud kan niet
+weg, want dat zou leegmaken met een omweg zijn. Na "klaar", of na 30 acties, loopt de tijd.
 
 ## Beloning
 
@@ -69,7 +71,7 @@ leegmaken met een omweg zijn. Na "klaar", of na 30 acties, loopt de tijd.
   opruimen ervan. Zomaar overal iets neerzetten loont dus nooit
 - **De getallen:** geslaagd +1, elke actie -0,002, materiaal -0,001 per stuk
   grondstof, elk nutteloos gebouw op het einde -0,015. Enkel wat de AI toevoegt
-  kost materiaal, en alleen dat geeft bij weghalen iets terug.
+  kost materiaal, en alleen dat geeft bij weghalen of vervangen iets terug.
   Mislukt? Dan telt de hele fabriek als nutteloos. Slagen is altijd meer waard dan
   mislukken
 - **Geen beloning voor tussenstappen:** daar kan ze anders op gaan mikken
