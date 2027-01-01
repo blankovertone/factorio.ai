@@ -14,7 +14,7 @@ from game.benchmark import MIN_FREE_MB, free_mb
 from game.server import Server
 from game.world import World
 from tasks.episode import Repair
-from tasks.faults import NAMES, faults_in
+from tasks.faults import ASSEMBLERS, NAMES, faults_in
 from tasks.players import make
 
 
@@ -99,7 +99,7 @@ def report(outcomes: list[Outcome], players: list[str]) -> None:
     for o in outcomes:
         groups[o.fault, o.player].append(o)
         groups["all", o.player].append(o)
-    faults = [n for n in (*NAMES, *faults_in(4)) if (n, players[0]) in groups]
+    faults = [n for n in (*NAMES, *ASSEMBLERS, *faults_in(4)) if (n, players[0]) in groups]
     wide = max(map(len, [*faults, " " * 16]))
     print(f"{'':<{wide}}" + "".join(f" | {p:^35}" for p in players))
     print(f"{'fault':<{wide}}" + f" | {'success':>9}{'reward':>8}{'actions':>10}{'waste':>8}" * len(players))

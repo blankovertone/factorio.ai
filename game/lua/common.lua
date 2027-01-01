@@ -42,6 +42,11 @@ local function remove_ground_items(area)
 end
 -- What a player can take away: trees and rocks.
 local NATURE = {'tree', 'simple-entity'}
+-- A building that is not ours: in the way, and it stays.
+-- Rocks are buildings too for the game, but there is no item for them.
+local function is_not_ours(e)
+  return e.prototype.is_building and e.prototype.items_to_place_this and e.force ~= force
+end
 local function is_water(x, y) return surface.get_tile(x, y).collides_with('player-layer') end
 -- New ore removes random trees and cliffs around it, unless told not to.
 local function put_ore(name, position, amount)

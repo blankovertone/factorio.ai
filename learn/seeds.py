@@ -14,6 +14,9 @@ TEST = range(4_000_000, 4_050_000)
 # Steps 3 and 4 of L1, real maps with one fault and with two. Fixed on 2027-01-01,
 # before any of them was played.
 TEST_REAL, TEST_PAIRS = range(4_050_000, 4_060_000), range(4_060_000, 4_070_000)
+# Step 5, assemblers of somebody else on the grass field. Fixed on 2027-01-01,
+# before any of them was played.
+TEST_ASSEMBLERS = range(4_070_000, 4_080_000)
 
 # Products no network was trained on. Fixed on 2026-12-31, before any network saw
 # one: 200 seeds for each of the 16 cases of step 2. Played once, by networks that
@@ -22,7 +25,7 @@ EXAM = {"steel-plate": range(5_000_000, 5_003_200), "stone-brick": range(5_100_0
 
 
 def test_of(step: int) -> range:
-    return {3: TEST_REAL, 4: TEST_PAIRS}.get(step, TEST)
+    return {3: TEST_REAL, 4: TEST_PAIRS, 5: TEST_ASSEMBLERS}.get(step, TEST)
 
 
 def take(which: range, first: int, count: int) -> range:

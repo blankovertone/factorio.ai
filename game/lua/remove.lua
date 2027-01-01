@@ -13,4 +13,7 @@ if e then
   return {ok = true}
 end
 if #on_tile(a.x, a.y, 'cliff') > 0 then return fail('cliff') end
+for _, found in pairs(on_tile(a.x, a.y)) do
+  if is_not_ours(found) then return fail('not yours') end
+end
 return fail(is_water(a.x, a.y) and 'water' or 'empty')

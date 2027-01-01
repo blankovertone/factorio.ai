@@ -29,7 +29,11 @@ SIZE = 32  # tiles, both ways
 MARGIN = 3  # free tiles at the edge, so there is always a way around
 MAX_BELT = 8
 # A wide obstacle needs a longer belt, with a piece left on both sides.
-BELTS = {"water_wide": (7, 13), "cliff_wide": (7, 14)}
+BELTS = {"water_wide": (7, 13), "cliff_wide": (7, 14),
+         "assembler_between": (5, 11), "assembler_row": (8, 14), "assembler_group": (5, 14)}
+ASSEMBLER = 3  # tiles, both ways
+# Tried this often; on a short belt it does not fit, and then the dice roll again.
+WIDE_GROUP = 0.7
 # After the fault appears: long enough for everything behind it to run empty
 # and everything before it to fill up.
 SHOW_TICKS = 3600
@@ -43,6 +47,8 @@ class Obstacle:
     direction: int = NORTH
 
     def tiles(self) -> set[Tile]:
+        if self.kind == "assembler":  # (x, y) is its top-left tile
+            return {(self.x + i, self.y + j) for i in range(ASSEMBLER) for j in range(ASSEMBLER)}
         if self.kind != "cliff":
             return {(self.x, self.y)}
         # Measured, see test_nature.py. A cliff only fits where both x and y are
@@ -341,6 +347,74 @@ def cliff_wide(rng, chain, ore):
     return rng.choice(options) if options else None
 
 
+def _assembler_on(rng, belt: Part) -> Obstacle:
+    """One that begins on this belt, seen in the direction of travel."""
+    dx, dy = STEP[belt.direction]
+    aside = rng.randrange(ASSEMBLER)
+    # Against the direction of travel its top-left tile is the last one.
+    x = belt.x - (ASSEMBLER - 1 if dx < 0 else 0 if dx else aside)
+    y = belt.y - (ASSEMBLER - 1 if dy < 0 else 0 if dy else aside)
+    return Obstacle("assembler", x, y)
+
+
+def _next_to(rng, group: list[Obstacle]) -> Obstacle | None:
+    """Against one of the group, shifted along that side, so the edge has steps."""
+    other, side, shift = rng.choice(group), rng.choice((-ASSEMBLER, ASSEMBLER)), rng.choice((-2, -1, 1, 2))
+    dx, dy = (side, shift) if rng.random() < 0.5 else (shift, side)
+    new = replace(other, x=other.x + dx, y=other.y + dy)
+    return None if any(new.tiles() & o.tiles() for o in group) else new
+
+
+def assembler_between(rng, chain, ore):
+    return _interrupt(chain, ore, (_assembler_on(rng, rng.choice(_named(chain, "transport-belt"))),))
+
+
+def assembler_row(rng, chain, ore):
+    belt = rng.choice(_named(chain, "transport-belt"))
+    (dx, dy), first = STEP[belt.direction], _assembler_on(rng, belt)
+    return _interrupt_wide(chain, ore, (first, replace(first, x=first.x + ASSEMBLER * dx, y=first.y + ASSEMBLER * dy)))
+
+
+def assembler_group(rng, chain, ore):
+    """Two to four against each other, each shifted: no rectangle. About half
+    are too wide for an underground belt, and all have a way around."""
+    number, wide = rng.randint(2, 4), rng.random() < WIDE_GROUP
+    for _ in range(30):  # four or wide fits less often, so more than one try
+        group = [_assembler_on(rng, rng.choice(_named(chain, "transport-belt")))]
+        while len(group) < number:
+            if new := _next_to(rng, group):
+                group.append(new)
+        changes = _around_group(chain, ore, tuple(group))
+        if changes and (len(changes.remove) >= UNDERGROUND_REACH) == wide:
+            return changes
+    return None
+
+
+def _around_group(chain, ore, group: tuple[Obstacle, ...]) -> Changes | None:
+    changes = _interrupt(chain, ore, group)
+    if not changes:
+        return None
+    belts = _named(chain, "transport-belt")
+    hit = [p for p in belts if (p.x, p.y) in changes.remove]
+    if belts.index(hit[-1]) - belts.index(hit[0]) >= len(hit):
+        return None  # twice in the way
+    way = _way_around(chain, {t for o in group for t in o.tiles()}, hit)
+    return replace(changes, keep_free=way) if way else None
+
+
+def _beside(rng, chain, ore) -> tuple[Obstacle, ...]:
+    """One to three assemblers close to a chain that they do not touch: one in
+    sight must not always mean that it is in the way."""
+    taken, found = _tiles(chain) | _ore_tiles(ore), []
+    for _ in range(rng.randint(1, 3)):
+        near = [o for x, y in sorted(_tiles(chain)) for i in range(-5, 4) for j in range(-5, 4)
+                if not (o := Obstacle("assembler", x + i, y + j)).tiles() & taken
+                and 0 <= o.x <= SIZE - ASSEMBLER and 0 <= o.y <= SIZE - ASSEMBLER]
+        found.append(rng.choice(near))
+        taken |= found[-1].tiles()
+    return tuple(found)
+
+
 def no_fault(rng, chain, ore):
     return Changes()
 
@@ -364,12 +438,19 @@ FAULTS: dict[Callable, str] = {
     cliff_wide: "wide cliffs are in the way, the belt must go around",
     no_fault: "nothing is wrong",
 }
-BY_NAME = {f.__name__: f for f in FAULTS}
-DESCRIPTION = {f.__name__: text for f, text in FAULTS.items()}
+NAMES = tuple(f.__name__ for f in FAULTS)
+# Only in step 5.
+OF_SOMEBODY_ELSE: dict[Callable, str] = {
+    assembler_between: "an assembler of somebody else is in the way",
+    assembler_row: "two assemblers of somebody else are in the way, the belt must go around",
+    assembler_group: "a group of assemblers of somebody else is in the way",
+}
+ASSEMBLERS = tuple(f.__name__ for f in OF_SOMEBODY_ELSE)
+BY_NAME = {f.__name__: f for f in (*FAULTS, *OF_SOMEBODY_ELSE)}
+DESCRIPTION = {f.__name__: text for f, text in (FAULTS | OF_SOMEBODY_ELSE).items()}
 # Half of the seeds with narrow water or a narrow cliff get a wide one instead.
 WIDE = {"water_between": "water_wide", "cliff_between": "cliff_wide"}
 WITH_OBSTACLE = ("tree_in_way", *WIDE, *WIDE.values())
-NAMES = tuple(BY_NAME)
 # Water that a belt could cross or go around lies next to the ore on almost no
 # real map: narrow in 6 of 240 cases (60 maps, 4 ores), wide in none.
 NOT_REAL = ("water_between", "water_wide")
@@ -380,6 +461,8 @@ NOT_TOGETHER = {frozenset(p) for p in (("drill_turned", "ore_gone"), *combinatio
 
 def faults_in(step: int) -> list[str]:
     """What can go wrong in this step of L1. In step 4 two at once: "a+b"."""
+    if step == 5:
+        return [*ASSEMBLERS, "no_fault"]
     if step == 4:
         single = [n for n in faults_in(3) if n != "no_fault"]
         return ["+".join(p) for p in combinations(single, 2) if frozenset(p) not in NOT_TOGETHER]
@@ -390,7 +473,8 @@ def generate(seed: int, fault: str | None = None, step: int = 2, product: str | 
     """The same arguments always give the same situation. `step` follows L1:
     in step 1 there is nothing from nature on the field, in step 2 there is,
     in step 3 it stands on a piece of a real map (see real.py), and in step 4
-    there are two faults on such a piece.
+    there are two faults on such a piece. Step 5 is the grass field again, with
+    assemblers of somebody else.
     Without a `product` the seed picks one of PRODUCTS; steel and bricks only
     come when they are asked for."""
     rng = random.Random(seed)
@@ -407,7 +491,7 @@ def generate(seed: int, fault: str | None = None, step: int = 2, product: str | 
     product = product or drawn
     if product not in chains.ORES:
         raise ValueError(f"no product {product!r}")
-    if step >= 3:
+    if step in (3, 4):
         from tasks import real  # it builds on this module
         if not real.possible(fault, product):
             if product != drawn:
@@ -420,6 +504,8 @@ def generate(seed: int, fault: str | None = None, step: int = 2, product: str | 
         ore = _patch(rng, chains.ORES[product], chain[0])
         changes = BY_NAME[fault](rng, chain, ore)
     ore = changes.ore or ore
+    if step == 5 and fault == "no_fault":
+        changes = Changes(crowd=_beside(rng, chain, ore))
     warm = rng.choice([0, 1800, 3600, 5400])
     covered = {t for o in changes.obstacles for t in o.tiles()}
     # One tile around it too: the game puts no cliff right beside water.
