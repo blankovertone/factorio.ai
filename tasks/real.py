@@ -1,4 +1,4 @@
-"""Learning task 1, step 3: the same faults on real terrain.
+"""Learning task 1, step 3: the same faults on real terrain. Step 4: two of them.
 
 A chain gets a random shape, and then a random place on a map where the game put
 the ore. Trees in its way are cut down, as a player would; water and cliffs are
@@ -17,7 +17,7 @@ from game import chains
 from game.chains import Part, Tile
 from game.world import LAY_MARGIN, Ore
 from tasks import faults
-from tasks.faults import BELTS, BY_NAME, LONGEST_WAY, MAX_BELT, SIZE, Changes, Obstacle, Situation
+from tasks.faults import BY_NAME, LONGEST_WAY, MAX_BELT, SIZE, Changes, Obstacle, Situation
 from tasks.lands import Cut, Land, load, maps_for
 from tasks.parts import STEP, UNDERGROUND_REACH
 
@@ -29,6 +29,15 @@ KINDS = {"T": "tree", "C": "cliff"}
 
 # Why a map or a place was passed over, for whoever wants to know (measuring).
 Tally = Counter
+
+
+def possible(fault: str, product: str) -> bool:
+    """Can a chain for this product have both faults, each in its own part?"""
+    names = set(fault.split("+"))
+    if len(names & {"inserter_turned", "no_inserter", "inserter_moved"}) == 2:
+        return product in chains.SMELTED  # the others have one inserter
+    # Where coal is the product, only the drill can run out of it.
+    return not (product == "coal" and "coal_gone" in names and names & {"drill_turned", "ore_gone"})
 
 
 def generate(rng: random.Random, seed: int, fault: str, product: str, tally: Tally | None = None) -> Situation:
@@ -56,9 +65,10 @@ def generate(rng: random.Random, seed: int, fault: str, product: str, tally: Tal
 
 def _place(rng: random.Random, land: Land, drills: np.ndarray, fault: str, product: str, tally: Tally):
     """A random shape on a random place where it fits, or None."""
-    obstacle = OBSTACLES.get(fault)
-    chain = faults.random_chain(rng, product, (3, MAX_BELT if fault.endswith("_way") else 14) if obstacle
-                                else BELTS.get(fault, (0, MAX_BELT)))
+    names = fault.split("+")
+    natural = next((n for n in names if n in OBSTACLES), None)
+    obstacle, made = OBSTACLES.get(natural), [n for n in names if n != natural]
+    chain = faults.random_chain(rng, product, (3, MAX_BELT if obstacle == "T" else 14) if obstacle else (0, MAX_BELT))
     corner = drills - (chain[0].x, chain[0].y)  # the top-left of the field
     fits = ((corner >= LAY_MARGIN) & (corner + SIZE + LAY_MARGIN <= land.ground.shape[0])).all(axis=1)
     tally["places"] += len(corner)
@@ -82,11 +92,37 @@ def _place(rng: random.Random, land: Land, drills: np.ndarray, fault: str, produ
     for i in rng.sample(range(len(places)), min(len(places), 1 if not obstacle else 25)):
         place = places[i]
         cut = Cut(land.number, int(corner[place][0]), int(corner[place][1]), SIZE)
-        found = _natural(rng, chain, belts, on_belt[place], obstacle, fault, cut) if obstacle else _made(
-            rng, chain, fault, product, cut, tally)
-        if found:
-            return chain, *found
+        found = [_natural(rng, chain, belts, on_belt[place], obstacle, natural, cut)] if obstacle else []
+        for name in made:
+            if None in found:
+                break
+            found.append(_made(rng, chain, name, product, cut, tally))
+        if None in found:
+            continue
+        changes = _together([c for c, _ in found])
+        # Only ore_gone changes the piece of the map, and then the drill must move.
+        laid = next((c for _, c in found if c.spent), cut)
+        if changes and not (laid.spent and (chain[0].x, chain[0].y) in changes.remove):
+            return chain, changes, laid
+        tally["both faults in the same part"] += 1
     return None
+
+
+def _together(found: list[Changes]) -> Changes | None:
+    """One set of changes, or None when they get in each other's way: a part that
+    is wrong twice needs only one repair."""
+    if len(found) == 1:
+        return found[0]
+    a, b = found
+    if set(a.remove) & set(b.remove):
+        return None
+    built = [{t for p in c.build for t in p.tiles()} for c in found]
+    if built[0] & built[1] or (built[0] | built[1]) & {*a.keep_free, *b.keep_free}:
+        return None
+    if (built[0] & set(b.remove)) | (built[1] & set(a.remove)):
+        return None  # what one puts there, the other would take away
+    return Changes(a.remove + b.remove, a.obstacles + b.obstacles, a.build + b.build,
+                   a.fill_chest or b.fill_chest, cold=a.cold or b.cold)
 
 
 def _at(grid: np.ndarray, corner: np.ndarray, tiles: list[Tile]) -> np.ndarray:
