@@ -21,7 +21,6 @@ waar elk onderdeel voor dient.
 | | inserter staat omgekeerd | inserter draaien | Koen |
 | **Voorraad** | coal is op (drill, furnace of inserter) | coal bijvullen | Koen |
 | | erts onder de drill is op | drill verplaatsen naar erts | Koen |
-| | chest is vol | inserter die eruit haalt, naar een andere chest of belt | Claude, oplossing van Koen |
 | **Verbinding** | belt stopt te vroeg voor de inserter | belt verlengen | Koen |
 | | belt loopt tegen de chest, zonder inserter | inserter ertussen | Koen |
 | | inserter staat op de verkeerde plaats | inserter verplaatsen | Koen |
@@ -30,6 +29,7 @@ waar elk onderdeel voor dient.
 | | water ligt ertussen | belt eromheen, of underground belt | Koen |
 | | klif ligt ertussen | belt eromheen, of underground belt | Koen |
 | **Geen fout** | alles werkt al | niets doen | Claude |
+| | chest is vol (`chest_full`) | niets doen: het is een buffer, de rest wacht (DEC-40) | Koen |
 
 "Geen fout" zit erbij omdat een AI die altijd iets verandert, niet begrijpt
 waarom iets nodig is.
@@ -38,9 +38,10 @@ Bij een hindernis stopt de belt ervoor en gaat hij erachter verder. Een boom kan
 weg; water en een klif in deze taak niet (landfill en cliff explosives komen
 later). De AI moet dus leren wat weg kan en waar ze omheen moet.
 
-Een underground belt raakt over één tegel water en over een klif die van noord
-naar zuid loopt (2 tegels breed). Bij een brede hindernis moet de belt
-eromheen, met gewone belts (DEC-34). Belt naar belt gaat zonder inserter: het script zet er
+Raakt één underground eronderdoor, dan blijft de lijn recht (DEC-41), en staan
+beide uiteinden tegen de hindernis (DEC-43). Is ze te breed, dan gaat de belt
+eromheen. Het script bouwt eerst wat nieuw is, sluit dan aan, van de chest terug
+naar de drill, en ruimt als laatste op (DEC-42). Belt naar belt gaat zonder inserter: het script zet er
 enkel een tussen als het anders niet lukt binnen de acties (DEC-39).
 
 ## Wat de AI ziet
@@ -74,6 +75,12 @@ weg, want dat zou leegmaken met een omweg zijn. Na "klaar", of na 30 acties, loo
   kost materiaal, en alleen dat geeft bij weghalen of vervangen iets terug.
   Mislukt? Dan telt de hele fabriek als nutteloos. Slagen is altijd meer waard dan
   mislukken
+- **Hoe de lijn eruitziet** (Koen, `tasks/line.py`), enkel bij slagen: elke bocht
+  -0,0009, elke tegel waar een underground onderdoor gaat zonder dat het moet -0,004, elke
+  tegel zonder erts onder een drill -0,005. Onder een hindernis telt het materiaal
+  van de underground niet. Zo klein dat een lijn die werkt nooit wordt verbouwd
+- **Een volle chest wordt leeggemaakt voor de test**, alsof iemand de items ophaalt.
+  Een tweede fout ervoor moet dus wel hersteld zijn
 - **Geen beloning voor tussenstappen:** daar kan ze anders op gaan mikken
 
 ## Opbouw
