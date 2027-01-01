@@ -2,7 +2,7 @@
 
 Observations and answers are kept as they are (compressed), not as numbers:
 another encoding or list of actions then needs no new episodes, and a new version
-of the script can answer the same situations again (`relabel`).
+of the script can answer the same situations again (learn/relabel.py).
 """
 
 from __future__ import annotations
@@ -12,7 +12,6 @@ import hashlib
 import json
 import shutil
 from collections.abc import Callable, Iterable, Iterator
-from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict, dataclass
 from itertools import islice
 from pathlib import Path
@@ -27,6 +26,7 @@ from learn.actions import same_effect, to_label
 from learn.encoding import encode
 from learn.network import NAMES, to_fields
 from learn.play import Job, Played, is_model
+from learn.relabel import spread
 from tasks import flow, parts
 from tasks.episode import Action
 from tasks.teacher import script
@@ -144,12 +144,7 @@ def _pieces(path: Path) -> Iterator[list[str]]:
 
 def _spread(work: Callable[[list[str]], Any], path: Path) -> Iterator[Any]:
     """The work for every piece of the file, in order."""
-    pieces = list(_pieces(path))
-    if len(pieces) == 1:  # starting processes would take far longer
-        yield work(pieces[0])
-        return
-    with ProcessPoolExecutor(PROCESSES) as pool:
-        yield from pool.map(work, pieces)
+    return spread(work, _pieces(path), PROCESSES)
 
 
 def join(parts: list[tuple[np.ndarray, ...]]) -> Samples:

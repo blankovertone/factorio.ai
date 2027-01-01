@@ -3,6 +3,7 @@ every situation what it would do.
 
     python -m learn.collect --name step1 --step 1 --train 30000 --validation 2000
     python -m learn.collect --name step1 --relabel    new script, same situations
+                                                   (over the old answers; learn.relabel keeps those)
 
 Without the disturbances the network only sees tidy situations, and has no idea
 what to do after its own first mistake. After an interruption the same command

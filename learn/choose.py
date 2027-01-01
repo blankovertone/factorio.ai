@@ -6,7 +6,8 @@ played untouched, because there any change is a failure. Never on test seeds.
 
 A better average can hide one fault that got much worse (F83). With a `floor`, a
 model that loses more than ALLOWED_DROP of the seeds of any fault against the
-floor cannot win.
+floor cannot win. After a change of the script the floor still plays the old way:
+then it is only there to compare with.
 """
 
 from __future__ import annotations
@@ -40,7 +41,7 @@ def won(episodes: list[Played]) -> dict[str, int]:
 
 
 def choose(playing: Lanes, candidates: list[Path], out: Path, faults: dict[int, list[str]], count: int,
-           floor: Path | None = None) -> Path:
+           floor: Path | None = None, floor_can_win: bool = True) -> Path:
     """Copies the best to out/best.pt. After an interruption it plays only what is missing. `faults`: per step of L1 to play; `count`:
     seeds per fault; `floor`: one of the candidates, see above."""
     episodes = defaultdict(list)
@@ -60,9 +61,15 @@ def choose(playing: Lanes, candidates: list[Path], out: Path, faults: dict[int, 
             if worse := [f"{k} {n}" for k, n in each_fault[str(c)].items() if n < least[k]]:
                 say(f"  {c} cannot win, too far below {floor}: {', '.join(worse)} of {count}")
                 allowed.remove(c)
+    if floor and not floor_can_win:
+        allowed.remove(floor)
+    if below_floor := not allowed:
+        say(f"  WARNING: every model is too far below {floor} at some fault; the best of them is taken")
+        allowed = [c for c in candidates if c != floor]
     # At equal scores the first one: in DAgger that is the model it started from.
     winner = max(allowed, key=lambda c: scores[str(c)])
     say(f"best: {winner}")
-    (out / "choice.json").write_text(json.dumps({"winner": str(winner), "scores": scores, "won": each_fault, "of": count}, indent=1), encoding="utf-8")
+    (out / "choice.json").write_text(json.dumps({"winner": str(winner), "scores": scores, "won": each_fault, "of": count,
+                                                 "below_floor": below_floor}, indent=1), encoding="utf-8")
     shutil.copyfile(winner, out / "best.pt")
     return out / "best.pt"
