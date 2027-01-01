@@ -19,8 +19,35 @@ local direction = a.direction
 -- points to where it delivers, just like a belt.
 if p.type == 'inserter' then direction = (direction + 4) % 8 end
 local position = {x = a.x + w / 2, y = a.y + h / 2}
+local belt_end = p.type == 'underground-belt' and ends[a.underground or 'entrance'] or nil
+
+-- What a player does without taking anything away first. Nil: not possible here.
+-- With R a building turns and keeps what is in it; the game says what can turn
+-- (not a chest, a furnace or an underground end). Placing over it swaps a belt
+-- and an underground end.
+local LINES = {['transport-belt'] = true, ['underground-belt'] = true}
+local function replace(old)
+  local x, y, old_w, old_h = top_left(old)
+  if x ~= a.x or y ~= a.y or old_w ~= w or old_h ~= h then return end
+  if old.name == a.name then
+    if old.direction == direction then return end
+    old.direction = direction
+    return old.direction == direction and old or nil
+  end
+  if LINES[old.type] and LINES[p.type] then
+    -- Without spill what lay on it is gone, as with remove. With spill the old
+    -- belt itself would also lie on the ground, for free.
+    return surface.create_entity{name = a.name, position = position, direction = direction, force = force,
+                                 type = belt_end, fast_replace = true, spill = false}
+  end
+end
+local e
 for x = a.x, a.x + w - 1 do for y = a.y, a.y + h - 1 do
-  if entity_at(x, y) then return fail('occupied') end
+  local old = not e and entity_at(x, y)
+  if old then
+    e = replace(old)
+    if not e then return fail('occupied') end
+  end
 end end
 
 local function ore_problem()
@@ -36,7 +63,7 @@ local function ore_problem()
   end
   return #ores == 0 and 'no ore' or 'wrong ore'
 end
-if p.type == 'mining-drill' then
+if not e and p.type == 'mining-drill' then
   local problem = ore_problem()
   if problem then return fail(problem) end
 end
@@ -50,15 +77,18 @@ local function obstacle()
   end
   return 'blocked'
 end
-if not surface.can_place_entity{name = a.name, position = position, direction = direction, force = force,
-                                build_check_type = defines.build_check_type.manual} then
-  return fail(obstacle())
+if not e then
+  if not surface.can_place_entity{name = a.name, position = position, direction = direction, force = force,
+                                  build_check_type = defines.build_check_type.manual} then
+    return fail(obstacle())
+  end
+  e = surface.create_entity{name = a.name, position = position, direction = direction, force = force, type = belt_end}
 end
-local e = surface.create_entity{name = a.name, position = position, direction = direction, force = force,
-                                type = p.type == 'underground-belt' and ends[a.underground or 'entrance'] or nil}
 if not e then return fail('blocked') end
-if a.input_priority then e.splitter_input_priority = a.input_priority end
-if a.output_priority then e.splitter_output_priority = a.output_priority end
+if p.type == 'splitter' then
+  e.splitter_input_priority = a.input_priority or 'none'
+  e.splitter_output_priority = a.output_priority or 'none'
+end
 local result = {ok = true}
 if p.type == 'mining-drill' or p.type == 'inserter' then
   local output = tile(e.drop_position)

@@ -191,7 +191,12 @@ class World:
         """`underground` is "entrance" (default) or "exit", only for an
         underground belt. Both ends get the direction in which items travel.
         The priorities, "left" or "right" in that direction, are only for a
-        splitter: that side goes first. Without them it shares equally."""
+        splitter: that side goes first. Without them it shares equally.
+
+        On a building of ours with the same name and tiles it turns that one,
+        which keeps what is in it. A belt and an underground end replace each
+        other; what lay on the old one is gone. Anything else is "occupied",
+        also the same thing in the same direction."""
         direction = _whole(direction)
         if direction not in (NORTH, EAST, SOUTH, WEST):
             return Result(False, "invalid direction")

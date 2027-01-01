@@ -37,9 +37,9 @@ def test_reason_when_placing_fails(w, name, x, y, reason):
     assert len(w.state()) == 1
 
 
-def test_belt_is_not_silently_replaced(w):
+def test_the_same_thing_again_is_occupied(w):
     w.place("transport-belt", 5, 5, EAST)
-    assert w.place("transport-belt", 5, 5, SOUTH).reason == "occupied"
+    assert w.place("transport-belt", 5, 5, EAST).reason == "occupied"
     assert w.at(5, 5)["direction"] == EAST
 
 
