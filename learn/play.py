@@ -27,8 +27,10 @@ from tasks.episode import Action, Repair
 from tasks.players import PLAYERS, Player, make
 from tasks.teacher import script
 
-MAX_SERVERS = 5  # more keep the whole pc busy (Koen)
-FIRST_CORE = 8  # the lower ones are for the other work on this pc
+# Episodes per second with 8, 10 and 12: 13, 15 and 17. Every lane takes more than 1 GB,
+# and with 12 only 5 GB of the 48 was still free.
+MAX_SERVERS = 12
+FIRST_CORE = 8  # of 20; the lower ones are for the lanes themselves, the pc and the server Koen watches
 NOISE = "noise"  # the script, with random actions in between
 CLEAN = 0.4  # part of the noise episodes where the script plays undisturbed
 NOISY_STEP = 0.35  # chance of a random action, in the others

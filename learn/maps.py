@@ -1,14 +1,16 @@
-"""Extra training on real maps (step 3 of L1), for networks that know the grass field.
+"""Extra training on real maps (step 3 of L1) and around assemblers of somebody
+else (step 5), for networks that know the grass field.
 
     python -m learn.maps --seeds 0 1 2
     python -m learn.maps --plan        only tells what it would do and how long that takes
 
 Every seed starts from its own runs/<base>/seed<n>/best.pt. In every round the
-network plays on grass and on real maps, the script says for each situation what it
-would have done, and the network learns from that and from all it learned before.
-Grass and real maps come up equally often, though there is far more grass: or it
-would forget the one or hardly learn the other. The best model is chosen on
-validation seeds of both. Two faults at once are never trained on: that is a test.
+network plays all three, the script says for each situation what it would have
+done, and the network learns from that and from all it learned before. The three
+come up equally often, though there is far more grass: or it would forget the one
+or hardly learn the others. The best model is chosen on validation seeds of all
+three, and may not be clearly worse than runs/<base> at any fault. Two faults at
+once are never trained on: that is a test.
 
 What is finished is skipped, so the same command goes on after an interruption:
 what was played stays, only a training and the choice after it start over.
@@ -32,24 +34,27 @@ from learn.train import CANDIDATES, train
 from tasks.faults import faults_in
 from tasks.lands import MAPS, load
 
-GRASS, REAL = 2, 3  # steps of L1
-FIRST = 60_000  # the DAgger seeds before it were used for the base
-# Measured on this pc with 5 servers on cores 8 to 12, and with the graphics card at
-# most 60% busy. To choose a model the minutes after "done" are played as well.
-COLLECTED_PER_SECOND, TESTED_PER_SECOND, SECONDS_PER_STEP = 4.5, 3.0, 0.113
+STEPS = {"grass": 2, "real": 3, "assemblers": 5}  # of L1
+# The DAgger seeds before it were used: 60 000 for the base, and the 54 000 after
+# them were for the training on real maps with cliffs (F83).
+FIRST = 120_000
+# Measured on this pc with 12 servers, and with the whole graphics card. To choose a
+# model the minutes after "done" are played as well.
+COLLECTED_PER_SECOND, TESTED_PER_SECOND, SECONDS_PER_STEP = 15, 10, 0.065
 
 
 @dataclass(frozen=True)
 class Plan:
-    name: str = "l1-maps"
+    name: str = "l1-assemblers"
     base: Path = data.RUNS / "l1"
-    rounds: int = 3
+    rounds: int = 2
     grass: int = 2_000  # episodes per round
-    real: int = 4_000
+    real: int = 3_000
+    assemblers: int = 3_000
     steps: int = 8_000  # of training per round
     rate: float = 5e-4
-    check: int = 20  # validation seeds per fault, on grass and on real maps
-    validation: int = 500  # episodes on real maps, once, to follow the training with
+    check: int = 60  # validation seeds per fault; 20 missed a fault that got worse (F83)
+    validation: int = 500  # episodes of each new step, once, to follow the training with
     servers: int = MAX_SERVERS
     gpu_share: float = GPU_SHARE
 
@@ -60,16 +65,21 @@ class Plan:
         """What the base learned from."""
         return [self.base / "train.jsonl.gz", *sorted((self.base / f"seed{seed}").glob("dagger*/train.jsonl.gz"))]
 
+    def episodes(self) -> dict[str, int]:
+        """Of one round."""
+        return {part: getattr(self, part) for part in STEPS}
+
     def played(self) -> tuple[int, int]:
         """Episodes of one seed: to learn from, and to choose a model with."""
-        faults = len(faults_in(GRASS)) + len(faults_in(REAL))
-        return self.rounds * (self.grass + self.real), self.rounds * (CANDIDATES + 1) * self.check * faults
+        faults = sum(len(faults_in(s)) for s in STEPS.values())
+        models = self.rounds * (CANDIDATES + 2) - 1  # in the first round it starts from the base itself
+        return self.rounds * sum(self.episodes().values()), models * self.check * faults
 
     def hours(self) -> float:
         """Of one seed, without starting servers and preparing data."""
         learning, choosing = self.played()
         return (learning / COLLECTED_PER_SECOND + choosing / TESTED_PER_SECOND
-                + self.rounds * self.steps * SECONDS_PER_STEP) / 3600
+                + self.rounds * self.steps * SECONDS_PER_STEP / self.gpu_share) / 3600
 
 
 def check(plan: Plan, chosen: list[int]) -> None:
@@ -94,7 +104,8 @@ def check(plan: Plan, chosen: list[int]) -> None:
 def collect_validation(plan: Plan) -> Path:
     target = paths(plan.name)["validation"]
     if not target.exists():
-        jobs = [Job(NOISE, seed, REAL, test=False, keep=True) for seed in seeds.take(seeds.VALIDATION, 0, plan.validation)]
+        jobs = [Job(NOISE, seed, STEPS[part], test=False, keep=True) for part in ("real", "assemblers")
+                for seed in seeds.take(seeds.VALIDATION, 0, plan.validation)]
         with lanes(plan.servers) as playing:
             data.write(target, playing.play(data.left(target, jobs), say))
     return target
@@ -102,39 +113,45 @@ def collect_validation(plan: Plan) -> Path:
 
 def play_round(plan: Plan, seed: int, n: int, model: Path, out: Path) -> None:
     """Every seed and round gets situations of its own."""
-    first = FIRST + (seed * plan.rounds + n - 1) * (plan.grass + plan.real)
-    todo = [(out / "grass.jsonl.gz", GRASS, first, plan.grass), (out / "real.jsonl.gz", REAL, first + plan.grass, plan.real)]
-    todo = [t for t in todo if not t[0].exists()]
+    first = FIRST + (seed * plan.rounds + n - 1) * sum(plan.episodes().values())
+    todo = []
+    for part, episodes in plan.episodes().items():
+        if not (target := out / f"{part}.jsonl.gz").exists():
+            todo.append((target, STEPS[part], first, episodes))
+        first += episodes
     if todo:
         with lanes(plan.servers) as playing:
             for target, step, start, episodes in todo:
                 corrected(playing, model, target, step, start, episodes, [])
 
 
-def learn_round(plan: Plan, seed: int, grass: list[Path], real: list[Path], validation: list[Path], start: Path,
+def learn_round(plan: Plan, seed: int, files: dict[str, list[Path]], validation: list[Path], start: Path,
                 out: Path) -> Path:
-    groups = [data.load(grass), data.load(real)]
+    groups, base = [data.load(f) for f in files.values()], plan.start(seed)
     candidates = train(data.together(groups), data.load(validation), out, seed, plan.steps, plan.rate, start,
                        gpu_share=plan.gpu_share, groups=[len(g) for g in groups])
     with lanes(plan.servers) as playing:
-        # The model it started from takes part: a round can only help.
-        return choose(playing, [start, *candidates], out, {s: faults_in(s) for s in (GRASS, REAL)}, plan.check)
+        # The model it started from takes part: a round can only help. So does the
+        # base, or every round could lose a little more.
+        return choose(playing, list(dict.fromkeys([base, start, *candidates])), out,
+                      {s: faults_in(s) for s in STEPS.values()}, plan.check, base)
 
 
 def run(plan: Plan, seed: int) -> Path:
     top = data.RUNS / plan.name / f"seed{seed}"
     validation = [plan.base / "validation.jsonl.gz", collect_validation(plan)]
-    model, grass, real = plan.start(seed), plan.learned(seed), []
+    model, files = plan.start(seed), {part: [] for part in STEPS}
+    files["grass"] += plan.learned(seed)
     for n in range(1, plan.rounds + 1):
         out = top / f"round{n}"
-        grass.append(out / "grass.jsonl.gz")
-        real.append(out / "real.jsonl.gz")
+        for part in STEPS:
+            files[part].append(out / f"{part}.jsonl.gz")
         if (out / "best.pt").exists():
             say(f"{out}: done before")
         else:
             say(f"seed {seed}, round {n} of {plan.rounds}")
             play_round(plan, seed, n, model, out)
-            learn_round(plan, seed, grass, real, validation, model, out)
+            learn_round(plan, seed, files, validation, model, out)
         model = out / "best.pt"
     shutil.copyfile(model, top / "best.pt")
     return top / "best.pt"
@@ -149,8 +166,10 @@ def main() -> None:
     parser.add_argument("--rounds", type=int, default=Plan.rounds)
     parser.add_argument("--grass", type=int, default=Plan.grass, help="episodes per round")
     parser.add_argument("--real", type=int, default=Plan.real, help="episodes per round")
+    parser.add_argument("--assemblers", type=int, default=Plan.assemblers, help="episodes per round")
     parser.add_argument("--steps", type=int, default=Plan.steps, help="of training per round")
     parser.add_argument("--check", type=int, default=Plan.check, help="validation seeds per fault to choose a model with")
+    parser.add_argument("--validation", type=int, default=Plan.validation, help="episodes of each new step to follow the training with")
     parser.add_argument("--servers", type=int, default=Plan.servers)
     parser.add_argument("--gpu-share", type=float, default=Plan.gpu_share, help="of the time; 1 is without a limit")
     args = vars(parser.parse_args())

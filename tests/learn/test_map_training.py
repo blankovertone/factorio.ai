@@ -1,4 +1,4 @@
-"""Steps 3 and 4 of L1: the same jobs as before on grass, separate maps, and the
+"""Steps 3 to 5 of L1: the same jobs as before on grass, separate maps, and the
 plan for extra training. No game needed."""
 
 from contextlib import contextmanager
@@ -6,7 +6,7 @@ from itertools import cycle
 
 import pytest
 
-from learn import collect, dagger, data, maps, seeds
+from learn import choose, collect, dagger, data, maps, seeds
 from learn.evaluate import evaluate
 from learn.play import Job, Played
 from tasks.faults import faults_in, generate
@@ -69,14 +69,26 @@ def test_the_test_seeds_of_steps_3_and_4_were_never_used():
         assert generate(seeds.test_of(step)[0], step=step).cut.number in range(4001, 4061)
 
 
-def test_one_seed_fits_in_about_three_hours():
-    assert maps.Plan().played() == (18_000, 8_400) and 2.5 < maps.Plan().hours() < 3
+def test_the_episodes_of_one_seed():
+    assert maps.Plan().played() == (16_000, 11 * 60 * 32) and maps.Plan().hours() < 2
+
+
+def test_no_training_seed_is_used_twice():
+    """The base used 60 000 for its DAgger, the training of F83 was planned on 54 000."""
+    assert maps.FIRST >= 60_000 + 3 * 3 * 6_000
+
+
+def test_following_choosing_and_measuring_use_other_validation_seeds():
+    plan = maps.Plan()
+    most = max(len(faults_in(s)) for s in maps.STEPS.values())
+    assert plan.validation <= 2_000 and 2_000 + 60 * most <= choose.FIRST
+    assert choose.FIRST + plan.check * most <= len(seeds.VALIDATION)
 
 
 @pytest.fixture
 def plan(tmp_path, monkeypatch):
     monkeypatch.setattr(data, "RUNS", tmp_path)
-    plan = maps.Plan(base=tmp_path / "l1", rounds=2, grass=10, real=20, steps=8, check=1, validation=3)
+    plan = maps.Plan(base=tmp_path / "l1", rounds=2, grass=10, real=20, assemblers=30, steps=8, check=1, validation=3)
     for name in ("validation.jsonl.gz", "train.jsonl.gz", "seed1/best.pt", "seed1/dagger1/train.jsonl.gz"):
         path = plan.base / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -84,7 +96,7 @@ def plan(tmp_path, monkeypatch):
     return plan
 
 
-def test_a_seed_learns_from_grass_and_real_maps(plan, tmp_path, monkeypatch):
+def test_a_seed_learns_from_grass_real_maps_and_assemblers(plan, tmp_path, monkeypatch):
     """And goes on where it stopped."""
     calls, playing = [], Lanes()
 
@@ -93,12 +105,14 @@ def test_a_seed_learns_from_grass_and_real_maps(plan, tmp_path, monkeypatch):
 
     def train(samples, validation, out, seed, steps, rate, start, gpu_share, groups):
         calls.append(([str(p.relative_to(tmp_path).as_posix()) for p in samples], groups, start.parent.name, steps))
-        assert [p.parent.name for p in validation] == ["l1", "l1-maps"]
+        assert [p.parent.name for p in validation] == ["l1", "l1-assemblers"]
         (out / "step8.pt").write_text(out.name)
         return [out / "step8.pt"]
 
-    def take_last(playing, candidates, out, faults, count):
-        assert faults == {2: faults_in(2), 3: faults_in(3)} and len(candidates) == 2
+    def take_last(playing, candidates, out, faults, count, floor):
+        assert faults == {s: faults_in(s) for s in (2, 3, 5)} and floor == candidates[0] == plan.start(1)
+        assert [c.parent.name for c in candidates] == (
+            ["seed1", "round1"] if out.name == "round1" else ["seed1", "round1", "round2"])
         (out / "best.pt").write_text(candidates[-1].read_text())
 
     @contextmanager
@@ -110,14 +124,16 @@ def test_a_seed_learns_from_grass_and_real_maps(plan, tmp_path, monkeypatch):
     for name, fake in (("train", train), ("choose", take_last), ("lanes", lanes)):
         monkeypatch.setattr(maps, name, fake)
     best = maps.run(plan, 1)
-    assert best == tmp_path / "l1-maps" / "seed1" / "best.pt" and best.read_text() == "round2"
+    assert best == tmp_path / "l1-assemblers" / "seed1" / "best.pt" and best.read_text() == "round2"
     old = ["l1/train.jsonl.gz", "l1/seed1/dagger1/train.jsonl.gz"]
-    one, two = ([f"l1-maps/seed1/round{n}/{part}.jsonl.gz" for n in (1, 2)] for part in ("grass", "real"))
-    assert calls == [([*old, one[0], two[0]], [3, 1], "seed1", 8), ([*old, *one, *two], [4, 2], "round1", 8)]
+    one, two, three = ([f"l1-assemblers/seed1/round{n}/{part}.jsonl.gz" for n in (1, 2)] for part in maps.STEPS)
+    assert calls == [([*old, one[0], two[0], three[0]], [3, 1, 1], "seed1", 8),
+                     ([*old, *one, *two, *three], [4, 2, 2], "round1", 8)]
     played = [j for j in playing.jobs if j.player != "noise"]
-    assert [j.step for j in played] == ([2] * 10 + [3] * 20) * 2
-    assert [j.seed for j in played] == list(range(2_060_060, 2_060_120))  # seed 0 had the 60 before
-    assert all(j.seed in seeds.VALIDATION and j.step == 3 for j in playing.jobs if j.player == "noise")
+    assert [j.step for j in played] == ([2] * 10 + [3] * 20 + [5] * 30) * 2
+    assert [j.seed for j in played] == list(range(2_120_120, 2_120_240))  # seed 0 had the 120 before
+    followed = [j for j in playing.jobs if j.player == "noise"]
+    assert all(j.seed in seeds.VALIDATION for j in followed) and [j.step for j in followed] == [3] * 3 + [5] * 3
     calls.clear(), playing.jobs.clear()
     maps.run(plan, 1)
     assert not calls and not playing.jobs

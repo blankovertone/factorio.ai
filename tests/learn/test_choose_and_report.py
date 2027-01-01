@@ -1,5 +1,6 @@
 """Choosing a model, the whole way through the seeds, and the final report."""
 
+from collections import Counter
 from contextlib import contextmanager
 
 import pytest
@@ -33,6 +34,27 @@ def test_the_best_player_is_chosen_on_disturbed_validation_seeds(tmp_path):
     for job in lanes.jobs:
         assert job.seed in seeds.VALIDATION and job.seed not in seeds.TEST
         assert job.disturb == (0 if job.fault == "no_fault" else choose.DISTURB)
+
+
+@pytest.mark.parametrize("lost, winner", [(3, "better.pt"), (4, "base.pt")])
+def test_a_model_that_got_clearly_worse_at_one_fault_cannot_win(tmp_path, lost, winner):
+    base, better = models = [tmp_path / "base.pt", tmp_path / "better.pt"]
+    for m in models:
+        m.write_text(m.name)
+
+    class Playing:
+        def play(self, jobs, log):
+            seen = Counter()
+            for job in jobs:
+                n = seen[job.player, job.fault] = seen[job.player, job.fault] + 1
+                # Of 60 seeds the base loses half the gaps and no ore; the other no gaps and a few with ore.
+                won = n > (30 if job.fault == "belt_gap" else 0) if job.player == str(base) else \
+                    job.fault == "belt_gap" or n > lost
+                yield Played(job, job.fault, success=won)
+
+    faults = {3: ["belt_gap", "ore_gone"]}
+    assert choose.choose(Playing(), models, tmp_path, faults, 60, base).read_text() == winner
+    assert choose.choose(Playing(), models, tmp_path, faults, 60).read_text() == "better.pt"
 
 
 def test_a_seed_goes_through_every_stage_and_skips_what_is_finished(tmp_path, monkeypatch):
