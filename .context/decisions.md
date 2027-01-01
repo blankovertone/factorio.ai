@@ -7,6 +7,17 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-43 · 2027-01-01 · Bouwen zoals een printplaat
+
+**Beslissing (Koen), vaste regels voor belts:**
+
+- **Een underground is enkel zo lang als nodig.** Hij begint en eindigt vlak tegen de
+  hindernis. Later komen op de vrije belts inserters die de assembler vullen
+- **Zo weinig mogelijk bochten** (zie ook DEC-41)
+
+**Aanleiding:** oefeningen 12, 13 en 14. Het script maakt een underground nu zo lang
+mogelijk, omdat dat één belt uitspaart.
+
 ### DEC-42 · 2027-01-01 · De oude lijn blijft werken tot de nieuwe klaar is
 
 **Beslissing (Koen):** bouw eerst de nieuwe lijn, leid dan pas om, en ruim als laatste op.
