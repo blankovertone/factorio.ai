@@ -51,7 +51,8 @@ class Land:
         self.ore = np.array([list(row) for row in found["ore"]])
         self.amount = np.zeros(self.ground.shape, np.int64)
         for _, x, y, amount in found["ores"]:
-            self.amount[int(y), int(x)] += amount
+            if int(y) < len(self.amount) and int(x) < len(self.amount):  # oil on the edge can have its middle outside
+                self.amount[int(y), int(x)] += amount
         self._places = {k: np.array([(o[1], o[2]) for o in found[k]]).reshape(-1, 2) for k in ("ores", "things")}
 
     def near(self, kind: str, x: int, y: int, size: int) -> list[list]:
