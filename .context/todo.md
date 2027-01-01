@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
-**Laatste update:** 2026-12-31 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** 4.3 — het netwerk het script laten nadoen
+**Laatste update:** 2027-01-01 · **Fase:** nieuwe start (DEC-27)
+**Volgende actie:** 4.3b en 4.3c: examen op staal en bricks, en het netwerk op echte kaarten
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
@@ -83,7 +83,7 @@ en hebben we een bovengrens.
 - [ ] 4.2d Recepten, snelheden en bouwkost uit het spel lezen en aan de AI tonen
       (DEC-32). De AI ziet al hoeveel stappen iets van het product af is; machine,
       aantallen en tijd nog niet. Dezelfde gegevens dienen voor 4B.1
-- [ ] 4.3 Netwerk eerst het script laten nadoen
+- [x] 4.3 Netwerk eerst het script laten nadoen: gehaald op het grasveld, 3 seeds (F80)
 - [x] 4.2e Oefening en script op echte kaarten, L1 trede 3 (F78)
 - [x] 4.2f Twee fouten tegelijk, L1 trede 4: oefening en script (F79)
 - [ ] 4.3c Netwerk op echte kaarten: eerst zonder extra training, dan eventueel bijtrainen

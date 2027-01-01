@@ -415,3 +415,26 @@ bestaan.
   24 van 30, erts op 26 van 30. Eén netwerk, 30 seeds per fout: een eerste blik
 
 **Niet getest:** een netwerk op twee fouten tegelijk.
+
+## F80 — Leertaak 1 op het grasveld gehaald: het netwerk doet het script na
+
+**2027-01-01** · 3 seeds, 200 nieuwe situaties per fout, één keer gespeeld · het script
+nagedaan op 196.538 situaties, dan tot twee rondes DAgger ·
+`python -m learn.evaluate --on test --first 2000 --seeds 200`
+
+| Geslaagd | Willekeurig | Script | Seed 0 | Seed 1 | Seed 2 |
+|---|---|---|---|---|---|
+| Alle fouten (3200) | 115 | 3200 | 3195 | 3195 | 3196 |
+| Zwakste fout | 0% | 100% | 97,5% | 98,5% | 98,5% |
+| "Geen fout" met rust gelaten | 57,5% | 100% | 100% | 100% | 100% |
+| Na 5 storende acties (1600) | niet gemeten | 1600 | 1589 | 1586 | 1590 |
+
+- **Alle grenzen van L1 gehaald** (95%, 90% per fout, 95% bij "geen fout"), met elke seed
+- **Weinig variatie op gras:** 76% van de opstellingen kwam ergens anders op het veld ook
+  in de training voor. Op de 778 volledig nieuwe: 99,4 tot 99,5%
+- **Zwakst** bij erts dat op is en smal water. Na storende acties gaat het meestal mis waar
+  het script eerst iets zou weghalen
+- **GPU-rem** (`--gpu-share 0.6`): gemiddeld 55% in plaats van 97%, 174 W in plaats van 252 W,
+  en exact dezelfde gewichten. Trainen duurt 1,7 keer zo lang
+
+**Niet getest:** dit zegt nog niets over echte kaarten of andere producten.
