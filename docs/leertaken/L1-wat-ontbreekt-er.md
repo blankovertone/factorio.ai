@@ -77,7 +77,8 @@ weg, want dat zou leegmaken met een omweg zijn. Na "klaar", of na 30 acties, loo
   mislukken
 - **Hoe de lijn eruitziet** (Koen, `tasks/line.py`), enkel bij slagen: elke bocht
   -0,0009, elke tegel waar een underground onderdoor gaat zonder dat het moet -0,004, elke
-  tegel zonder erts onder een drill -0,005. Onder een hindernis telt het materiaal
+  tegel zonder erts onder een drill -0,005, of -0,01 als het de enige drill van de lijn is en de
+  AI hem zelf zette: die hoort op de plaats met de meeste ore (Koen, 2027-01-01). Onder een hindernis telt het materiaal
   van de underground niet. Zo klein dat een lijn die werkt nooit wordt verbouwd
 - **Een volle chest wordt leeggemaakt voor de test**, alsof iemand de items ophaalt.
   Een tweede fout ervoor moet dus wel hersteld zijn

@@ -11,7 +11,7 @@ from game.chains import Part
 from game.world import EAST, NORTH, SOUTH, Ore
 from tasks import line, teacher
 from tasks.episode import ACTION_COST, MATERIAL_COST, MAX_ACTIONS, WASTE_COST, Action, entity_at
-from tasks.faults import NAMES
+from tasks.faults import NAMES, Changes
 from tasks.parts import UNDERGROUND_REACH
 
 BELT, END = 1.5 * MATERIAL_COST, 8.75 * MATERIAL_COST
@@ -38,13 +38,15 @@ def test_a_price_for_the_looks_never_changes_a_line_that_works():
     assert 2 * line.BEND_COST < ACTION_COST
     another_drill = 2 * ACTION_COST + 14 * MATERIAL_COST
     assert 3 * line.DRY_TILE_COST < another_drill
-    assert line.dry((0, 0), {(0, 0): 500, (1, 0): line.FRESH, (0, 1): 2}) == 2 * line.DRY_TILE_COST
+    ore = {(0, 0): 500, (1, 0): line.FRESH, (0, 1): 2}
+    assert line.dry((0, 0), ore) == 2 * line.DRY_TILE_COST
+    assert line.dry((0, 0), ore, chosen=True) == 2 * line.LONE_DRILL_COST < another_drill + ACTION_COST
 
 
 def test_nothing_useful_costs_more_per_action_than_a_useless_drill(env):
     """That is what test_any_success_beats_any_failure counts with."""
     worst = ACTION_COST + env.prices["burner-mining-drill"] + WASTE_COST
-    drill = ACTION_COST + env.prices["burner-mining-drill"] / 2 + 2 * line.DRY_TILE_COST  # and it needs coal
+    drill = ACTION_COST + env.prices["burner-mining-drill"] / 2 + 2 * line.LONE_DRILL_COST  # and it needs coal
     under = ACTION_COST + END + (UNDERGROUND_REACH - 1) * line.OPEN_TILE_COST / 2
     assert max(drill, under, ACTION_COST + BELT + line.BEND_COST) < worst
 
@@ -92,6 +94,43 @@ def test_a_new_drill_stands_fully_on_fresh_ore(env):
     play(env, env.reset(2_900_004, "ore_gone", 2, "iron-plate"))
     drills = [(e["x"], e["y"]) for e in env.state if e["name"] == "burner-mining-drill"]
     assert drills == [(16, 22)]
+
+
+@pytest.mark.parametrize("seed", [500_012, 500_017, 500_028, 500_045])
+def test_the_only_drill_stands_where_the_yield_is_highest(env, seed):
+    """Koen, 2027-01-01. In each of these it stood on two tiles of ore, to save belts."""
+    observation = env.reset(seed, "only_chest", 8)
+    view = teacher.View(observation)
+    _, total, info = play(env, observation)
+    ore = {(o["x"], o["y"]) for o in observation["ores"]}
+    (drill,) = [e for e in env.state if e["name"] == "burner-mining-drill"]
+    assert {(drill["x"] + i, drill["y"] + j) for i in (0, 1) for j in (0, 1)} <= ore
+
+    # The player that saves those belts all the same gets less for it.
+    observation = env.reset(seed, "only_chest", 8)
+    cheap = teacher.View(observation)
+    cheap._priced = lambda actions, cost, need, here: teacher.Work(actions, c := cost - cheap.free_end(need.name), c)
+    short = teacher._best_way(cheap, MAX_ACTIONS).needs()
+    assert line.dry((short[0].x, short[0].y), view.ore) == 2 * line.DRY_TILE_COST
+    less = sum(env.step(a)[1] for need in short for a in view.work(need).actions)
+    reward, info = finish(env)
+    assert info["success"] and info["line"] >= 2 * line.LONE_DRILL_COST and less + reward < total
+
+
+def test_what_half_a_drill_costs_depends_on_who_put_it_there(env):
+    """One that stood there stays cheap, or a line that works would be rebuilt (as in
+    test_an_ugly_line_that_works_stays). With two of them the player fills a field."""
+    parts = chains.layout(4)
+    half = replace(situation("iron-ore", parts), ore=(Ore("iron-ore", 4, 10, 1, 2, 900), Ore("iron-ore", 6, 8, 1, 2, 900)), fault="no_fault")
+    env.start(half)
+    assert finish(env)[1]["line"] == pytest.approx(2 * line.DRY_TILE_COST)
+    gone = replace(half, changes=Changes(remove=((4, 10),)), fault="belt_gap")
+    drill = [Action("place", 4, 10, "burner-mining-drill", EAST), Action("fill", 4, 10)]
+    second = [Action("place", 5, 8, "burner-mining-drill", SOUTH), Action("fill", 5, 8)]
+    env.start(gone)
+    assert finish(env, *drill)[1]["line"] == pytest.approx(2 * line.LONE_DRILL_COST)
+    env.start(gone)
+    assert finish(env, *drill, *second)[1]["line"] == pytest.approx(4 * line.DRY_TILE_COST)
 
 
 @pytest.mark.parametrize("seed", [2_900_009, 2_900_101, 2_900_104, 2_900_122])

@@ -157,7 +157,8 @@ class View:
     def _priced(self, actions: list[Action], cost: float, need: Need, here: list[dict]) -> Work:
         cost -= self.free_end(need.name)
         if need.name == "burner-mining-drill":
-            cost += dry((need.x, need.y), self.ore)
+            # The way has one drill.
+            cost += dry((need.x, need.y), self.ore, (need.name, need.x, need.y) not in self.at_start)
         return Work(actions, cost, cost + sum(self.cleaning(e) - self.at_best(e) for e in here))
 
     def joint(self, before: Need, need: Need) -> float:

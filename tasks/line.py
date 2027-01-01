@@ -26,6 +26,13 @@ OPEN_TILE_COST = 0.004
 # that works stays where it is, and no more than a useless building (0.015), so a
 # success stays worth more than a failure.
 DRY_TILE_COST = 0.005
+# The same, for a drill that the player put there himself and that is the only one of
+# the line: it must stand where the yield is highest, and that is worth some belts
+# (Koen, 2027-01-01). With more drills he fills a field, and then half on ore is fine.
+# Almost twice what a shorter line ever saved per tile (0.0053, in 350 fields of L2).
+# And two such tiles cost less than a second drill (0.018 and its coal), so nobody
+# lays one only to get out of this.
+LONE_DRILL_COST = 0.01
 FRESH = 10  # ore on one tile
 
 
@@ -44,6 +51,7 @@ def passage(a: Tile, b: Tile, blocked: list[str], end: float) -> float:
     return free * OPEN_TILE_COST - (2 * end if free < len(hidden) else 0.0)
 
 
-def dry(drill: Tile, ore: dict[Tile, int]) -> float:
+def dry(drill: Tile, ore: dict[Tile, int], chosen: bool = False) -> float:
+    """`chosen`: the only drill of the line, and it did not stand here at the start."""
     x, y = drill
-    return DRY_TILE_COST * sum(ore.get((x + i, y + j), 0) < FRESH for i in (0, 1) for j in (0, 1))
+    return (LONE_DRILL_COST if chosen else DRY_TILE_COST) * sum(ore.get((x + i, y + j), 0) < FRESH for i in (0, 1) for j in (0, 1))

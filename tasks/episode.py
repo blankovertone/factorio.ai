@@ -202,7 +202,7 @@ class Repair:
         # Without a success everything was for nothing. Also what is no longer
         # there: tearing down the factory does not make a failure any better.
         waste = len(useless) if success else max(len(self.at_start), len(after.state))
-        line = flow.line_cost(blocked, ore, self.prices["underground-belt"]) if success else 0.0
+        line = flow.line_cost(blocked, ore, self.prices["underground-belt"], self.at_start) if success else 0.0
         return {"success": success, "gained": gained, "useless": useless, "waste": waste, "line": line}
 
     def _ore(self, name: str) -> dict[tuple[int, int], int]:

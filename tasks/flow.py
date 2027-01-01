@@ -101,9 +101,10 @@ class Flow:
         """What stands here and took no part."""
         return sorted(t for t in self.at if t not in self.route)
 
-    def line_cost(self, blocked: list[str], ore: dict[Tile, int], end: float) -> float:
+    def line_cost(self, blocked: list[str], ore: dict[Tile, int], end: float, at_start: set[tuple]) -> float:
         """The price of how the route looks, see line.py."""
-        total = sum(dry(t, ore) for t in self.route if self.at[t]["name"] == "burner-mining-drill")
+        drills = [t for t in self.route if self.at[t]["name"] == "burner-mining-drill"]
+        total = sum(dry(t, ore, len(drills) == 1 and ("burner-mining-drill", *t) not in at_start) for t in drills)
         for a in self.route:
             for b in self.next[a]:
                 one, two = self.at[a], self.at[b]
