@@ -14,7 +14,7 @@ from game.benchmark import MIN_FREE_MB, free_mb
 from game.server import Server
 from game.world import World
 from tasks.episode import Repair
-from tasks.faults import NAMES
+from tasks.faults import NAMES, faults_in
 from tasks.players import make
 
 
@@ -99,10 +99,12 @@ def report(outcomes: list[Outcome], players: list[str]) -> None:
     for o in outcomes:
         groups[o.fault, o.player].append(o)
         groups["all", o.player].append(o)
-    print(f"{'':<16}" + "".join(f" | {p:^35}" for p in players))
-    print(f"{'fault':<16}" + f" | {'success':>9}{'reward':>8}{'actions':>10}{'waste':>8}" * len(players))
-    for fault in [*(n for n in NAMES if (n, players[0]) in groups), "all"]:
-        print(f"{fault:<16}" + "".join(" | " + _cell(groups[fault, p]) for p in players))
+    faults = [n for n in (*NAMES, *faults_in(4)) if (n, players[0]) in groups]
+    wide = max(map(len, [*faults, " " * 16]))
+    print(f"{'':<{wide}}" + "".join(f" | {p:^35}" for p in players))
+    print(f"{'fault':<{wide}}" + f" | {'success':>9}{'reward':>8}{'actions':>10}{'waste':>8}" * len(players))
+    for fault in [*faults, "all"]:
+        print(f"{fault:<{wide}}" + "".join(" | " + _cell(groups[fault, p]) for p in players))
     for o in sorted((o for o in outcomes if o.player == "script" and not o.success), key=lambda o: (o.fault, o.seed)):
         print(f"script failed: {o.fault}, seed {o.seed}, {o.actions} actions, {o.gained}")
 

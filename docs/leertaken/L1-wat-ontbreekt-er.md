@@ -2,7 +2,7 @@
 
 **Status:** goedgekeurd door Koen op 2026-12-31 (DEC-28). De
 oefening en het script zijn gebouwd voor het grasveld (`tasks/`, F72) en voor
-echte kaarten (trede 3).
+echte kaarten (trede 3 en 4).
 
 ## Doel
 
@@ -110,6 +110,13 @@ blijven dezelfde.
 
 Eenmalig verzamelen: `python -m tasks.lands` (ongeveer 10 minuten, 14 MB in `runs/lands`).
 Meten: `python -m tasks.repair measure --step 3`.
+
+### Trede 4: twee fouten tegelijk
+
+`generate(seed, step=4)` zet twee fouten in één keten op een echte kaart, met een
+naam als `coal_gone+belt_gap`. Elke fout zit in een ander onderdeel, zodat één
+herstelling nooit beide oplost. Zo zijn er 74 combinaties. Niet samen: twee
+hindernissen, en een gedraaide drill met erts dat op is (de drill verplaatsen lost beide op).
 
 ## Wanneer is het gelukt?
 

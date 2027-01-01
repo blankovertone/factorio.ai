@@ -10,6 +10,7 @@ import random
 from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from itertools import combinations
 from typing import TYPE_CHECKING
 
 from game import chains
@@ -372,17 +373,24 @@ NAMES = tuple(BY_NAME)
 # Water that a belt could cross or go around lies next to the ore on almost no
 # real map: narrow in 6 of 240 cases (60 maps, 4 ores), wide in none.
 NOT_REAL = ("water_between", "water_wide")
+# Moving the drill to other ore also turns it: that would be one repair. And two
+# obstacles in one belt leave hardly any place on a real map.
+NOT_TOGETHER = {frozenset(p) for p in (("drill_turned", "ore_gone"), *combinations(WITH_OBSTACLE, 2))}
 
 
 def faults_in(step: int) -> list[str]:
-    """What can go wrong in this step of L1."""
+    """What can go wrong in this step of L1. In step 4 two at once: "a+b"."""
+    if step == 4:
+        single = [n for n in faults_in(3) if n != "no_fault"]
+        return ["+".join(p) for p in combinations(single, 2) if frozenset(p) not in NOT_TOGETHER]
     return [n for n in NAMES if not (step == 1 and n in WITH_OBSTACLE or step == 3 and n in NOT_REAL)]
 
 
 def generate(seed: int, fault: str | None = None, step: int = 2, product: str | None = None) -> Situation:
     """The same arguments always give the same situation. `step` follows L1:
     in step 1 there is nothing from nature on the field, in step 2 there is,
-    and in step 3 it stands on a piece of a real map (see real.py).
+    in step 3 it stands on a piece of a real map (see real.py), and in step 4
+    there are two faults on such a piece.
     Without a `product` the seed picks one of PRODUCTS; steel and bricks only
     come when they are asked for."""
     rng = random.Random(seed)
@@ -399,8 +407,12 @@ def generate(seed: int, fault: str | None = None, step: int = 2, product: str | 
     product = product or drawn
     if product not in chains.ORES:
         raise ValueError(f"no product {product!r}")
-    if step == 3:
+    if step >= 3:
         from tasks import real  # it builds on this module
+        if not real.possible(fault, product):
+            if product != drawn:
+                raise ValueError(f"{product} has no parts for {fault}")
+            product = rng.choice([p for p in chains.PRODUCTS if real.possible(fault, p)])
         return real.generate(rng, seed, fault, product)
     changes = None
     while changes is None:  # until the shape can have this fault
@@ -444,12 +456,12 @@ def _clear_trees(w: World, parts: list[Part] | tuple[Part, ...]) -> None:
 def _stage_on_land(w: World, s: Situation) -> None:
     """The obstacle was there first, so what it covers was never built."""
     s.cut.lay(w)
-    natural = bool(s.changes.obstacles)
-    parts = [p for p in s.chain if not natural or (p.x, p.y) not in s.changes.remove]
+    natural = {(o.x, o.y) for o in s.changes.obstacles}
+    parts = [p for p in s.chain if (p.x, p.y) not in natural]
     _clear_trees(w, [*parts, *s.changes.build])
     chains.build(w, 0, 0, parts)
     w.run(s.warm_ticks)
-    _break(w, s, () if natural else s.changes.remove)
+    _break(w, s, tuple(t for t in s.changes.remove if t not in natural))
 
 
 def stage(w: World, s: Situation) -> None:
