@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2027-01-01 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** 4.3d: Koen kiest: eerst de route opzij en eronder oefenen (advies), of seed 1 en 2 bijtrainen
+**Volgende actie:** zes verbeteringen uit Koens oefeningen in het script (F88, F90), dan netwerk 1 opnieuw trainen, 3 seeds (Koen: ja)
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.

@@ -639,3 +639,34 @@ stuk weg en legde het terug. In 12 en 14 stond de oplossing er na 6 acties bijna
   een gedraaide drill en een nieuwe lijn met één bocht
 - **16, tweede keer:** eerst herstellen, dan de drill draaien zodat de oude lijn leegloopt, dan de
   nieuwe lijn, en de oude inserter als laatste weg (DEC-42)
+
+## F91 — Vanaf nul bouwen: erts naar chest lukt al zonder oefening, platen niet
+
+**2027-01-01** · grasveld, alleen de ore en de chest staan er, seeds 2.900.300-339, één netwerk (seed 0 na
+extra training, F87) · proef en resultaten in `runs/from-zero/` (niet in git) · willekeurig niet gemeten
+
+| | Ore, coal of stone naar de chest | Platen naar de chest |
+|---|---|---|
+| Script | 20 van 20 | 20 van 20 |
+| Netwerk, hierop nooit getraind | 19 van 20 | 0 van 20 |
+
+Bij platen legt het netwerk in de zes bekeken mislukkingen vijf keer een lijn zonder furnace, en
+doet het één keer niets. Dit is een verkenning voor stap 4A, geen examen.
+
+## F92 — Koen bouwt vanaf nul: één lijn, en zoveel mogelijk platen
+
+**2027-01-01** · oefeningen 21-27, alleen ore en chest, grasveld · opnames in `runs/koen-plays/`
+
+- **21-25, één drill:** Koen 5 van 5, script 5 van 5, netwerk (seed 0) 1 van 5. Het netwerk vergat de furnace of
+  deed niets
+- **21:** Koen zet de drill op 4 tegels erts, het script op 2. Zo gaat hij twee keer zo lang mee voor één belt
+- **23:** furnace vlak achter de drill, dus een inserter minder
+
+| Veld | Drills | Furnaces | Inserters naar de chest | Platen per minuut |
+|---|---|---|---|---|
+| 26 | 4 | 2 | 1 | 39 (19 met te weinig coal) |
+| 27 | 6 | 6 | 2 | 77 |
+
+- **Afgeleid:** één burner inserter van belt naar chest doet ± 39 per minuut. In 27 kunnen de drills 90 geven,
+  dus remmen waarschijnlijk de twee inserters. Een derde is niet getest
+- Gemeten over 60 en 55 seconden speltijd, telkens één keer
