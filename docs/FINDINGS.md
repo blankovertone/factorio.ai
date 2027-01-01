@@ -539,3 +539,21 @@ trainen dienen · `learn.evaluate --step 3 --on validation --first 1000 --seeds 
   allemaal; L1 vraagt dat elke seed slaagt
 - De andere negen fouten: 59 of 60 van 60
 - Dit zijn validatieseeds, geen eindresultaat. De testseeds zijn niet gebruikt
+
+## F86 — Assemblers in de weg: recht lukt, verspringend niet
+
+**2027-01-01** · L1 trede 5 (DEC-37), grasveld, zonder extra training · 60 validatieseeds per
+fout · `learn.evaluate --step 5 --on validation --seeds 60`
+
+| Geslaagd van 60 | Willekeurig | Script | Seed 0 | Seed 1 | Seed 2 |
+|---|---|---|---|---|---|
+| Eén assembler | 0 | 60 | 55 | 53 | 55 |
+| Twee naast elkaar | 0 | 60 | 60 | 59 | 54 |
+| Twee tot vier verspringend | 0 | 60 | **30** | **29** | **35** |
+| Niets kapot, assemblers ernaast | 34 | 60 | 60 | 60 | 60 |
+
+- **De vorm lijkt de oorzaak**, zoals bij kliffen (F84): een rechte rij van 6 tegels lukt, een even
+  brede of bredere verspringende groep maar 10 tot 15 van 32. Het blijft een samenhang: zo'n
+  groep verschilt ook in aantal en in lengte van de omweg
+- **Hoe het misgaat:** het netwerk probeert vaak op de assembler te bouwen. Afbreken probeert het nooit
+- **Script op alle 6 producten:** 480 van 480, hoogstens 14 van de 30 acties
