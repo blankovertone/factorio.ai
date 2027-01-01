@@ -58,6 +58,10 @@ Koen keurt ze dan apart goed.
 
 De laatste toets staat erbij omdat een netwerk iets kan vergeten als het iets nieuws leert.
 
+Eén trede meten, met script, willekeurig en niets doen: `python -m tasks.build measure --step 3`
+(met `--network <model>` speelt een netwerk mee). In de code zijn trede 1 tot 4 van L2 de stappen
+6 tot 9, omdat L1 de nummers 1 tot 5 al gebruikt. Code: `tasks/from_nothing.py`.
+
 ## Hoe ze het leert
 
 1. Script en willekeurig meten, per trede

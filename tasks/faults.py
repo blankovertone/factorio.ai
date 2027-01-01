@@ -447,7 +447,21 @@ OF_SOMEBODY_ELSE: dict[Callable, str] = {
 }
 ASSEMBLERS = tuple(f.__name__ for f in OF_SOMEBODY_ELSE)
 BY_NAME = {f.__name__: f for f in (*FAULTS, *OF_SOMEBODY_ELSE)}
-DESCRIPTION = {f.__name__: text for f, text in (FAULTS | OF_SOMEBODY_ELSE).items()}
+# Learning task 2, "build from nothing", steps 1 to 4. They go on counting after the
+# steps of L1, so one number always says which situations are meant. See from_nothing.py.
+L2 = {1: 6, 2: 7, 3: 8, 4: 9}
+# No cliffs in step 4: real maps have none (DEC-38).
+IN_THE_WAY = ("tree_in_way", "water_between", "water_wide", *ASSEMBLERS)
+FROM_NOTHING: dict[int, dict[str, str]] = {
+    6: {"two_gone": "two parts next to each other are missing",
+        "three_gone": "three parts next to each other are missing"},
+    7: {"only_drill": "only the drill and the chest are there"},
+    8: {"only_chest": "only the ore and the chest are there"},
+    9: {f"only_chest+{f.__name__}": f"only the ore and the chest are there, and {text}"
+        for f, text in (FAULTS | OF_SOMEBODY_ELSE).items() if f.__name__ in IN_THE_WAY},
+}
+DESCRIPTION = {f.__name__: text for f, text in (FAULTS | OF_SOMEBODY_ELSE).items()} | {
+    name: text for faults in FROM_NOTHING.values() for name, text in faults.items()}
 # Doing nothing is the right answer. A full chest is a buffer: everything before it
 # waits until somebody comes for the items (DEC-40).
 RIGHT_AS_IS = ("no_fault", "chest_full")
@@ -464,7 +478,10 @@ NOT_TOGETHER = {frozenset(p) for p in (("drill_turned", "ore_gone"), *combinatio
 
 
 def faults_in(step: int) -> list[str]:
-    """What can go wrong in this step of L1. In step 4 two at once: "a+b"."""
+    """What can go wrong in this step of L1. In step 4 two at once: "a+b". And
+    what is missing in steps 6 to 9, those of L2."""
+    if step in FROM_NOTHING:
+        return list(FROM_NOTHING[step])
     if step == 5:
         return [*ASSEMBLERS, "no_fault"]
     if step == 4:
@@ -478,9 +495,12 @@ def generate(seed: int, fault: str | None = None, step: int = 2, product: str | 
     in step 1 there is nothing from nature on the field, in step 2 there is,
     in step 3 it stands on a piece of a real map (see real.py), and in step 4
     there are two faults on such a piece. Step 5 is the grass field again, with
-    assemblers of somebody else.
+    assemblers of somebody else. Steps 6 to 9 are L2, see from_nothing.py.
     Without a `product` the seed picks one of PRODUCTS; steel and bricks only
     come when they are asked for."""
+    if step in FROM_NOTHING:
+        from tasks import from_nothing  # it builds on this module
+        return from_nothing.generate(seed, fault, step, product)
     rng = random.Random(seed)
     allowed = faults_in(step)
     # Also when it is given: the rest stays the same. The wide ones are chosen
@@ -502,6 +522,11 @@ def generate(seed: int, fault: str | None = None, step: int = 2, product: str | 
                 raise ValueError(f"{product} has no parts for {fault}")
             product = rng.choice([p for p in chains.PRODUCTS if real.possible(fault, p)])
         return real.generate(rng, seed, fault, product)
+    return on_grass(rng, seed, fault, step, product)
+
+
+def on_grass(rng: random.Random, seed: int, fault: str, step: int, product: str) -> Situation:
+    """This fault in a chain of a random shape on the grass field."""
     changes = None
     while changes is None:  # until the shape can have this fault
         chain = random_chain(rng, product, BELTS.get(fault, (0, MAX_BELT)))

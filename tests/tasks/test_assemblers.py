@@ -16,9 +16,11 @@ SEEDS = range(200)
 
 
 @pytest.mark.parametrize("step, expected", [(1, "8dd94089bdd698c1"), (2, "30e51e14632bf0a9"),
-                                            (3, "b0c2a8ed120e334a"), (4, "9fe3222264ac9aea")])
+                                            (3, "b0c2a8ed120e334a"), (4, "9fe3222264ac9aea"),
+                                            (5, "65b4830493c8a4c2")])
 def test_the_other_steps_stay_as_they_were(step, expected):
-    """1 and 2 as before step 5 existed (d100229), 3 and 4 as since DEC-38."""
+    """1 and 2 as before step 5 existed (d100229), 3 and 4 as since DEC-38,
+    5 as before L2 existed (d44b57b)."""
     h = hashlib.sha256()
     for seed in range(200):
         for fault in (None, *faults_in(step)) if seed % 50 == 0 else (None,):

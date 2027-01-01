@@ -1,10 +1,13 @@
 """Who can play learning task 1: a player gets the observation and answers with
-an action. `make(name, seed)` gives a new one for every episode."""
+an action. `make(name, seed)` gives a new one for every episode. The path of a
+model (.pt) is a player too."""
 
 from __future__ import annotations
 
 import random
 from collections.abc import Callable
+from functools import lru_cache
+from pathlib import Path
 
 from game.world import EAST, NORTH, SOUTH, WEST
 from tasks.episode import BUILDINGS, KINDS, Action
@@ -55,5 +58,21 @@ PLAYERS: dict[str, Callable[[random.Random], Player]] = {
 }
 
 
+@lru_cache
+def _network(path: str) -> Player:
+    """On the processor: the graphics card may be busy with a training."""
+    import torch  # slow to import, and most players need no network
+
+    from learn.network import NetworkPlayer, load
+    torch.set_num_threads(1)
+    return NetworkPlayer(load(Path(path), "cpu"))
+
+
+def is_network(name: str) -> bool:
+    return name.endswith(".pt")
+
+
 def make(name: str, seed: int) -> Player:
+    if is_network(name):
+        return _network(name)
     return PLAYERS[name](random.Random(f"{name} {seed}"))
