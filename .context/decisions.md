@@ -7,6 +7,45 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-43 · 2027-01-01 · Bouwen zoals een printplaat
+
+**Beslissing (Koen), vaste regels voor belts:**
+
+- **Een underground is enkel zo lang als nodig.** Hij begint en eindigt vlak tegen de
+  hindernis. Later komen op de vrije belts inserters die de assembler vullen
+- **Zo weinig mogelijk bochten** (zie ook DEC-41)
+
+**Aanleiding:** oefeningen 12, 13 en 14. Het script maakt een underground nu zo lang
+mogelijk, omdat dat één belt uitspaart.
+
+### DEC-42 · 2027-01-01 · De oude lijn blijft werken tot de nieuwe klaar is
+
+**Beslissing (Koen):** bouw eerst de nieuwe lijn, leid dan pas om, en ruim als laatste op.
+Anders verlies je mogelijk erts of ander materiaal dat nog op de belt ligt.
+
+**Netjes opruimen (Koen):** een belt met items erop kan je eerst draaien tot hij leeg is, en
+dan pas weghalen. Koen noemt dit een mogelijkheid, geen vaste regel.
+
+**Aanleiding:** zijn oefeningen 5 en 13 (`runs/koen-plays/`). Het script haalt nu eerst weg.
+
+### DEC-41 · 2027-01-01 · Onder een hindernis door als het kan, in een rechte lijn
+
+**Beslissing (Koen):** kan je er in één keer onderdoor, dan ga je eronder en blijft de lijn
+recht. Is het te breed, dan ga je eromheen. Op lange stukken zo weinig mogelijk bochten.
+
+**Waarom nieuw:** dit verfijnt DEC-34, waar gewone belts op vrije grond altijd voorgingen.
+Aanleiding: in oefening 9 legde Koen 2 undergrounds, het script een omweg van 7 acties.
+
+**Later (Koen):** weinig bochten op lange stukken is voor een volgende testsessie.
+
+### DEC-40 · 2027-01-01 · Een volle chest is geen probleem
+
+**Uitleg (Koen):** een chest is een buffer, of een ophaalplaats voor speler en robots. Is hij
+vol, dan ontstaat er een wachtrij op de belt. Dat is normaal.
+
+**Nog open (Koen):** de fout `chest_full` uit L1 halen, of omdraaien tot "niets doen is juist".
+Ze vervangt dan DEC-31.
+
 ### DEC-39 · 2027-01-01 · Belt naar belt gaat zonder inserter
 
 **Beslissing (Koen):** een belt sluit aan op een belt met een belt, splitter of underground.

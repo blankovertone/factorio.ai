@@ -582,3 +582,25 @@ andere validatieseeds per fout (`learn.evaluate --step 2, 3 en 5 --on validation
 - **Servers:** het geheugen is de grens. Met 12 werd de training gestopt, 8 gaat (11 tot 16 potjes per seconde)
 - Niet getest: seed 1 en 2, twee fouten tegelijk. De testseeds zijn niet gebruikt. De 30
   validatiekaarten dienden ook om het model te kiezen, met andere seeds
+
+## F88 — Koen speelt 10 oefeningen: de route klopt, de manier van bouwen niet altijd
+
+**2027-01-01** · L1 trede 2 en 5, seeds 2.900.000-2.900.009, tien verschillende situaties · opnames in
+`runs/koen-plays/` (niet in git), met nummer 11 als tweede oplossing van 10 · script en netwerk speelden
+dezelfde seeds
+
+Koen, script en netwerk losten alles op, zonder overbodige gebouwen. Het netwerk deed in
+alle tien exact hetzelfde als het script. De verschillen:
+
+| Wat Koen doet | Script | In oefening |
+|---|---|---|
+| Draait of vervangt in één actie | haalt weg en legt opnieuw | 2, 3, 6-10 |
+| Belt naar belt met een belt | soms een inserter ertussen (DEC-39) | 6, 10 |
+| Onder de assembler als het in één keer kan | eromheen (DEC-41) | 9, 10 |
+| Drill volledig op vers erts, oude lijn opgeruimd | halve drill op vers erts | 5 |
+| Coal met de hand uit de volle chest; een volle chest is normaal (DEC-40) | tweede chest erachter | 4 |
+
+- **Gelijk:** de omweg rond water, klif en een rij van twee assemblers (6, 7, 8)
+- **Oefening 10 op twee manieren:** de underground recht aansluiten met een kleine omweg vooraf,
+  of hem opzij laten laden op de plaats van de bocht. Beide werkten met één drill
+- Tien situaties tonen verschillen, geen gemiddelde. Het netwerk leerde hier nog niets van
