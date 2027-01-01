@@ -16,7 +16,15 @@ local tiles = {}
 for x = r.x, r.x + r.w - 1 do for y = r.y, r.y + r.h - 1 do
   tiles[#tiles + 1] = {name = 'grass-1', position = {x, y}}
 end end
+-- Water, trees, rocks and cliffs just outside go as well: a cliff at the edge sticks out,
+-- and every server has another world. Buildings there stay, they can be somebody else's.
+for _, tile in pairs(surface.find_tiles_filtered{area = box(r, MARGIN), collision_mask = 'player-layer'}) do
+  tiles[#tiles + 1] = {name = 'grass-1', position = tile.position}
+end
 surface.set_tiles(tiles)
+for _, e in pairs(surface.find_entities_filtered{area = box(r, MARGIN), type = {'tree', 'simple-entity', 'cliff'}, force = 'neutral'}) do
+  if e.valid then e.destroy() end
+end
 for _, e in pairs(surface.find_entities_filtered{area = box(r)}) do
   if e.valid and e.type ~= 'character' then e.destroy() end
 end
