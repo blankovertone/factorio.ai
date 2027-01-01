@@ -7,6 +7,17 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-37 · 2027-01-01 · Assemblers als hindernis, eenvoudig beginnen
+
+**Beslissing (Koen):** oefenen met assemblers in de weg op het grasveld, eerst één en dan
+meer. Gebouwen van iemand anders blijven staan. Eronder of eromheen is allebei goed, als het
+product maar aankomt.
+
+**Waarom:** het netwerk struikelt over de grillige vorm van kliffen, niet over de klif zelf
+(F84). Verspringende assemblers geven zulke vormen.
+
+**Nog open (Koen):** kliffen uitzetten op onze kaarten.
+
 ### DEC-36 · 2026-12-31 · Uitgangspunten voor balancers en ore-veld
 
 **Beslissing (Koen):**

@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2027-01-01 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** 4.3c: Koen beslist over bijtrainen met meer kliffen (F83)
+**Volgende actie:** 4.3d, en Koen beslist of kliffen uit gaan
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
@@ -87,6 +87,7 @@ en hebben we een bovengrens.
 - [x] 4.2e Oefening en script op echte kaarten, L1 trede 3 (F78)
 - [x] 4.2f Twee fouten tegelijk, L1 trede 4: oefening en script (F79)
 - [ ] 4.3c Netwerk op echte kaarten: zonder extra training 92 tot 93% (F82). Bijtrainen hielp nauwelijks (F83): eerst meer kliffen in de oefening
+- [ ] 4.3d Assemblers in de weg, L1 trede 5 (DEC-37): oefening en script, dan het netwerk zonder training meten
 - [x] 4.3b Examen op bricks en staal, zonder erop te trainen (DEC-35): F81
 - [ ] 4.4 Daarna verbeteren met RL, 3 seeds
 - [ ] 4.5 Begrip toetsen op situaties die het nooit zag: al genoeg ijzer,
