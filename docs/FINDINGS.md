@@ -604,3 +604,38 @@ alle tien exact hetzelfde als het script. De verschillen:
 - **Oefening 10 op twee manieren:** de underground recht aansluiten met een kleine omweg vooraf,
   of hem opzij laten laden op de plaats van de bocht. Beide werkten met één drill
 - Tien situaties tonen verschillen, geen gemiddelde. Het netwerk leerde hier nog niets van
+
+## F89 — Het script draait en vervangt een belt in één actie
+
+**2027-01-01** · script voor en na, dezelfde seeds, 1326 tests geslaagd · branch `belt-replace`
+
+| | n | Opgelost voor → na | Acties | Inserter tussen belts |
+|---|---|---|---|---|
+| 40 brede hindernissen | 40 | 40 → 40 | 12,10 → 11,57 | 14 → 0 |
+| L1 trede 2 | 640 | 640 → 640 | 4,02 → 3,33 | 62 → 0 |
+| L1 trede 5 | 320 | 320 → 320 | 5,64 → 4,95 | 53 → 0 |
+
+- Een inserter tussen twee belts komt er alleen nog als niets anders past in de resterende acties
+- Het netwerk speelt nog exact zoals voordien en moet opnieuw trainen. Schatting: 1¼ uur per seed,
+  door de oude voorbeelden opnieuw te laten beantwoorden en één ronde zelf spelen toe te voegen
+- Eén mislukking, voor en na gelijk: trede 4, seed 90000. Niet opgelost
+
+## F90 — Koen lost op waar het netwerk vastloopt
+
+**2027-01-01** · seed 0 na extra training, seeds 2.900.100-159 en 2.900.200-204, één seed van het netwerk
+
+| Situatie | Netwerk |
+|---|---|
+| Assemblers, 3 tegels van de lijn weg | 26 van 27 |
+| Assemblers, 6 tegels weg | 9 van 32 |
+| Assemblers, 9 tegels weg | 0 van 1 |
+| Breed water, brede klif, erts op, belt te kort | 20 van 20 |
+
+Koen loste zes mislukte op (12-17), het script ook. In de zes haalde het netwerk telkens hetzelfde
+stuk weg en legde het terug. In 12 en 14 stond de oplossing er na 6 acties bijna.
+
+- **Zelfde route als het script:** 12, 13, 14 en 17, met een kortere underground (DEC-43)
+- **Andere route:** 15 onderlangs, tweede keer met verplaatste inserter en minder bochten; 16 met
+  een gedraaide drill en een nieuwe lijn met één bocht
+- **16, tweede keer:** eerst herstellen, dan de drill draaien zodat de oude lijn leegloopt, dan de
+  nieuwe lijn, en de oude inserter als laatste weg (DEC-42)
