@@ -725,3 +725,26 @@ netwerk = `l1-assemblers` seed 0, nooit op L2 geoefend, op de oude regels getrai
 - **De 60 groepen waar die uit kwamen:** 57, 54 en 53; script 60. De velden 2900118, 2900142 en 2900147
   verliest elke seed
 - **Niet apart gemeten:** twee fouten tegelijk (trede 4) en de testseeds
+
+## F96 — Het netwerk bouwt één lijn vanaf nul, ook voor platen (één seed)
+
+**2027-01-02** · `learn.nothing --base runs/l1-one-drill --seeds 0`, start van F95 seed 0, 2 rondes, 2,2 uur ·
+gemeten met `learn.evaluate --step 6..9 --on validation --first 3000`, velden die nergens voor gebruikt zijn ·
+uitkomsten in `runs/results-2027-01-02/l2/`
+
+| Geslaagd | Willekeurig | Script | Vóór de training | Erna |
+|---|---|---|---|---|
+| Trede 1: twee of drie stukken weg (200) | 0 | 200 | 152 | **200** |
+| Trede 2: enkel drill en chest (200) | 0 | 200 | 130 | **200** |
+| Trede 3: enkel ore en chest (200) | 0 | 200 | 124 | **200** |
+| Trede 4: met een hindernis (600) | 0 | 600 | 284 | **588** |
+| - groep assemblers (100) | 0 | 100 | 46 | 93 |
+| Alle platen (407) | 0 | 407 | 23 | **400** |
+| Alle erts, coal en stone (793) | 0 | 793 | 667 | **788** |
+
+- **Grenzen van L2 gehaald door deze seed:** 99,0% samen (grens 95%), platen 98,3% en erts 99,4% (grens 90%)
+- **Herstellen niet verleerd:** 3.596 van 3.600 op de velden van F95, vóór deze training 3.587
+- **Even zuinig als het script** in trede 1 tot 3: zelfde gemiddelde beloning
+- **Koens velden 21 tot 27:** 7 van 7, met evenveel acties en beloning als het script. Wel telkens één lijn; het
+  rekent nog niet hoeveel drills en furnaces er nodig zijn
+- **Nog niet bewezen:** één seed, geen echte kaarten, testseeds niet gebruikt

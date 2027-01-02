@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2027-01-01 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** netwerk 1 is geslaagd (F95). L2-training met één seed (loopt) meten, en red science uitschrijven
+**Volgende actie:** netwerk 1 is geslaagd (F95). L2 lukt met één seed (F96). Koen beslist: seed 1 en 2 ook trainen, en het voorstel voor red science
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
@@ -106,8 +106,8 @@ Start pas als het herstellen in stap 4 goed lukt. Telkens moeilijker:
 - [x] 4A.2a `python -m learn.nothing` traint L2, met eigen seeds. Nog niet echt gedraaid
 - [x] 4A.2b Eén drill komt altijd op de plaats met het meeste erts (DEC-44). Verandert
       0,3% van de L1-antwoorden, allemaal bij `ore_gone`: eerst herlabelen, dan L2 trainen
-- [ ] 4A.2c Eén netwerk trainen op trede 1 tot 4 als eerste indruk, alleen als netwerk 1
-      zijn grenzen haalt (DEC-44)
+- [x] 4A.2c Eén netwerk getraind op trede 1 tot 4: 1.188 van 1.200 (F96)
+- [ ] 4A.2d Seed 1 en 2 ook, om te weten of het geen toeval is
 - [ ] 4A.3 Er ontbreken twee of drie onderdelen
 - [ ] 4A.4 Alleen de miner en de chest staan er nog
 - [ ] 4A.5 Alleen de ore en de chest zijn er
