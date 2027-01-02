@@ -13,6 +13,8 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 - **Wij zetten de labs en het stroomnet** op de kaart en sluiten alles aan. Zelf een stroomnet
   bouwen is een aparte, latere leertaak
+- **Het stroomnet bestaat uit substations** in een vast raster dat het hele bouwterrein dekt. Voor de
+  AI zijn dat gewoon gebouwen die er al staan, zoals de assemblers in L1
 - **De AI bouwt al de rest**, van de ore velden tot science in de labs
 - **Coal:** eerst voorzien wij die overal. Daarna leert de AI ze zelf aanvoeren naar wat ze nodig heeft,
   minstens de furnaces
