@@ -45,7 +45,7 @@ def is_model(player: str) -> bool:
 class Job:
     player: str  # a name from tasks.players, "noise", or the path of a model
     seed: int
-    step: int  # of L1
+    step: int  # as in tasks.faults: 1 to 5 are of L1, 6 to 9 of L2
     fault: str | None = None
     test: bool = True  # False: only collect, skip the minutes after "done"
     keep: bool = False  # give the observations back too
@@ -65,6 +65,7 @@ class Played:
     # script wanted, did that agree, and why the action failed.
     trace: list[dict] = field(default_factory=list)
     observations: list[dict] = field(default_factory=list)
+    product: str | None = None  # what was asked, also when the seed picked it
 
 
 def _disturbance(near: Player, observation: dict) -> Action:
@@ -107,7 +108,7 @@ class Players:
 
 def play(env: Repair, player: Player, job: Job) -> Played:
     observation = env.reset(job.seed, job.fault, job.step, job.product)
-    played = Played(job, env.situation.fault)
+    played = Played(job, env.situation.fault, product=env.situation.product)
     finished, near = False, make("near", job.seed)
     while not finished:
         disturbed = len(played.trace) < job.disturb

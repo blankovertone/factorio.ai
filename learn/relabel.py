@@ -43,7 +43,7 @@ from tasks.teacher import plan, script
 
 RUNS = Path(__file__).resolve().parent.parent / "runs"
 DIRECTORY = "relabelled"  # in runs/<name>
-PARTS = ("train", "grass", "real", "assemblers", "validation")  # the names of files with situations
+PARTS = ("train", "grass", "real", "assemblers", "parts", "drill", "chest", "obstacles", "validation")  # the names of files with situations
 CHUNK = 250  # situations per piece: an interruption loses a few seconds
 PROCESSES = max(1, min(16, (os.cpu_count() or 1) - 4))  # the rest is for the pc and the server Koen watches
 # What decides the answer. Not all of tasks/: another text for the viewer changes nothing.

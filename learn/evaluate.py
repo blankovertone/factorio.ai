@@ -19,12 +19,14 @@ from collections import Counter, defaultdict
 from itertools import cycle
 from pathlib import Path
 
+from game.chains import SMELTED
 from learn import seeds
 from learn.collect import EVERY_FAULT, say
 from learn.play import MAX_SERVERS, Job, Lanes, Played, is_model, lanes
-from tasks.faults import RIGHT_AS_IS, faults_in
+from tasks.faults import L2, RIGHT_AS_IS, faults_in, generate
 
 FAILURES = 5  # examples to show
+KINDS = ("no furnace needed", "furnace needed")
 
 
 class Record:
@@ -46,12 +48,13 @@ class Record:
             job = Job(r["player"], r["seed"], r["step"], r["fault"], product=r["product"], disturb=r.get("disturb", -1))
             if job not in wanted or r.get("model") != self.models[job.player]:
                 raise SystemExit(f"{path} has episodes of something else, such as {job}; remove it or choose another --out")
-            self.done[job] = Played(job, r["fault"], r["success"], r["reward"], r["actions"], r["useless"], r["trace"])
+            self.done[job] = Played(job, r["fault"], r["success"], r["reward"], r["actions"], r["useless"], r["trace"],
+                                    product=r.get("asked"))
         if len(whole) < path.stat().st_size:
             path.write_bytes(whole)
 
     def add(self, e: Played) -> None:
-        line = {"player": e.job.player, "fault": e.fault, "product": e.job.product, "seed": e.job.seed,
+        line = {"player": e.job.player, "fault": e.fault, "product": e.job.product, "asked": e.product, "seed": e.job.seed,
                 "step": e.job.step, "disturb": e.job.disturb, "model": self.models[e.job.player], "success": e.success,
                 "reward": e.reward, "actions": e.actions, "useless": e.useless, "trace": e.trace}
         with open(self.path, "a", encoding="utf-8", newline="\n") as f:
@@ -86,6 +89,12 @@ def successes(episodes: list[Played]) -> dict[str, float]:
     return {p: sum(w) / len(w) for p, w in won.items()}
 
 
+def kind_of(e: Played) -> str:
+    """Plates need a furnace: that is what a network that never built one forgets (F94)."""
+    product = e.product or generate(e.job.seed, e.fault, e.job.step, e.job.product).product
+    return KINDS[product in SMELTED]
+
+
 def _short(player: str) -> str:
     """A model is called by its two directories, like seed0/dagger1."""
     return "/".join(Path(player).parent.parts[-2:]) if is_model(player) else player
@@ -94,9 +103,10 @@ def _short(player: str) -> str:
 def table(episodes: list[Played], players: list[str]) -> str:
     groups = defaultdict(list)
     for e in episodes:
-        for fault in (e.fault, "all"):
+        kind = [kind_of(e)] if e.job.step in L2.values() else []
+        for fault in (e.fault, *kind, "all"):
             groups[fault, e.job.player].append(e)
-    shown = [n for n in (*EVERY_FAULT, "all") if (n, players[0]) in groups]
+    shown = [n for n in (*EVERY_FAULT, *KINDS, "all") if (n, players[0]) in groups]
     wide = max(16, 1 + max(map(len, shown)))
     lines = [f"{'fault':<{wide}}" + "".join(f"{_short(p):>15}" for p in players)]
     for fault in shown:
@@ -138,7 +148,8 @@ def show(episodes: list[Played], players: list[str]) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--players", nargs="+", required=True, help="random, near, idle, script or a model file")
-    parser.add_argument("--step", type=int, choices=(1, 2, 3, 4, 5), default=2, help="of learning task L1")
+    parser.add_argument("--step", type=int, choices=(1, 2, 3, 4, 5, *L2.values()), default=2,
+                        help="1 to 5 of learning task L1; 6 to 9 are steps 1 to 4 of L2")
     parser.add_argument("--seeds", type=int, default=100, help="per fault")
     parser.add_argument("--on", choices=["validation", "test"], default="validation",
                         help="test only for a final result")
@@ -152,7 +163,7 @@ def main() -> None:
     parser.add_argument("--out", type=Path, help="episodes; what is in there already is not played again")
     args = parser.parse_args()
     faults = [f for f in faults_in(args.step) if f not in args.without]
-    which, count = seeds.test_of(args.step) if args.on == "test" else seeds.VALIDATION, args.seeds
+    which, count = seeds.test_of(args.step) if args.on == "test" else seeds.validation_of(args.step), args.seeds
     if args.product:
         if args.first or args.without or args.step != 2:
             parser.error("the exam is always the whole of step 2")

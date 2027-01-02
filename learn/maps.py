@@ -138,6 +138,8 @@ class Plan:
         window = seeds.take(seeds.DAGGER, self.first + (seed * MOST_ROUNDS + n - 1) * WINDOW, WINDOW)
         if window.stop > seeds.KOEN.start:
             raise ValueError(f"the seeds {window} are for the exercises of Koen")
+        if window.stop > seeds.L2_DAGGER.start:
+            raise ValueError(f"the seeds {window} are for learning task 2")
         return window
 
     def played(self) -> tuple[int, int]:
@@ -191,6 +193,10 @@ def check(plan: Plan, chosen: list[int]) -> None:
         check_base(plan, chosen)
     if plan.old or plan.wide is not None:
         check_windows(plan, chosen)
+    check_maps()
+
+
+def check_maps() -> None:
     broken = []
     for number in (n for which in ("train", "validation") for n in MAPS[which][1]):
         try:
@@ -292,13 +298,13 @@ def collect_validation(plan: Plan) -> Path:
     return target
 
 
-def play_round(plan: Plan, seed: int, n: int, model: Path, out: Path) -> None:
-    todo = [part for part in STEPS if not (out / f"{part}.jsonl.gz").exists()]
+def play_round(plan: Plan, seed: int, n: int, model: Path, out: Path, steps: dict[str, int] = STEPS) -> None:
+    todo = [part for part in steps if not (out / f"{part}.jsonl.gz").exists()]
     if todo:
         chosen = plan.seeds(seed, n)
         with lanes(plan.servers) as playing:
             for part in todo:
-                corrected(playing, model, out / f"{part}.jsonl.gz", STEPS[part], 0, len(chosen[part]), [], chosen[part])
+                corrected(playing, model, out / f"{part}.jsonl.gz", steps[part], 0, len(chosen[part]), [], chosen[part])
 
 
 def trained(out: Path, steps: int) -> list[Path]:

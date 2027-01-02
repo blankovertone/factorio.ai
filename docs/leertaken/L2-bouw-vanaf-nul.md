@@ -70,6 +70,10 @@ Eén trede meten, met script, willekeurig en niets doen: `python -m tasks.build 
    verbetert het script. L1 blijft in de oefenstof
 3. Koens opnames zijn de vergelijking: bouwt ze dezelfde lijn, of een goede andere?
 
+Het commando: `python -m learn.nothing --base <runs>/l1-rules --seeds 0`, met `--plan` enkel het
+plan en de tijd. Het kiest het model dat het meeste van L2 bouwt, tenzij dat bij een fout van L1
+meer dan 5% verliest. Platen en erts staan apart in het verslag.
+
 ## Wat deze taak niet leert
 
 Materiaal verzamelen, coal aanvoeren met een belt, of de chest zelf een plaats geven.

@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import shutil
 from collections import defaultdict
+from collections.abc import Callable, Collection
 from pathlib import Path
 
 from learn import seeds
@@ -40,26 +41,41 @@ def won(episodes: list[Played]) -> dict[str, int]:
     return found
 
 
-def choose(playing: Lanes, candidates: list[Path], out: Path, faults: dict[int, list[str]], count: int,
-           floor: Path | None = None, floor_can_win: bool = True) -> Path:
-    """Copies the best to out/best.pt. After an interruption it plays only what is missing. `faults`: per step of L1 to play; `count`:
-    seeds per fault; `floor`: one of the candidates, see above."""
+def choose(playing: Lanes, candidates: list[Path], out: Path, faults: dict[int, list[str]], count: int | dict[int, int],
+           floor: Path | None = None, floor_can_win: bool = True, by: Collection[int] = (),
+           also: Callable[[Played], str] | None = None) -> Path:
+    """Copies the best to out/best.pt. After an interruption it plays only what is missing. `faults`: per step to play; `count`:
+    seeds per fault, for every step or per step; `floor`: one of the candidates, see above. With `by` only the
+    success in these steps decides which is best, and only the other steps are held against the floor. `also` names
+    a group of episodes that is told apart."""
+    counts = count if isinstance(count, dict) else dict.fromkeys(faults, count)
     episodes = defaultdict(list)
     for step, names in faults.items():
-        for e in evaluate(playing, [str(c) for c in candidates], step, seeds.VALIDATION, count, names, DISTURB, FIRST,
+        for e in evaluate(playing, [str(c) for c in candidates], step, seeds.validation_of(step), counts[step], names, DISTURB, FIRST,
                           out=out / f"choice_step{step}.jsonl"):
             episodes[e.job.player].append(e)
     scores = {str(c): score(episodes[str(c)]) for c in candidates}
     for name, (success, reward) in scores.items():
         each = ", ".join(f"step {s} {score([e for e in episodes[name] if e.job.step == s])[0]:.3f}" for s in faults)
         say(f"  {name}: success {success:.3f} ({each}), reward {reward:.3f}")
+    if also:
+        groups = defaultdict(lambda: defaultdict(list))
+        for name in scores:
+            for e in episodes[name]:
+                if e.job.step in by:
+                    groups[name][also(e)].append(bool(e.success))
+        for name, found in groups.items():
+            say(f"  {name}: " + ", ".join(f"{k} {sum(w)}/{len(w)}" for k, w in sorted(found.items())))
+    if by:
+        scores = {name: score([e for e in episodes[name] if e.job.step in by]) for name in scores}
     each_fault = {name: won(episodes[name]) for name in scores}
     allowed = list(candidates)
     if floor:
-        least = {k: n - ALLOWED_DROP * count for k, n in each_fault[str(floor)].items()}
+        of = {f"step {s} {f}": counts[s] for s, names in faults.items() if s not in by for f in names}
+        least = {k: each_fault[str(floor)][k] - ALLOWED_DROP * n for k, n in of.items()}
         for c in candidates:
-            if worse := [f"{k} {n}" for k, n in each_fault[str(c)].items() if n < least[k]]:
-                say(f"  {c} cannot win, too far below {floor}: {', '.join(worse)} of {count}")
+            if worse := [f"{k} {each_fault[str(c)][k]} of {n}" for k, n in of.items() if each_fault[str(c)][k] < least[k]]:
+                say(f"  {c} cannot win, too far below {floor}: {', '.join(worse)}")
                 allowed.remove(c)
     if floor and not floor_can_win:
         allowed.remove(floor)
@@ -69,7 +85,7 @@ def choose(playing: Lanes, candidates: list[Path], out: Path, faults: dict[int, 
     # At equal scores the first one: in DAgger that is the model it started from.
     winner = max(allowed, key=lambda c: scores[str(c)])
     say(f"best: {winner}")
-    (out / "choice.json").write_text(json.dumps({"winner": str(winner), "scores": scores, "won": each_fault, "of": count,
+    (out / "choice.json").write_text(json.dumps({"winner": str(winner), "scores": scores, "won": each_fault, "of": counts,
                                                  "below_floor": below_floor}, indent=1), encoding="utf-8")
     shutil.copyfile(winner, out / "best.pt")
     return out / "best.pt"

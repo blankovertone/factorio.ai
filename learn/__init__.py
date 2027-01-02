@@ -4,6 +4,7 @@
     python -m learn.dagger     the network learns those answers, plays, and learns from
                                what the script would have done there; for every seed
     python -m learn.maps       goes on with real maps and assemblers
+    python -m learn.nothing    goes on with learning task 2, build from nothing
     python -m learn.relabel    after a change of the script: new answers to the old
                                situations; learn.maps --old then learns those
     python -m learn.evaluate   the network plays in the game, on new seeds
