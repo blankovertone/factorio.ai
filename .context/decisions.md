@@ -7,6 +7,16 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-46 · 2027-01-02 · Red science: stroom krijgt de AI, coal leert ze in een tweede stap
+
+**Beslissing (Koen):**
+
+- **Wij zetten de labs en het stroomnet** op de kaart en sluiten alles aan. Zelf een stroomnet
+  bouwen is een aparte, latere leertaak
+- **De AI bouwt al de rest**, van de ore velden tot science in de labs
+- **Coal:** eerst voorzien wij die overal. Daarna leert de AI ze zelf aanvoeren naar wat ze nodig heeft,
+  minstens de furnaces
+
 ### DEC-45 · 2027-01-02 · Het doel halen telt, niet hetzelfde bouwen als het script
 
 **Beslissing (Koen):** anders bouwen dan het script is niet erg, zolang het einddoel gehaald wordt.

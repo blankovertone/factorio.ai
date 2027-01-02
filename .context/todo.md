@@ -184,7 +184,7 @@ regel: eerst script, dan netwerk.
       uitbreiden. Vraagt een kaart met water dicht bij de fabriek
 - [ ] 5.6 Red science: één lab dat continu werkt
       **Eerste grote test (Koen, 2027-01-02):** wij zetten de labs, de ore velden liggen er.
-      Het model krijgt er zelf de juiste materialen in. Uitschrijven en goedkeuren vóór het bouwen
+      Het model krijgt er zelf de juiste materialen in. Stroom en eerst ook coal van ons (DEC-46). Uitschrijven en goedkeuren vóór het bouwen
 - [ ] 5.6b Green science erbij, in balans met wat het lab verbruikt
 - [ ] 5.6c 100.000 ore zo snel mogelijk verwerken tot de meeste red science.
       **Score (Koen):** eerst de hoeveelheid, tegenover het maximum als alle ore
