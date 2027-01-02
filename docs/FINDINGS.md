@@ -706,3 +706,22 @@ netwerk = `l1-assemblers` seed 0, nooit op L2 geoefend, op de oude regels getrai
 - **Wijkt nog af van Koens regels:** drill half op erts in 4 van 60 velden (spaart drie belts), en onder een
   hindernis door in 17 van 120 velden waar een even korte lijn ernaast kon
 - **Niet getest:** echte kaarten, andere seeds van het netwerk
+
+## F95 — Netwerk 1 haalt alle grenzen met de regels van Koen, ook bij groepen assemblers
+
+**2027-01-02** · `learn.maps --name l1-rules`, 3 seeds, 2 rondes · gemeten met `learn.evaluate --on validation
+--first 3000`, velden die nergens voor gebruikt zijn · uitkomsten in `runs/results-2027-01-02/`
+
+| Geslaagd | Willekeurig | Script | Seed 0 | Seed 1 | Seed 2 |
+|---|---|---|---|---|---|
+| Grasveld, trede 2 (1600) | 117 | 1600 | 1591 | 1595 | 1596 |
+| Echte kaarten, trede 3 (1200) | 107 | 1200 | 1199 | 1199 | 1199 |
+| Assemblers, trede 5 (800) | 111 | 800 | 797 | 786 | 782 |
+| - groep assemblers (200) | 0 | 200 | 197 | 186 | 183 |
+| **Samen (3600)** | 335 | 3600 | **3587** | **3580** | **3577** |
+
+- **Geslaagd:** de grens was 95% samen en 90% per fout, elke seed. De laagste is 91,5% (groep, seed 2). Geen fout: 100%
+- **Koens oefeningen 12 tot 17:** 6, 6 en 4 van 6; het oude netwerk 0 van 6. Seed 2 verliest 13 en 15
+- **De 60 groepen waar die uit kwamen:** 57, 54 en 53; script 60. De velden 2900118, 2900142 en 2900147
+  verliest elke seed
+- **Niet apart gemeten:** twee fouten tegelijk (trede 4) en de testseeds

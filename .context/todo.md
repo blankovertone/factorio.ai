@@ -1,7 +1,7 @@
 # TODO — Factorio.AI
 
 **Laatste update:** 2027-01-01 · **Fase:** nieuwe start (DEC-27)
-**Volgende actie:** hertraining netwerk 1 (loopt) meten naast script en willekeurig, daarna met Koen L2 trainen bespreken
+**Volgende actie:** netwerk 1 is geslaagd (F95). L2-training met één seed (loopt) meten, en red science uitschrijven
 
 **Doel:** een neuraal netwerk dat Factorio 1.1 zelfstandig speelt tot de
 raket. Het bouwt zelf en weet waarom iets nodig is.
