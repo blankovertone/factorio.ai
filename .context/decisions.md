@@ -7,6 +7,14 @@ DEC-01 t/m DEC-26 en Q1 t/m Q21 (augustus): `archief/2026-08/.context/decisions.
 
 ## Beslissingen
 
+### DEC-45 · 2027-01-02 · Het doel halen telt, niet hetzelfde bouwen als het script
+
+**Beslissing (Koen):** anders bouwen dan het script is niet erg, zolang het einddoel gehaald wordt.
+Mooier bouwen komt later, als meerdere lijnen samen moeten werken, zoals bij red science.
+
+**Uitwerking:** geslaagd blijft "het juiste product komt toe". Hoe vaak het netwerk hetzelfde
+antwoordt als het script is enkel een hulpcijfer.
+
 ### DEC-44 · 2027-01-01 · Eén drill staat op de beste plek, en L2 trainen mag
 
 **Beslissing (Koen):**
